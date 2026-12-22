@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { mensajeErrorAuth } from '@/lib/mensajeErrorAuth';
 
 const CUENTAS_JUGADOR_SEED = [
   'superadmin@futbolegas.com',
@@ -43,7 +44,7 @@ export function AccesoPruebaForm({ token, next }: { token?: string; next?: strin
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || typeof payload.redirect !== 'string') {
-        setError(payload.error ?? 'No se pudo entrar');
+        setError(mensajeErrorAuth(payload.error ?? 'No se pudo entrar'));
         setEnviando(false);
         return;
       }

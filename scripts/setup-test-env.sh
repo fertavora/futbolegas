@@ -17,6 +17,8 @@ TEST_PLAYER2_PASSWORD="${TEST_PLAYER2_PASSWORD:-password123}"
 TEST_PLAYER_NUEVO_EMAIL="${TEST_PLAYER_NUEVO_EMAIL:-jugador-nuevo@futbolegas.com}"
 TEST_PLAYER_NUEVO_PASSWORD="${TEST_PLAYER_NUEVO_PASSWORD:-password123}"
 TEST_PLAYER_NUEVO_NAME="${TEST_PLAYER_NUEVO_NAME:-Cuenta de prueba}"
+TEST_SUPERADMIN_EMAIL="${TEST_SUPERADMIN_EMAIL:-superadmin@futbolegas.com}"
+TEST_SUPERADMIN_PASSWORD="${TEST_SUPERADMIN_PASSWORD:-password123}"
 
 # Check if Supabase is installed
 if ! command -v supabase &> /dev/null; then
@@ -195,6 +197,21 @@ link_jugador_por_orden() {
 # ficha: sirve para el rechazo y para consumir una invitación.
 create_user "$TEST_USER_EMAIL" "$TEST_USER_PASSWORD" '{"role":"admin"}' >/dev/null
 create_user "$TEST_USER2_EMAIL" "$TEST_USER2_PASSWORD" '{}' >/dev/null
+# El seed ya inserta superadmin@ con el mismo patrón que jugadorN@. Si el
+# reset no llegó a esa fila, o el hash no coincide, la Admin API deja la
+# cuenta usable con password123 y la marca en public.superadmins.
+SUPERADMIN_ID=$(create_user "$TEST_SUPERADMIN_EMAIL" "$TEST_SUPERADMIN_PASSWORD" '{}')
+curl -sS -X PUT "$SUPABASE_URL/auth/v1/admin/users/${SUPERADMIN_ID}" \
+    -H "apikey: $SERVICE_KEY" \
+    -H "Authorization: Bearer $SERVICE_KEY" \
+    -H "Content-Type: application/json" \
+    -d "{\"password\":\"$TEST_SUPERADMIN_PASSWORD\",\"email_confirm\":true}" >/dev/null
+curl -sS -X POST "$SUPABASE_URL/rest/v1/superadmins" \
+    -H "apikey: $SERVICE_KEY" \
+    -H "Authorization: Bearer $SERVICE_KEY" \
+    -H "Content-Type: application/json" \
+    -H "Prefer: resolution=merge-duplicates,return=minimal" \
+    -d "{\"user_id\":\"$SUPERADMIN_ID\"}" >/dev/null
 PLAYER1_ID=$(create_user "$TEST_PLAYER_EMAIL" "$TEST_PLAYER_PASSWORD" '{}')
 PLAYER2_ID=$(create_user "$TEST_PLAYER2_EMAIL" "$TEST_PLAYER2_PASSWORD" '{}')
 nuevo_meta=$(python3 -c 'import json,sys; print(json.dumps({"full_name": sys.argv[1]}))' "$TEST_PLAYER_NUEVO_NAME")
@@ -239,6 +256,8 @@ TEST_PLAYER2_PASSWORD=$TEST_PLAYER2_PASSWORD
 TEST_PLAYER_NUEVO_EMAIL=$TEST_PLAYER_NUEVO_EMAIL
 TEST_PLAYER_NUEVO_PASSWORD=$TEST_PLAYER_NUEVO_PASSWORD
 TEST_PLAYER_NUEVO_NAME=$TEST_PLAYER_NUEVO_NAME
+TEST_SUPERADMIN_EMAIL=$TEST_SUPERADMIN_EMAIL
+TEST_SUPERADMIN_PASSWORD=$TEST_SUPERADMIN_PASSWORD
 EOF
 
 echo "✅ Test environment setup complete!"

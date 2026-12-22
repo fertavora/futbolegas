@@ -350,17 +350,20 @@ FROM (VALUES
 ) AS v(jugador_id, equipo_id, puntos)
 CROSS JOIN (SELECT id FROM partidos WHERE fecha = '2025-01-15' AND temporada_id = 1) AS p;
 
--- Cuentas locales de los 20 jugadores. Solo para el stack de Docker: en un
--- proyecto remoto el alta tiene que pasar por la Admin API de GoTrue.
+-- Cuentas locales de los 20 jugadores y del superadmin. Solo para el stack
+-- de Docker: en un proyecto remoto el alta tiene que pasar por la Admin API.
 -- Cada jugador N entra con jugadorN@futbolegas.com / password123.
+-- El superadmin entra con superadmin@futbolegas.com / password123.
 -- Los tokens van como cadena vacía, no NULL: GoTrue los lee como texto.
 DELETE FROM auth.identities
 WHERE user_id IN (
   SELECT id FROM auth.users
   WHERE email ~ '^jugador([1-9]|1[0-9]|20)@futbolegas\.com$'
+     OR email = 'superadmin@futbolegas.com'
 );
 DELETE FROM auth.users
-WHERE email ~ '^jugador([1-9]|1[0-9]|20)@futbolegas\.com$';
+WHERE email ~ '^jugador([1-9]|1[0-9]|20)@futbolegas\.com$'
+   OR email = 'superadmin@futbolegas.com';
 
 DO $$
 DECLARE
@@ -435,6 +438,74 @@ BEGIN
     SET user_id = uid
     WHERE id = n;
   END LOOP;
+
+  -- Misma forma que las cuentas de jugador: hash bcrypt, tokens vacíos
+  -- y provider_id = uuid. Un INSERT distinto o tardío deja el login en
+  -- "Invalid login credentials" aunque jugador1@ sí entre.
+  uid := 'f0000000-0000-4000-8000-000000000099'::uuid;
+  correo := 'superadmin@futbolegas.com';
+
+  INSERT INTO auth.users (
+    instance_id,
+    id,
+    aud,
+    role,
+    email,
+    encrypted_password,
+    email_confirmed_at,
+    raw_app_meta_data,
+    raw_user_meta_data,
+    created_at,
+    updated_at,
+    confirmation_token,
+    email_change,
+    email_change_token_new,
+    recovery_token
+  ) VALUES (
+    '00000000-0000-0000-0000-000000000000',
+    uid,
+    'authenticated',
+    'authenticated',
+    correo,
+    extensions.crypt('password123', extensions.gen_salt('bf')),
+    NOW(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    jsonb_build_object('email_verified', true),
+    NOW(),
+    NOW(),
+    '',
+    '',
+    '',
+    ''
+  );
+
+  INSERT INTO auth.identities (
+    id,
+    user_id,
+    identity_data,
+    provider,
+    provider_id,
+    last_sign_in_at,
+    created_at,
+    updated_at
+  ) VALUES (
+    uid,
+    uid,
+    jsonb_build_object(
+      'sub', uid::text,
+      'email', correo,
+      'email_verified', true,
+      'phone_verified', false
+    ),
+    'email',
+    uid::text,
+    NOW(),
+    NOW(),
+    NOW()
+  );
+
+  INSERT INTO public.superadmins (user_id) VALUES (uid)
+  ON CONFLICT (user_id) DO NOTHING;
 END $$;
 
 -- es_admin exige cuenta vinculada. jugador1 y jugador2 administran un grupo cada uno.
@@ -491,42 +562,6 @@ FROM (VALUES
   (20, 4, 8)
 ) AS v(jugador_id, equipo_id, puntos)
 CROSS JOIN (SELECT id FROM partidos WHERE grupo_id = 2 ORDER BY fecha DESC LIMIT 1) AS p;
-
--- Superadmin local. Entra con superadmin@futbolegas.com / password123.
-INSERT INTO auth.users (
-  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-  confirmation_token, email_change, email_change_token_new, recovery_token
-) VALUES (
-  '00000000-0000-0000-0000-000000000000',
-  'f0000000-0000-4000-8000-000000000099',
-  'authenticated',
-  'authenticated',
-  'superadmin@futbolegas.com',
-  extensions.crypt('password123', extensions.gen_salt('bf')),
-  NOW(),
-  '{"provider":"email","providers":["email"]}'::jsonb,
-  jsonb_build_object('email_verified', true),
-  NOW(), NOW(), '', '', '', ''
-);
-
-INSERT INTO auth.identities (
-  id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-) VALUES (
-  'f0000000-0000-4000-8000-000000000099',
-  'f0000000-0000-4000-8000-000000000099',
-  jsonb_build_object(
-    'sub', 'f0000000-0000-4000-8000-000000000099',
-    'email', 'superadmin@futbolegas.com',
-    'email_verified', true,
-    'phone_verified', false
-  ),
-  'email',
-  'f0000000-0000-4000-8000-000000000099',
-  NOW(), NOW(), NOW()
-);
-
-INSERT INTO superadmins (user_id) VALUES ('f0000000-0000-4000-8000-000000000099');
 
 -- Campeón de prueba de la 23/24: un jugador cualquiera del seed (el de menor id).
 INSERT INTO campeones_historicos (temporada_id, jugador_id, grupo_id)
