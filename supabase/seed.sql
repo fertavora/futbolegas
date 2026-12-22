@@ -25,9 +25,9 @@ INSERT INTO equipos (nombre, color, camiseta) VALUES
 -- Nombres y fotos: randomuser.me nat=es seed=futbolegas. Los retratos están en public/jugadores/{id}.png.
 -- avatar_image es el archivo en public/jugadores/{id}.png. Los ids 1-20 tienen foto.
 -- Todos llevan posición principal y nivel: el armado automático los necesita.
--- Los dos primeros conservan defensa/federado y delantero/paquete: el script de
--- test les vincula la cuenta por orden de id. Los dorsales 3 y 19 equilibran
--- defensa/paquete y mediocampista/leyenda con el resto de la plantilla.
+-- Los dos primeros conservan defensa/federado y delantero/paquete: las cuentas
+-- de prueba jugador1@ y jugador2@ quedan vinculadas a esos ids. Los dorsales 3
+-- y 19 equilibran defensa/paquete y mediocampista/leyenda con el resto.
 INSERT INTO jugadores (nombre, dorsal, avatar_image, posicion_principal, posicion_alternativa, nivel) VALUES
   ('Pedro Gallego', 1, '1.png', 'defensa', NULL, 'federado'),
   ('Angela Pascual', 2, '2.png', 'delantero', 'mediocampista', 'paquete'),
@@ -326,9 +326,96 @@ FROM (VALUES
 ) AS v(jugador_id, equipo_id, puntos)
 CROSS JOIN (SELECT id FROM partidos WHERE fecha = '2025-01-15' AND temporada_id = 1) AS p;
 
--- El alta del usuario de pruebas la hace scripts/setup-test-env.sh después
--- del reset (GoTrue no acepta una fila a medias en auth.users). Aquí solo se
--- asegura el rol si esa fila ya existe. Sin contraseña ni hash.
+-- Cuentas locales de los 20 jugadores. Solo para el stack de Docker: en un
+-- proyecto remoto el alta tiene que pasar por la Admin API de GoTrue.
+-- Cada jugador N entra con jugadorN@futbolegas.com / password123.
+-- Los tokens van como cadena vacía, no NULL: GoTrue los lee como texto.
+DELETE FROM auth.identities
+WHERE user_id IN (
+  SELECT id FROM auth.users
+  WHERE email ~ '^jugador([1-9]|1[0-9]|20)@futbolegas\.com$'
+);
+DELETE FROM auth.users
+WHERE email ~ '^jugador([1-9]|1[0-9]|20)@futbolegas\.com$';
+
+DO $$
+DECLARE
+  n integer;
+  uid uuid;
+  correo text;
+BEGIN
+  FOR n IN 1..20 LOOP
+    uid := ('f0000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid;
+    correo := 'jugador' || n::text || '@futbolegas.com';
+
+    INSERT INTO auth.users (
+      instance_id,
+      id,
+      aud,
+      role,
+      email,
+      encrypted_password,
+      email_confirmed_at,
+      raw_app_meta_data,
+      raw_user_meta_data,
+      created_at,
+      updated_at,
+      confirmation_token,
+      email_change,
+      email_change_token_new,
+      recovery_token
+    ) VALUES (
+      '00000000-0000-0000-0000-000000000000',
+      uid,
+      'authenticated',
+      'authenticated',
+      correo,
+      extensions.crypt('password123', extensions.gen_salt('bf')),
+      NOW(),
+      '{"provider":"email","providers":["email"]}'::jsonb,
+      jsonb_build_object('email_verified', true),
+      NOW(),
+      NOW(),
+      '',
+      '',
+      '',
+      ''
+    );
+
+    INSERT INTO auth.identities (
+      id,
+      user_id,
+      identity_data,
+      provider,
+      provider_id,
+      last_sign_in_at,
+      created_at,
+      updated_at
+    ) VALUES (
+      uid,
+      uid,
+      jsonb_build_object(
+        'sub', uid::text,
+        'email', correo,
+        'email_verified', true,
+        'phone_verified', false
+      ),
+      'email',
+      uid::text,
+      NOW(),
+      NOW(),
+      NOW()
+    );
+
+    UPDATE public.jugadores
+    SET user_id = uid
+    WHERE id = n;
+  END LOOP;
+END $$;
+
+-- El admin, el usuario sin rol y la cuenta sin ficha los crea
+-- scripts/setup-test-env.sh después del reset, con la Admin API.
+-- Aquí solo se asegura el rol si esa fila ya existe.
 UPDATE auth.users
 SET raw_app_meta_data = COALESCE(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb
 WHERE email = 'admin@futbolegas.com';

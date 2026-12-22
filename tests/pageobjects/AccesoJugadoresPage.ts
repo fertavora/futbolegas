@@ -9,6 +9,7 @@ export class AccesoJugadoresPage {
   readonly notaInvitacion: Locator;
   readonly escudo: Locator;
   readonly formPrueba: Locator;
+  readonly selectCuenta: Locator;
   readonly inputEmail: Locator;
   readonly inputPassword: Locator;
   readonly buttonEntrar: Locator;
@@ -23,6 +24,7 @@ export class AccesoJugadoresPage {
     this.notaInvitacion = page.getByTestId('notaInvitacion');
     this.escudo = page.getByTestId('escudoFutbolegas');
     this.formPrueba = page.getByTestId('accesoPruebaForm');
+    this.selectCuenta = page.getByTestId('selectCuentaPrueba');
     this.inputEmail = page.getByTestId('inputEmailPrueba');
     this.inputPassword = page.getByTestId('inputPasswordPrueba');
     this.buttonEntrar = page.getByTestId('buttonEntrarPrueba');

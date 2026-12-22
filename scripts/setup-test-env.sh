@@ -142,12 +142,25 @@ create_user() {
         -H "Authorization: Bearer $SERVICE_KEY" \
         -H "Content-Type: application/json" \
         -d "$body")
-    if ! printf '%s' "$respuesta" | grep -q '"id"'; then
-        echo "❌ No se pudo crear el usuario $email" >&2
-        printf '%s\n' "$respuesta" >&2
-        exit 1
+    if printf '%s' "$respuesta" | grep -q '"id"'; then
+        printf '%s' "$respuesta" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'
+        return 0
     fi
-    printf '%s' "$respuesta" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'
+    # El seed ya deja jugador1@ … jugador20@. Si el alta choca con ese correo,
+    # se reutiliza la fila en lugar de abortar el setup.
+    local existente
+    existente=$(curl -sS "$SUPABASE_URL/auth/v1/admin/users?page=1&per_page=200" \
+        -H "apikey: $SERVICE_KEY" \
+        -H "Authorization: Bearer $SERVICE_KEY" \
+        | python3 -c 'import json,sys; email=sys.argv[1]; data=json.load(sys.stdin); users=data.get("users", data if isinstance(data, list) else []);
+print(next((u.get("id","") for u in users if u.get("email")==email), ""))' "$email")
+    if [ -n "$existente" ]; then
+        printf '%s' "$existente"
+        return 0
+    fi
+    echo "❌ No se pudo crear el usuario $email" >&2
+    printf '%s\n' "$respuesta" >&2
+    exit 1
 }
 
 link_jugador_por_orden() {
@@ -176,8 +189,10 @@ link_jugador_por_orden() {
 
 # El administrador se reconoce por app_metadata.role. El segundo usuario tiene
 # sesión y no es admin, así que las escrituras protegidas responden 403.
-# Los dos primeros jugadores quedan vinculados a cuentas de prueba. El tercero
-# no tiene ficha: sirve para el rechazo y para consumir una invitación.
+# El seed ya crea y vincula jugador1@ … jugador20@ a los 20 jugadores.
+# Si CI pisa TEST_PLAYER_EMAIL / TEST_PLAYER2_EMAIL, se crea esa cuenta y se
+# vuelve a vincular el primero o el segundo jugador. jugador-nuevo no tiene
+# ficha: sirve para el rechazo y para consumir una invitación.
 create_user "$TEST_USER_EMAIL" "$TEST_USER_PASSWORD" '{"role":"admin"}' >/dev/null
 create_user "$TEST_USER2_EMAIL" "$TEST_USER2_PASSWORD" '{}' >/dev/null
 PLAYER1_ID=$(create_user "$TEST_PLAYER_EMAIL" "$TEST_PLAYER_PASSWORD" '{}')
@@ -233,8 +248,8 @@ echo "   - 2 temporadas"
 echo "   - 4 equipos"
 echo "   - 20 jugadores"
 echo "   - 5 partidos with 8 players per team"
-echo "   - admin, usuario sin rol y 3 cuentas de jugador de prueba"
-echo "   - dos jugadores vinculados y uno sin ficha ($TEST_PLAYER_NUEVO_EMAIL)"
+echo "   - admin, usuario sin rol y cuentas de los 20 jugadores del seed"
+echo "   - 20 jugadores vinculados (jugador1@ … jugador20@) y uno sin ficha ($TEST_PLAYER_NUEVO_EMAIL)"
 echo "   - webhook de prueba solo en 127.0.0.1 (el secreto no se imprime)"
 echo ""
 echo "👤 Test User Credentials:"

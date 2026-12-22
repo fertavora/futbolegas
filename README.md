@@ -19,6 +19,8 @@ El stack local usa `project_id = "futbolegas"` y puertos **55421–55429**, dist
 
 Los datos de prueba de `supabase/seed.sql` usan nombres y retratos de [randomuser.me](https://randomuser.me/) con `nat=es` y `seed=futbolegas`. Los retratos están en `public/jugadores/{id}.png`, así que en local se ven sin llamar a ese host.
 
+Los 20 jugadores del seed tienen cuenta local en Supabase Auth: `jugador1@futbolegas.com` … `jugador20@futbolegas.com`, contraseña `password123`, cada una vinculada a su fila de `jugadores`. En local y QA, `/acceso-jugadores` muestra el acceso de prueba para entrar con esas cuentas. `jugador-nuevo@futbolegas.com` sigue sin ficha.
+
 `yarn supabase:start` (`./scripts/supabase-local.sh start`) aplica las migraciones solo si el volumen de Postgres es nuevo. Si el volumen ya existe y hay migraciones nuevas, aplícalas sin borrar datos:
 
 ```bash
@@ -29,7 +31,7 @@ Los datos de prueba de `supabase/seed.sql` usan nombres y retratos de [randomuse
 
 `yarn supabase:reset` exige el stack en marcha. Ejecuta `./scripts/supabase-local.sh db reset`: rehace la base desde cero (migraciones y seed) y borra `auth.users`.
 
-`yarn setup:test` es `./scripts/setup-test-env.sh`. Arranca Supabase, hace `db reset`, vuelve a crear los usuarios de prueba, vincula los dos primeros jugadores a sus cuentas y regenera `.env.local`. Si `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` y `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` ya están exportadas, el script las conserva para arrancar GoTrue; si no, usa unos placeholders que no autentican contra Google. Esas variables no se escriben en `.env.local`.
+`yarn setup:test` es `./scripts/setup-test-env.sh`. Arranca Supabase, hace `db reset` (el seed deja las 20 cuentas de jugador vinculadas), crea el admin, el usuario sin rol y la cuenta sin ficha, y regenera `.env.local`. Si `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` y `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` ya están exportadas, el script las conserva para arrancar GoTrue; si no, usa unos placeholders que no autentican contra Google. Esas variables no se escriben en `.env.local`.
 
 Desde el portátil no ejecutes estos comandos. En la CLI v3, sin `--remote`, `db push` va al Docker local; con el checkout enlazado, va al proyecto remoto. `scripts/assert-supabase-local.sh` corta el arranque local si el checkout está enlazado. El único `db push` a producción es `.github/workflows/prod-migrations.yml`.
 
