@@ -1,0 +1,101 @@
+# A string used to distinguish different Supabase projects on the same host. Defaults to the
+# working directory name when running `supabase init`.
+project_id = "litoral-beach-web-local"
+
+[api]
+enabled = true
+# Port to use for the API URL.
+# 54421, not 54321: a local SSH tunnel already binds 127.0.0.1:54323
+# (QA Studio). The whole local stack sits one hundred ports up so
+# 127.0.0.1 keeps reaching the tunnel and localhost reaches Docker.
+port = 54421
+# Schemas to expose in your API. Tables, views and stored procedures in this schema will get API
+# endpoints. public and storage are always included.
+schemas = ["public", "storage", "graphql_public"]
+# Extra schemas to add to the search_path of every request. public is always included.
+extra_search_path = ["public", "extensions"]
+# The maximum number of rows returns from a view, table, or stored procedure. Limits payload size
+# for accidental or malicious requests.
+max_rows = 1000
+
+[db]
+# Port to use for the local database URL.
+port = 54422
+# Port used by db diff command to initialize the shadow database.
+shadow_port = 54420
+# The database major version to use. This has to be the same as your remote database's. Run `SHOW
+# server_version;` on the remote database to check.
+major_version = 15
+
+[db.pooler]
+enabled = false
+
+[realtime]
+enabled = true
+# Bind realtime via either IPv4 or IPv6. (default: IPv4)
+ip_version = "IPv4"
+
+[studio]
+enabled = true
+# Port to use for Supabase Studio.
+port = 54423
+# External URL of the API server that frontend connects to.
+api_url = "http://localhost"
+
+# Email testing server. Emails sent with the local dev setup are not actually sent - rather, they
+# are monitored, and you can view the emails that would have been sent from the web interface.
+# CLI v3 ya no acepta [inbucket]; el mismo bloque se llama [local_smtp] desde v2.108.
+[local_smtp]
+enabled = true
+# Port to use for the email testing server web interface.
+port = 54424
+# Port to use for the email testing server SMTP port.
+smtp_port = 54425
+# Port to use for the email testing server POP3 port.
+pop3_port = 54426
+
+[storage]
+enabled = true
+# The maximum file size allowed (e.g. "5MB", "500KB").
+file_size_limit = "50MiB"
+
+[auth]
+enabled = true
+# The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
+# in emails.
+# Local `yarn dev` uses 6300. The PR workflow on the VPS rewrites this to
+# http://127.0.0.1:6310 before `supabase start`, because 6300 there is the QA app.
+site_url = "env(SUPABASE_AUTH_SITE_URL)"
+# A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
+additional_redirect_urls = ["env(SUPABASE_AUTH_SITE_URL)", "env(SUPABASE_AUTH_REDIRECT_WILDCARD)"]
+# How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
+jwt_expiry = 3600
+# If disabled, the refresh token will never expire.
+enable_refresh_token_rotation = true
+# Allows refresh tokens to be reused after expiry, up to the specified interval in seconds.
+# Requires enable_refresh_token_rotation = true.
+refresh_token_reuse_interval = 10
+# Allow/disallow new user signups to your project.
+enable_signup = true
+
+[auth.email]
+# Allow/disallow new user signups via email to your project.
+enable_signup = true
+# If enabled, a user will be required to confirm any email change on both the old, and new email
+# addresses. If disabled, only the new email is required to confirm.
+double_confirm_changes = true
+# If enabled, users need to confirm their email address before signing in.
+enable_confirmations = false
+
+# Google OAuth. Los valores salen del entorno al arrancar Supabase local.
+# No hay client id ni secreto en este archivo. En QA y producción GoTrue
+# lee GOTRUE_EXTERNAL_GOOGLE_ENABLED, GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID,
+# GOTRUE_EXTERNAL_GOOGLE_SECRET y, si hace falta, GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI.
+[auth.external.google]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+skip_nonce_check = false
+
+[edge_runtime]
+enabled = false

@@ -1,0 +1,111 @@
+# Smoke de lectura contra el QA del VPS. Nunca contra producción ni Vercel.
+#
+# El cron de martes, jueves y sábado y el workflow_dispatch lanzan solo
+# yarn test:smoke. No hay input de URL: el origen está fijado al QA.
+# Playwright corre en el host del runner, con Chromium en
+# ~/.cache/ms-playwright. No hay contenedor ni imagen de Playwright.
+# No usa un environment de GitHub ni el bypass de Vercel. La suite
+# completa, que escribe en la base, está en playwright-qa.yml
+# (workflow_dispatch, suite=full) porque ese job restaura qa-run.dump.
+name: Playwright Smoke Tests
+
+on:
+  schedule:
+    - cron: '0 9 * * 2,4,6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Grupo propio. Compartir litoral-qa-deploy haría que este cron, al entrar
+# en la cola, sustituya un deploy de develop que todavía no ha empezado.
+# cancel-in-progress solo afecta a otro smoke, no a un deploy.
+concurrency:
+  group: qa-vps-qa-smoke
+  cancel-in-progress: true
+
+env:
+  QA_APP_URL: https://qa.example.com
+  QA_SUPABASE_URL: https://supabase-qa.example.com
+
+jobs:
+  test:
+    name: Run Playwright smoke against QA
+    runs-on: [self-hosted, vps]
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      BASE_URL: https://qa.example.com
+      NEXT_PUBLIC_SUPABASE_URL: https://supabase-qa.example.com
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Refuse anything but QA
+        run: bash .github/scripts/assert-playwright-target.sh
+
+      - name: Require QA test credentials
+        env:
+          QA_SUPABASE_ANON_KEY: ${{ secrets.QA_SUPABASE_ANON_KEY }}
+          QA_BASIC_AUTH_USER: ${{ secrets.QA_BASIC_AUTH_USER }}
+          QA_BASIC_AUTH_PASSWORD: ${{ secrets.QA_BASIC_AUTH_PASSWORD }}
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in \
+            QA_SUPABASE_ANON_KEY \
+            QA_BASIC_AUTH_USER \
+            QA_BASIC_AUTH_PASSWORD \
+            TEST_USER_EMAIL \
+            TEST_USER_PASSWORD
+          do
+            if [ -z "${!name}" ]; then
+              echo "Missing secret or variable: ${name}"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Use a Yarn cache on this machine
+        run: |
+          set -euo pipefail
+          # GitHub-hosted images ship Yarn. This runner only has Node from setup-node.
+          if ! command -v yarn >/dev/null 2>&1; then
+            export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+            corepack enable
+            corepack prepare yarn@1.22.22 --activate
+          fi
+          yarn --version
+          cache="${HOME}/.cache/litoral-yarn"
+          mkdir -p "$cache"
+          echo "YARN_CACHE_FOLDER=${cache}" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: yarn install --frozen-lockfile
+
+      - name: Install Chromium
+        run: bash .github/scripts/install-playwright-chromium.sh
+
+      - name: Run Playwright smoke tests
+        run: bash .github/scripts/run-playwright.sh --script test:smoke
+        env:
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.QA_SUPABASE_ANON_KEY }}
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          QA_BASIC_AUTH_USER: ${{ secrets.QA_BASIC_AUTH_USER }}
+          QA_BASIC_AUTH_PASSWORD: ${{ secrets.QA_BASIC_AUTH_PASSWORD }}
+
+      - name: Clean workspace output
+        if: always()
+        run: rm -rf playwright-report test-results blob-report || true

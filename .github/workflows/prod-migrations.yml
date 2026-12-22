@@ -1,0 +1,346 @@
+# Push to main: dry-run. With nothing pending, call the Vercel deploy hook
+# and wait until that production deployment is READY. The hook is skipped
+# only when vercel.json ignoreCommand would skip: no changes in its paths
+# since the last successful production deployment (VERCEL_GIT_PREVIOUS_SHA),
+# not since HEAD^. If that SHA cannot be resolved, the hook is called.
+# With pending migrations, fail the run (so GitHub emails the pusher) and
+# do not back up, push, or deploy.
+# Applying them is a manual Run workflow on main: dry-run, then (only when
+# something is pending) pg_dump and db push. That manual run always calls
+# the deploy hook and waits until the production deployment is READY, even
+# when nothing is pending (migrate stays skipped) and even when this commit
+# does not touch the ignoreCommand paths. On Vercel the same previous-deploy
+# SHA is the baseline, so a docs-only tip still builds if app files changed
+# since the last READY deployment.
+#
+# No GitHub environment. Required reviewers are public-repo only on this
+# plan. Does not run Playwright and does not run on develop.
+# Secrets are never printed.
+name: Production migrate and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prod-migrations
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    name: List pending production migrations
+    # Not a pull_request workflow. PR code must not receive production secrets.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, vps]
+    timeout-minutes: 15
+    outputs:
+      pending: ${{ steps.classify.outputs.pending }}
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_PROJECT_REF_FROM_SECRET: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check the migration plan parser
+        run: bash .github/scripts/prod-migration-lib.test.sh
+
+      - name: Require main
+        run: |
+          set -euo pipefail
+          # shellcheck source=.github/scripts/prod-migration-lib.sh
+          source .github/scripts/prod-migration-lib.sh
+          require_main
+
+      - name: Setup Supabase CLI
+        # "latest" calls api.github.com and the job dies with "rate limit exceeded".
+        # 3.1.0 is CLI v3: db push targets the local database unless --remote is set.
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.1.0
+
+      # prod-migration-command: dry-run
+      - name: Show pending migrations
+        id: classify
+        run: |
+          set -euo pipefail
+          # shellcheck source=.github/scripts/prod-migration-lib.sh
+          source .github/scripts/prod-migration-lib.sh
+          require_main
+          require_supabase
+          umask 077
+          log="$(mktemp)"
+          set +e
+          supabase db push \
+            --dry-run \
+            --skip-vault \
+            --agent=no \
+            --output-format text \
+            --remote="$SUPABASE_PROJECT_REF" \
+            >"$log" 2>&1
+          status=$?
+          set -e
+          show_log "$log"
+          if [ "$status" -ne 0 ]; then
+            echo "supabase db push --dry-run failed (exit ${status}). Production was not migrated and will not be deployed." >&2
+            exit "$status"
+          fi
+          pending="$(classify_dry_run "$log")"
+          files="$(list_pending_migrations "$log")"
+          echo "pending=${pending}" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Production migration dry-run"
+            echo
+            echo "Pending migrations: ${pending}"
+            echo
+            if [ -n "$files" ]; then
+              echo '```'
+              printf '%s\n' "$files"
+              echo '```'
+              echo
+            fi
+            echo '```'
+            cat "$log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$pending" = "true" ] && [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            {
+              echo "## Run workflow manually on main to apply migrations and deploy"
+              echo
+              echo "This push did not back up, apply migrations, or deploy."
+              echo "Actions → Production migrate and deploy → Run workflow → branch main."
+              echo
+              echo '```'
+              printf '%s\n' "$files"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Pending migrations were not applied and production was not deployed." >&2
+            echo "Run workflow manually on main to apply migrations and deploy." >&2
+            exit 1
+          fi
+      # /prod-migration-command
+
+  migrate:
+    name: Back up and apply production migrations
+    needs: plan
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.pending == 'true'
+    runs-on: [self-hosted, vps]
+    timeout-minutes: 30
+    # Workflow permissions stay contents: read. The dump is stored on the
+    # VPS disk, so this job does not upload an artifact.
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_PROJECT_REF_FROM_SECRET: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_DB_HOST: ${{ secrets.SUPABASE_DB_HOST }}
+      SUPABASE_DB_USER: ${{ secrets.SUPABASE_DB_USER }}
+      SUPABASE_DB_PORT: ${{ secrets.SUPABASE_DB_PORT }}
+      SUPABASE_DB_NAME: ${{ secrets.SUPABASE_DB_NAME }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Require main
+        run: |
+          set -euo pipefail
+          # shellcheck source=.github/scripts/prod-migration-lib.sh
+          source .github/scripts/prod-migration-lib.sh
+          require_main
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.1.0
+
+      - name: Back up production database
+        run: |
+          set -euo pipefail
+          # shellcheck source=.github/scripts/prod-migration-lib.sh
+          source .github/scripts/prod-migration-lib.sh
+          # shellcheck source=.github/scripts/prod-pre-migration-backup.sh
+          source .github/scripts/prod-pre-migration-backup.sh
+          require_main
+          require_supabase
+          require_pg_dump_target
+          umask 077
+          if ! [[ "${GITHUB_RUN_ID}" =~ ^[0-9]+$ ]]; then
+            echo "GITHUB_RUN_ID is not numeric. Migrations were not applied." >&2
+            exit 1
+          fi
+          # Outside the workspace, so a checkout cleanup cannot delete it.
+          # Failure here is before pg_dump and before any migration.
+          backup_dir="$(prod_backup_prepare)"
+          partial="${backup_dir}/.prod-pre-migration-${GITHUB_RUN_ID}.partial"
+          rm -f -- "$partial"
+          dump_log="$(mktemp)"
+          # postgres:15 matches [db].major_version. The VPS runner has no
+          # passwordless sudo, so pg_dump runs in that image.
+          docker pull postgres:15
+          pg_dump_bin=/usr/lib/postgresql/15/bin/pg_dump
+          echo "pg_dump via the session pooler, postgres:15 image, format=custom."
+          echo "Host, user, and the dump file are not printed."
+          export PGPASSWORD="$SUPABASE_DB_PASSWORD"
+          set +e
+          docker run --rm --network host \
+            --entrypoint "$pg_dump_bin" \
+            --user "$(id -u):$(id -g)" \
+            -e PGPASSWORD \
+            -e PGSSLMODE=require \
+            -e PGCONNECT_TIMEOUT=30 \
+            -e PGAPPNAME=litoral-prod-migration \
+            -e HOME=/tmp \
+            -v "${backup_dir}:/backup" \
+            -w /backup \
+            postgres:15 \
+              --host="$SUPABASE_DB_HOST" \
+              --port="$SUPABASE_DB_PORT" \
+              --username="$SUPABASE_DB_USER" \
+              --dbname="$SUPABASE_DB_NAME" \
+              --format=custom \
+              --no-password \
+              --file=".prod-pre-migration-${GITHUB_RUN_ID}.partial" \
+              2>"$dump_log"
+          status=$?
+          set -e
+          show_log "$dump_log" --hide-endpoint
+          if [ "$status" -ne 0 ]; then
+            rm -f -- "$partial"
+            echo "pg_dump failed (exit ${status}). Migrations were not applied and production will not be deployed." >&2
+            exit "$status"
+          fi
+          if ! prod_backup_commit "$partial"; then
+            rm -f -- "$partial"
+            exit 1
+          fi
+
+      # prod-migration-command: apply
+      - name: Apply pending migrations
+        run: |
+          set -euo pipefail
+          # shellcheck source=.github/scripts/prod-migration-lib.sh
+          source .github/scripts/prod-migration-lib.sh
+          require_main
+          require_supabase
+          umask 077
+          log="$(mktemp)"
+          set +e
+          supabase db push \
+            --yes \
+            --skip-vault \
+            --agent=no \
+            --output-format text \
+            --remote="$SUPABASE_PROJECT_REF" \
+            >"$log" 2>&1
+          status=$?
+          set -e
+          show_log "$log"
+          if [ "$status" -ne 0 ]; then
+            echo "supabase db push failed (exit ${status}). Production will not be deployed." >&2
+            exit "$status"
+          fi
+      # /prod-migration-command
+
+  # Nothing pending skips migrate. always() still evaluates this if, and a
+  # skipped migrate is accepted, so workflow_dispatch with pending=false
+  # runs deploy. A push with pending migrations fails plan, so deploy does not.
+  deploy:
+    name: Trigger Vercel production deploy
+    needs: [plan, migrate]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' &&
+      always() &&
+      needs.plan.result == 'success' &&
+      (needs.migrate.result == 'success' || needs.migrate.result == 'skipped')
+    runs-on: [self-hosted, vps]
+    # 15 minutes of polling, plus checkout, the hook, and git fetch.
+    timeout-minutes: 25
+    env:
+      VERCEL_DEPLOY_HOOK_PROD: ${{ secrets.VERCEL_DEPLOY_HOOK_PROD }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
+      VERCEL_TEAM_SLUG: ${{ vars.VERCEL_TEAM_SLUG }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Shallow checkout. The ignore check fetches the last successful
+          # deployment SHA when it is not already in this clone.
+          fetch-depth: 2
+
+      - name: Require main
+        run: |
+          set -euo pipefail
+          # shellcheck source=.github/scripts/prod-migration-lib.sh
+          source .github/scripts/prod-migration-lib.sh
+          require_main
+          require_hook
+          require_vercel
+
+      - name: Ensure jq is on PATH
+        run: |
+          set -euo pipefail
+          if ! command -v curl >/dev/null 2>&1 || ! command -v sha256sum >/dev/null 2>&1; then
+            echo "curl and sha256sum are required to install jq." >&2
+            exit 1
+          fi
+          dest="${RUNNER_TEMP}/jq-bin"
+          mkdir -p "$dest"
+          curl -fsSL -o "$dest/jq" https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-amd64
+          echo "5942c9b0934e510ee61eb3e30273f1b3fe2590df93933a93d7c58b81d19c8ff5  $dest/jq" | sha256sum -c -
+          chmod 755 "$dest/jq"
+          echo "$dest" >> "$GITHUB_PATH"
+          "$dest/jq" --version
+
+      - name: Trigger the production deploy hook
+        run: |
+          set -euo pipefail
+          # shellcheck source=.github/scripts/prod-migration-lib.sh
+          source .github/scripts/prod-migration-lib.sh
+          require_main
+          require_hook
+          require_vercel
+          set +e
+          main_is_this_sha
+          code=$?
+          set -e
+          if [ "$code" -eq 1 ]; then
+            exit 0
+          fi
+          if [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
+          # Best effort for both events, so a later CANCELED from ignoreCommand
+          # can be recognized. A manual run does not use that SHA to skip the hook.
+          resolve_vercel_git_previous_sha || true
+          set +e
+          decide_deploy_hook
+          hook_code=$?
+          set -e
+          if [ "$hook_code" -eq 0 ]; then
+            exit 0
+          fi
+          if [ "$hook_code" -ne 1 ]; then
+            exit "$hook_code"
+          fi
+          mark_vercel_hook_start
+          trigger_hook
+          wait_for_production_deployment

@@ -1,0 +1,345 @@
+# Borra versiones viejas de ghcr.io/fertavora/litoral-beach-web.
+# Solo workflow_call: no tiene push, pull_request ni workflow_dispatch.
+# El caller lo encola después de que deploy.sh terminó bien y le pasa el
+# SHA que arrancó el VPS y el digest que acaba de subir. Si eso no se puede
+# demostrar, no borra nada.
+#
+# No usa actions/delete-package-versions. Esa action borra como máximo 100
+# versiones por corrida y, con delete-only-untagged-versions, puede borrar
+# el manifiesto hijo de la imagen etiquetada: el pull siguiente falla con
+# manifest unknown. El mismo criterio está en fertavora/calcuva.
+name: Prune GHCR package versions
+
+on:
+  workflow_call:
+    inputs:
+      image_sha:
+        description: Commit de 40 hex cuyo tag sha-<sha> arrancó el VPS.
+        required: false
+        type: string
+        default: ''
+      image_digest:
+        description: Digest sha256 que acaba de publicar este build.
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  prune:
+    name: Delete old GHCR versions
+    runs-on: [self-hosted, vps]
+    timeout-minutes: 30
+    steps:
+      - name: Delete every version except the image just deployed
+        uses: actions/github-script@v7
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          IMAGE_SHA: ${{ inputs.image_sha }}
+          IMAGE_DIGEST: ${{ inputs.image_digest }}
+          PACKAGE_OWNER: fertavora
+          PACKAGE_NAME: litoral-beach-web
+        with:
+          script: |
+            async function pruneGhcr(deps) {
+              const { github, fetchImpl, env, info, warn } = deps;
+              const EXPECTED_OWNER = 'fertavora';
+              const EXPECTED_PACKAGE = 'litoral-beach-web';
+              const DIGEST_RE = /^sha256:[0-9a-f]{64}$/;
+              const SHA_RE = /^[0-9a-f]{40}$/;
+              const MANIFEST_ACCEPT = [
+                'application/vnd.oci.image.index.v1+json',
+                'application/vnd.docker.distribution.manifest.list.v2+json',
+                'application/vnd.oci.image.manifest.v1+json',
+                'application/vnd.docker.distribution.manifest.v2+json',
+              ].join(', ');
+
+              function normDigest(value) {
+                if (typeof value !== 'string') return '';
+                let digest = value.trim().toLowerCase().replace(/\s+/g, '');
+                if (!digest) return '';
+                if (!digest.startsWith('sha256:')) digest = `sha256:${digest}`;
+                return digest;
+              }
+
+              function tagsOf(version) {
+                const tags = version?.metadata?.container?.tags;
+                return Array.isArray(tags) ? tags : [];
+              }
+
+              function statusOf(error) {
+                const status = error?.status ?? error?.response?.status;
+                return typeof status === 'number' ? status : 0;
+              }
+
+              function isRetryable(error) {
+                const status = statusOf(error);
+                if (status === 429 || (status >= 500 && status <= 599)) return true;
+                if (status !== 403) return false;
+                const message = `${error?.message ?? ''} ${error?.response?.data?.message ?? ''}`;
+                return /rate limit/i.test(message);
+              }
+
+              function retryWaitMs(error, attempt) {
+                const header = error?.response?.headers?.['retry-after'];
+                const seconds = Number(header);
+                if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000;
+                const configured = Number(env.PRUNE_RETRY_DELAY_MS);
+                const base = Number.isFinite(configured)
+                  ? configured
+                  : (statusOf(error) === 429 || statusOf(error) === 403 ? 2000 : 500);
+                return base * attempt;
+              }
+
+              async function ghRequest(route, params, { allow404 = false } = {}) {
+                for (let attempt = 1; attempt <= 5; attempt += 1) {
+                  try {
+                    return await github.request(route, params);
+                  } catch (error) {
+                    if (statusOf(error) === 404 && allow404) return null;
+                    if (!isRetryable(error) || attempt === 5) throw error;
+                    await new Promise((resolve) => setTimeout(resolve, retryWaitMs(error, attempt)));
+                  }
+                }
+                throw new Error('GitHub API retries exhausted; refusing to delete.');
+              }
+
+              async function registryFetch(url, regToken, accept) {
+                let response;
+                try {
+                  response = await fetchImpl(url, {
+                    headers: {
+                      Authorization: `Bearer ${regToken}`,
+                      Accept: accept,
+                    },
+                    signal: AbortSignal.timeout(20000),
+                  });
+                } catch (error) {
+                  throw new Error(`Registry request failed; refusing to delete. ${error.message}`);
+                }
+                return response;
+              }
+
+              async function registryToken(owner, pkg, gitToken) {
+                const basic = Buffer.from(`github:${gitToken}`).toString('base64');
+                let response;
+                try {
+                  response = await fetchImpl(
+                    `https://ghcr.io/token?service=ghcr.io&scope=repository:${owner}/${pkg}:pull`,
+                    {
+                      headers: { Authorization: `Basic ${basic}` },
+                      signal: AbortSignal.timeout(20000),
+                    },
+                  );
+                } catch (error) {
+                  throw new Error(`Could not reach GHCR for a pull token; refusing to delete. ${error.message}`);
+                }
+                if (!response.ok) {
+                  throw new Error(`Could not get a GHCR pull token (HTTP ${response.status}); refusing to delete.`);
+                }
+                const body = await response.json();
+                if (!body?.token) throw new Error('GHCR pull token was empty; refusing to delete.');
+                return body.token;
+              }
+
+              async function addReferrers(owner, pkg, regToken, digest, keep) {
+                const response = await registryFetch(
+                  `https://ghcr.io/v2/${owner}/${pkg}/referrers/${digest}`,
+                  regToken,
+                  'application/vnd.oci.image.index.v1+json',
+                );
+                if (response.status === 404) return;
+                if (!response.ok) {
+                  const text = await response.text();
+                  throw new Error(`Referrers for ${digest} returned HTTP ${response.status}; refusing to delete. ${text.slice(0, 200)}`);
+                }
+                const body = await response.json();
+                for (const manifest of body.manifests ?? []) {
+                  const child = normDigest(manifest.digest);
+                  if (DIGEST_RE.test(child)) keep.add(child);
+                }
+              }
+
+              async function expandRef(owner, pkg, regToken, ref, keep) {
+                const response = await registryFetch(
+                  `https://ghcr.io/v2/${owner}/${pkg}/manifests/${ref}`,
+                  regToken,
+                  MANIFEST_ACCEPT,
+                );
+                if (response.status === 404) return false;
+                if (!response.ok) {
+                  const text = await response.text();
+                  throw new Error(`Manifest ${ref} failed (HTTP ${response.status}); refusing to delete. ${text.slice(0, 200)}`);
+                }
+                const digest = normDigest(response.headers.get('docker-content-digest'));
+                if (!DIGEST_RE.test(digest)) {
+                  throw new Error(`Manifest ${ref} has no Docker-Content-Digest; refusing to delete.`);
+                }
+                keep.add(digest);
+                const body = await response.json();
+                const children = [];
+                for (const manifest of body.manifests ?? []) {
+                  const child = normDigest(manifest.digest);
+                  if (!DIGEST_RE.test(child)) continue;
+                  keep.add(child);
+                  children.push(child);
+                }
+                await addReferrers(owner, pkg, regToken, digest, keep);
+                for (const child of children) {
+                  await addReferrers(owner, pkg, regToken, child, keep);
+                }
+                return true;
+              }
+
+              async function listVersions(owner, pkg) {
+                const versions = [];
+                for (let page = 1; page <= 100; page += 1) {
+                  const response = await ghRequest(
+                    'GET /users/{username}/packages/{package_type}/{package_name}/versions',
+                    {
+                      username: owner,
+                      package_type: 'container',
+                      package_name: pkg,
+                      per_page: 100,
+                      page,
+                    },
+                    { allow404: page === 1 },
+                  );
+                  if (response === null) {
+                    throw new Error(`Package ${owner}/${pkg} was not found; refusing to delete.`);
+                  }
+                  const batch = response.data;
+                  if (!Array.isArray(batch)) {
+                    throw new Error('Package version list was not an array; refusing to delete.');
+                  }
+                  if (batch.length === 0) break;
+                  versions.push(...batch);
+                  if (batch.length < 100) break;
+                  if (page === 100) {
+                    throw new Error('Package version list was truncated; refusing to delete.');
+                  }
+                }
+                return versions;
+              }
+
+              if (typeof fetchImpl !== 'function') {
+                throw new Error('fetch is not available; refusing to delete.');
+              }
+              if (!github || typeof github.request !== 'function') {
+                throw new Error('GitHub API client is not available; refusing to delete.');
+              }
+
+              const owner = (env.PACKAGE_OWNER || '').trim();
+              const pkg = (env.PACKAGE_NAME || '').trim();
+              const sha = (env.IMAGE_SHA || '').trim().toLowerCase();
+              const imageDigest = normDigest(env.IMAGE_DIGEST || '');
+              const token = env.GITHUB_TOKEN || '';
+              const shaTag = `sha-${sha}`;
+
+              if (owner !== EXPECTED_OWNER || pkg !== EXPECTED_PACKAGE) {
+                throw new Error(`Refusing to delete packages other than ${EXPECTED_OWNER}/${EXPECTED_PACKAGE} (got ${owner || '(empty)'}/${pkg || '(empty)'}).`);
+              }
+              if (!token) throw new Error('GITHUB_TOKEN is required; refusing to delete.');
+              if (!SHA_RE.test(sha)) {
+                throw new Error('IMAGE_SHA is not a 40-character hex SHA; refusing to delete.');
+              }
+              if (!DIGEST_RE.test(imageDigest)) {
+                throw new Error('IMAGE_DIGEST is not a sha256 digest; refusing to delete.');
+              }
+
+              info(`Keeping tags qa and ${shaTag}, digest ${imageDigest}, package ${owner}/${pkg}.`);
+
+              const versions = await listVersions(owner, pkg);
+              if (versions.length === 0) {
+                throw new Error('Package has no versions after a successful push; refusing to delete.');
+              }
+
+              const qaVersions = versions.filter((version) => tagsOf(version).includes('qa'));
+              const shaVersions = versions.filter((version) => tagsOf(version).includes(shaTag));
+              if (qaVersions.length !== 1) {
+                throw new Error(`Expected exactly one package version tagged qa (found ${qaVersions.length}); refusing to delete.`);
+              }
+              if (shaVersions.length !== 1) {
+                throw new Error(`Expected exactly one package version tagged ${shaTag} (found ${shaVersions.length}); refusing to delete.`);
+              }
+
+              const regToken = await registryToken(owner, pkg, token);
+              const keep = new Set();
+              for (const ref of ['qa', shaTag, imageDigest]) {
+                const found = await expandRef(owner, pkg, regToken, ref, keep);
+                if (!found) throw new Error(`Tag or digest ${ref} is missing from GHCR; refusing to delete.`);
+              }
+              if (keep.size === 0) throw new Error('Protected digest set is empty; refusing to delete.');
+
+              const qaDigest = normDigest(qaVersions[0].name);
+              const shaDigest = normDigest(shaVersions[0].name);
+              if (DIGEST_RE.test(qaDigest)) keep.add(qaDigest);
+              if (DIGEST_RE.test(shaDigest)) keep.add(shaDigest);
+              if (qaDigest && shaDigest && qaDigest !== shaDigest) {
+                warn(`Tag qa (${qaDigest}) and ${shaTag} (${shaDigest}) are different versions. Keeping both.`);
+              }
+              if (DIGEST_RE.test(shaDigest) && shaDigest !== imageDigest) {
+                warn(`Deployed tag ${shaTag} (${shaDigest}) does not match the pushed digest ${imageDigest}. Keeping both.`);
+              }
+
+              const keepIds = new Set();
+              for (const version of versions) {
+                const name = normDigest(version.name);
+                if (tagsOf(version).includes('qa') || tagsOf(version).includes(shaTag) || keep.has(name)) {
+                  keepIds.add(version.id);
+                }
+              }
+              if (!keepIds.has(qaVersions[0].id) || !keepIds.has(shaVersions[0].id)) {
+                throw new Error('The qa or sha-tagged version is not protected; refusing to delete.');
+              }
+
+              const deleting = versions.filter((version) => !keepIds.has(version.id));
+              info(`Package versions: ${versions.length}. Keeping: ${keepIds.size}. Deleting: ${deleting.length}.`);
+              for (const version of versions) {
+                if (!keepIds.has(version.id)) continue;
+                const tags = tagsOf(version).join(',') || '(untagged)';
+                info(`Keeping version ${version.id} (${normDigest(version.name) || version.name}) tags=[${tags}]`);
+              }
+              if (deleting.length === 0) {
+                info('Nothing to delete.');
+                return { total: versions.length, deleting: 0, kept: keepIds.size };
+              }
+              if (deleting.length >= versions.length) {
+                throw new Error('Refusing to delete every package version.');
+              }
+
+              for (const version of deleting) {
+                const tags = tagsOf(version);
+                const name = normDigest(version.name);
+                if (tags.includes('qa') || tags.includes(shaTag) || keep.has(name) || keepIds.has(version.id)) {
+                  throw new Error(`Refusing to delete protected version ${version.id}.`);
+                }
+                const label = tags.join(',') || '(untagged)';
+                info(`Deleting version ${version.id} (${name || version.name}) tags=[${label}]`);
+                const result = await ghRequest(
+                  'DELETE /users/{username}/packages/{package_type}/{package_name}/versions/{package_version_id}',
+                  {
+                    username: owner,
+                    package_type: 'container',
+                    package_name: pkg,
+                    package_version_id: version.id,
+                  },
+                  { allow404: true },
+                );
+                if (result === null) info(`Version ${version.id} was already gone.`);
+              }
+
+              info('GHCR prune finished.');
+              return { total: versions.length, deleting: deleting.length, kept: keepIds.size };
+            }
+
+            await pruneGhcr({
+              github,
+              fetchImpl: fetch,
+              env: process.env,
+              info: (message) => core.info(message),
+              warn: (message) => core.warning(message),
+            });

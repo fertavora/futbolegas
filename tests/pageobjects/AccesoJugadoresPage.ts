@@ -1,0 +1,51 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import { fillControlado } from '../helpers/fillControlado';
+
+export class AccesoJugadoresPage {
+  readonly page: Page;
+  readonly titulo: Locator;
+  readonly subtitulo: Locator;
+  readonly botonGoogle: Locator;
+  readonly notaInvitacion: Locator;
+  readonly escudo: Locator;
+  readonly formPrueba: Locator;
+  readonly inputEmail: Locator;
+  readonly inputPassword: Locator;
+  readonly buttonEntrar: Locator;
+  readonly error: Locator;
+  readonly linkAdmin: Locator;
+
+  constructor(page: Page) {
+    this.page = page;
+    this.titulo = page.getByTestId('tituloAccesoJugadores');
+    this.subtitulo = page.getByTestId('subtituloAccesoJugadores');
+    this.botonGoogle = page.getByTestId('botonContinuarGoogle');
+    this.notaInvitacion = page.getByTestId('notaInvitacion');
+    this.escudo = page.getByTestId('escudoLitoralBeach');
+    this.formPrueba = page.getByTestId('accesoPruebaForm');
+    this.inputEmail = page.getByTestId('inputEmailPrueba');
+    this.inputPassword = page.getByTestId('inputPasswordPrueba');
+    this.buttonEntrar = page.getByTestId('buttonEntrarPrueba');
+    this.error = page.getByTestId('accesoError');
+    this.linkAdmin = page.getByTestId('linkAccesoAdmin');
+  }
+
+  async goto(ruta = '/acceso-jugadores') {
+    await this.page.goto(ruta);
+    await this.waitForInteractive();
+  }
+
+  async waitForInteractive() {
+    await expect(
+      this.titulo.or(this.page.getByTestId('tituloRechazo')),
+      'El acceso de jugadores debe estar hidratado antes de escribir',
+    ).toHaveAttribute('data-hydrated', 'true', { timeout: 30000 });
+  }
+
+  async entrar(email: string, password: string) {
+    await expect(this.formPrueba, 'El formulario de prueba debe estar hidratado').toHaveAttribute('data-hydrated', 'true', { timeout: 30000 });
+    await fillControlado(this.inputEmail, email);
+    await fillControlado(this.inputPassword, password);
+    await this.buttonEntrar.click();
+  }
+}

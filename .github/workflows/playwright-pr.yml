@@ -1,0 +1,223 @@
+name: Playwright Tests (PR)
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Suite local. smoke es el grep @smoke; full es yarn test. Los PR siempre usan smoke.'
+        required: true
+        type: choice
+        options:
+          - smoke
+          - full
+        default: smoke
+
+# Supabase local, next start y Playwright corren en el host. El job necesita
+# el daemon de Docker y el proceso de Next tiene que seguir vivo durante
+# los tests. No hay contenedor de Playwright. Chromium se instala con
+# `yarn playwright install chromium`, sin --with-deps, en
+# PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright.
+# next start escucha en 127.0.0.1:6310. El 6300 es la app de QA.
+# BASE_URL es http://localhost:6310: Next usa ese nombre en request.url.
+# Playwright solo acepta esa URL local o el origen de QA.
+
+# Un push nuevo al mismo PR cancela la corrida anterior. El grupo no es el
+# del deploy de QA: cancel-in-progress true aquí no aborta un deploy.
+# El runner tiene que seguir en un solo job a la vez para no solaparlos.
+concurrency:
+  group: qa-vps-pr-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Run Playwright tests (Local Supabase)
+    timeout-minutes: 90
+    runs-on: [self-hosted, vps]
+    # contents: read for checkout. actions: write only to delete older
+    # playwright-report / playwright-qa-report artifacts. Nothing else.
+    permissions:
+      contents: read
+      actions: write
+    env:
+      NEXT_PUBLIC_AVATAR_LOGO: "1"
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Los informes ya no se suben. Esto solo vacía la cuota: deja el
+      # playwright-report más reciente y borra todos los playwright-qa-report.
+      # Va antes de los tests. Un fallo de la API no pone el job en rojo.
+      - name: Prune old Playwright report artifacts
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/prune-playwright-artifacts.sh
+
+      - name: Require test user
+        env:
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in TEST_USER_EMAIL TEST_USER_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "Missing ${name}. The admin smoke test would skip."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Use a Yarn cache on this machine
+        run: |
+          set -euo pipefail
+          # GitHub-hosted images ship Yarn. This runner only has Node from setup-node.
+          if ! command -v yarn >/dev/null 2>&1; then
+            export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+            corepack enable
+            corepack prepare yarn@1.22.22 --activate
+          fi
+          yarn --version
+          cache="${HOME}/.cache/litoral-yarn"
+          mkdir -p "$cache"
+          echo "YARN_CACHE_FOLDER=${cache}" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: yarn install --frozen-lockfile
+
+      - name: Install Chromium
+        run: bash .github/scripts/install-playwright-chromium.sh
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.1.0
+
+      # GITHUB_PATH applies to every later step, including stop, db reset
+      # (via setup-test-env.sh) and the cleanup stop. Postgres 15 db reset
+      # runs `docker create -p` again; the shim has to already be on PATH.
+      - name: Put the loopback docker shim on PATH
+        run: bash .github/scripts/install-docker-loopback-shim.sh
+
+      - name: Stop a leftover local Supabase stack
+        run: supabase stop --no-backup || true
+
+      - name: Setup test environment
+        run: ./scripts/setup-test-env.sh
+        env:
+          # 6300 on this VPS is the QA app. Next reports the listen address
+          # 127.0.0.1 as localhost in request.url, so BASE_URL and site_url
+          # use that same name on port 6310. The process still binds loopback.
+          SUPABASE_AUTH_SITE_URL: http://localhost:6310
+          SUPABASE_AUTH_REDIRECT_WILDCARD: http://localhost:6310/**
+          APP_PUBLIC_URL: http://localhost:6310
+          BASE_URL: http://localhost:6310
+          # Tests use auth, PostgREST and Storage. The rest is RAM the VPS does not have.
+          SUPABASE_START_EXCLUDE: studio,logflare,vector,imgproxy,edge-runtime,realtime,postgres-meta,mailpit
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER2_EMAIL: ${{ vars.TEST_USER2_EMAIL }}
+          TEST_USER2_PASSWORD: ${{ secrets.TEST_USER2_PASSWORD }}
+
+      - name: Refuse public Supabase ports
+        run: bash .github/scripts/assert-supabase-loopback.sh
+
+      - name: Point the dev server away from the QA port
+        run: |
+          set -euo pipefail
+          if command -v ss >/dev/null 2>&1 && ss -ltn | grep -q ':6310 '; then
+            echo "Port 6310 is already in use. Not starting the PR dev server." >&2
+            exit 1
+          fi
+          sed -i \
+            -e 's|^BASE_URL=.*|BASE_URL=http://localhost:6310|' \
+            -e 's|^APP_PUBLIC_URL=.*|APP_PUBLIC_URL=http://localhost:6310|' \
+            .env.local
+
+      # Next puts localhost in request.url even when the socket is
+      # 127.0.0.1. Bind 127.0.0.1 so wait-on can reach it; BASE_URL stays
+      # http://localhost:6310 so the callback test matches that name.
+      - name: Build Next.js
+        env:
+          NODE_OPTIONS: --max-old-space-size=1536
+        run: yarn build
+
+      - name: Start Next.js
+        env:
+          NODE_OPTIONS: --max-old-space-size=512
+        run: |
+          yarn next start -H 127.0.0.1 -p 6310 &
+          echo "NEXT_PID=$!" >> "$GITHUB_ENV"
+          npx wait-on http://127.0.0.1:6310 --timeout 60000
+
+      - name: Run Playwright tests
+        env:
+          CI: "true"
+          BASE_URL: http://localhost:6310
+          NEXT_PUBLIC_SUPABASE_URL: http://localhost:54421
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER2_EMAIL: ${{ vars.TEST_USER2_EMAIL }}
+          TEST_USER2_PASSWORD: ${{ secrets.TEST_USER2_PASSWORD }}
+          SUITE: ${{ github.event_name == 'workflow_dispatch' && inputs.suite || 'smoke' }}
+        run: |
+          set -euo pipefail
+          case "$SUITE" in
+            smoke) script='test:smoke' ;;
+            full) script='test' ;;
+            *)
+              echo "suite must be smoke or full." >&2
+              exit 1
+              ;;
+          esac
+          bash .github/scripts/run-playwright.sh --script "$script"
+
+      - name: Stop services
+        if: always()
+        run: |
+          if [ -n "${NEXT_PID:-}" ]; then kill "$NEXT_PID" || true; fi
+          if command -v supabase >/dev/null 2>&1; then
+            supabase stop --no-backup || true
+          fi
+          rm -rf playwright-report test-results blob-report || true
+
+      - name: Refuse leftover public Supabase ports
+        if: always()
+        run: bash .github/scripts/assert-supabase-loopback.sh --wildcards-only
+
+  qa-baseline:
+    name: QA baseline scripts
+    runs-on: [self-hosted, vps]
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run qa-baseline tests
+        run: |
+          set -euo pipefail
+          docker pull postgres:15
+          # Replacing the entrypoint skips gosu, so the process would be root
+          # and initdb would refuse. The postgres user has a passwd entry.
+          # The test only writes under mktemp, so the repo mount is read-only.
+          docker run --rm \
+            --entrypoint bash \
+            --user postgres \
+            -v "$PWD:/work:ro" \
+            -w /work \
+            -e HOME=/tmp \
+            postgres:15 \
+            .github/scripts/qa-baseline.test.sh

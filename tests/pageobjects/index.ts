@@ -1,0 +1,17 @@
+export { HomePage } from './HomePage';
+export { DashboardPage } from './DashboardPage';
+export { ResumenPage } from './ResumenPage';
+export { PlantillaPage } from './PlantillaPage';
+export { HeaderPage } from './HeaderPage';
+export { AdministracionPage } from './AdministracionPage';
+export { ProximoPartidoPage } from './ProximoPartidoPage';
+export { ClasificacionPage } from './ClasificacionPage';
+export { PartidosPage } from './PartidosPage';
+export { ArmarEquiposPage } from './ArmarEquiposPage';
+export { AccesoJugadoresPage } from './AccesoJugadoresPage';
+export { PerfilPage } from './PerfilPage';
+export { JugadorDetallePage } from './JugadorDetallePage';
+export { PartidoDetallePage } from './PartidoDetallePage';
+export { InscripcionPartidoPage } from './InscripcionPartidoPage';
+export { ObjecionesPage } from './ObjecionesPage';
+export { InvitacionesPage } from './InvitacionesPage';

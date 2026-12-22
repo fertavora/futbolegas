@@ -1,0 +1,37 @@
+# Shell tests for the production migration helpers. No Supabase and no Vercel.
+# PRs that do not touch these paths skip the job.
+name: Production migration script tests
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - ".github/scripts/**"
+      - ".github/workflows/prod-migrations.yml"
+      - ".github/workflows/prod-migration-script.yml"
+      - "docs/prod-migrations.md"
+      - "vercel.json"
+      - "supabase/migrations/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-vps-scripts-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: prod-migration-lib tests
+    runs-on: [self-hosted, vps]
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run prod-migration-lib tests
+        run: bash .github/scripts/prod-migration-lib.test.sh

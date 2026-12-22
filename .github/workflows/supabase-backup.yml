@@ -1,0 +1,77 @@
+name: Supabase Backup
+
+on:
+  schedule:
+    - cron: '0 3 1,15 * *'  # At 03:00 UTC on the 1st and 15th of every month
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+# No cancela un backup a medias. Grupo aparte para no echar de la cola
+# un deploy de QA que esté esperando.
+concurrency:
+  group: qa-vps-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    # Schedule or a manual run from main/develop. Never a pull_request:
+    # that event would hand production database secrets to PR code.
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.event_name == 'schedule' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+    runs-on: [self-hosted, vps]
+    timeout-minutes: 20
+    steps:
+      - name: Dump Supabase database
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_DB_HOST: ${{ secrets.SUPABASE_DB_HOST }}
+          SUPABASE_DB_USER: ${{ secrets.SUPABASE_DB_USER }}
+          SUPABASE_DB_PORT: ${{ secrets.SUPABASE_DB_PORT }}
+          SUPABASE_DB_NAME: ${{ secrets.SUPABASE_DB_NAME }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in SUPABASE_DB_HOST SUPABASE_DB_USER SUPABASE_DB_PORT SUPABASE_DB_NAME PGPASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "Missing secret: ${name}"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          docker pull postgres:15
+          docker run --rm --network host \
+            --entrypoint /usr/lib/postgresql/15/bin/pg_dump \
+            --user "$(id -u):$(id -g)" \
+            -e PGPASSWORD \
+            -e PGSSLMODE=require \
+            -e PGCONNECT_TIMEOUT=30 \
+            -e PGAPPNAME=litoral-supabase-backup \
+            -e HOME=/tmp \
+            -v "$PWD:/backup" \
+            -w /backup \
+            postgres:15 \
+              --host="$SUPABASE_DB_HOST" \
+              --port="$SUPABASE_DB_PORT" \
+              --username="$SUPABASE_DB_USER" \
+              --dbname="$SUPABASE_DB_NAME" \
+              --format=custom \
+              --no-password \
+              --file=supabase-backup.dump
+          if [ ! -s supabase-backup.dump ]; then
+            echo "pg_dump wrote an empty file." >&2
+            exit 1
+          fi
+          echo "Backup size: $(wc -c < supabase-backup.dump | tr -d ' ') bytes. Contents were not logged."
+
+      - name: Upload backup as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-backup
+          path: supabase-backup.dump
+          retention-days: 30

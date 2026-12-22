@@ -1,0 +1,88 @@
+'use client';
+
+import { useState } from 'react';
+import { es } from 'date-fns/locale';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { mergeDateAndTime, toLocalISOString } from '@/lib/dateUtils';
+
+export default function CrearPartidoButton({ onCreado }: { onCreado: () => void }) {
+  const [abierto, setAbierto] = useState(false);
+  const [fecha, setFecha] = useState<Date | null>(null);
+  const [hora, setHora] = useState('21:30');
+  const [guardando, setGuardando] = useState(false);
+
+  const programar = async () => {
+    if (!fecha) return;
+    setGuardando(true);
+    try {
+      const response = await fetch('/api/partidos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: toLocalISOString(fecha) }),
+      });
+      if (response.ok) {
+        toast.success('Partido creado correctamente.');
+        setFecha(null);
+        setAbierto(false);
+        onCreado();
+      } else if (response.status === 409) {
+        toast.error('Ya existe un partido en esa fecha y hora.');
+      } else {
+        toast.error('No se pudo crear el partido.');
+      }
+    } catch {
+      toast.error('No se pudo crear el partido.');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <Popover open={abierto} onOpenChange={setAbierto}>
+      <PopoverTrigger asChild>
+        <Button type="button" data-testid="crear-partido-resumen" className="mt-3 min-h-11 w-full">
+          Crear partido
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent data-testid="crear-partido-panel" className="w-auto p-0" align="start">
+        <Calendar
+          mode="single"
+          selected={fecha ?? undefined}
+          onSelect={(dia) => setFecha(mergeDateAndTime(dia, hora))}
+          locale={es}
+          initialFocus
+        />
+        <div className="flex items-center gap-2 border-t p-3">
+          <label htmlFor="crearPartidoHora" className="text-sm font-medium">Hora</label>
+          <Input
+            id="crearPartidoHora"
+            data-testid="crear-partido-hora"
+            type="time"
+            value={hora}
+            onChange={(event) => {
+              const nuevaHora = event.target.value;
+              setHora(nuevaHora);
+              if (fecha) setFecha(mergeDateAndTime(fecha, nuevaHora));
+            }}
+            className="w-32"
+          />
+        </div>
+        <div className="px-3 pb-3">
+          <Button
+            type="button"
+            data-testid="programar-partido-resumen"
+            className="w-full"
+            disabled={!fecha || guardando}
+            onClick={() => void programar()}
+          >
+            Programar partido
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

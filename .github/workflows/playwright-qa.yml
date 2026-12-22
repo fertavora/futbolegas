@@ -1,0 +1,511 @@
+# Playwright contra el QA permanente del VPS.
+#
+# Push a develop: construye la imagen y, en el Postgres de QA, monta la
+# base desde qa-seed.dump (solo lectura). Si llega, despliega, espera un
+# 200 y corre yarn test:smoke. Siempre limpia y publica el informe.
+# Si deploy.sh terminó bien, el job prune-ghcr borra las versiones viejas
+# de GHCR y deja la imagen que acaba de arrancar. Si el deploy no terminó
+# bien, no borra: la que el VPS sigue usando permanece en el registro.
+# La suite completa (yarn test) no corre en el push: solo con
+# workflow_dispatch y suite=full, contra el QA que ya está desplegado,
+# sin volver a construir la imagen.
+# PR develop → main: no despliega. Comprueba la imagen y, si coincide,
+# corre yarn test:smoke. Al final limpia igual.
+# El runner es el VPS. Playwright corre en el host, con Chromium en
+# ~/.cache/ms-playwright (`yarn playwright install chromium`, sin
+# --with-deps). No hay contenedor de Playwright. Los scripts de base,
+# el deploy y la publicación del informe corren en local (QA_LOCAL=1),
+# no por SSH.
+# El informe queda en https://qa-tests.example.com
+# No hay trigger push a main. No hay URL de producción: Playwright solo
+# acepta https://qa.example.com en este workflow.
+# No pone REFRESH_DB, PR_TEST ni VERCEL_AUTOMATION_BYPASS_SECRET.
+# Comparte el grupo litoral-qa-deploy con qa-deploy.yml y con el smoke
+# programado. cancel-in-progress: false no corta un deploy a medias.
+name: Playwright Tests (QA)
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Suite contra el QA ya desplegado. smoke es el grep @smoke; full es yarn test.'
+        required: true
+        type: choice
+        options:
+          - smoke
+          - full
+        default: smoke
+
+permissions:
+  contents: read
+
+concurrency:
+  # Push a develop, el PR develop → main y el dispatch manual entran en
+  # litoral-qa-deploy. Otro PR a main no despliega y no encola la suite.
+  # cancel-in-progress: false deja terminar el restore del run en curso.
+  group: >-
+    ${{ (github.event_name == 'push' && github.ref == 'refs/heads/develop' && 'litoral-qa-deploy')
+    || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository && 'litoral-qa-deploy')
+    || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && 'litoral-qa-deploy')
+    || format('litoral-qa-noop-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/fertavora/litoral-beach-web
+  QA_SUPABASE_URL: https://supabase-qa.example.com
+  QA_APP_URL: https://qa.example.com
+  QA_REPORT_URL: https://qa-tests.example.com
+
+jobs:
+  deploy:
+    name: Deploy QA and run Playwright smoke
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    permissions:
+      contents: read
+      packages: write
+      actions: write
+    runs-on: [self-hosted, vps]
+    timeout-minutes: 90
+    outputs:
+      image_deployed: ${{ steps.deployed.outputs.ok }}
+      image_sha: ${{ steps.deployed.outputs.sha }}
+      image_digest: ${{ steps.deployed.outputs.digest }}
+    steps:
+      - name: Checkout develop
+        uses: actions/checkout@v4
+
+      # El HTML de QA ya está en el VPS. No se vuelve a subir. Se borra el
+      # artefacto viejo playwright-qa-report y se deja un solo playwright-report.
+      # Va antes del deploy. Un fallo de la API no pone el job en rojo.
+      - name: Prune old Playwright report artifacts
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/prune-playwright-artifacts.sh
+
+      - name: Resolve image tag
+        id: meta
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          if [ "$sha" != "$GITHUB_SHA" ]; then
+            echo "Checked out ${sha}, but this push is ${GITHUB_SHA}. Refusing to deploy."
+            exit 1
+          fi
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Require QA secrets
+        env:
+          QA_SUPABASE_ANON_KEY: ${{ secrets.QA_SUPABASE_ANON_KEY }}
+          QA_BASIC_AUTH_USER: ${{ secrets.QA_BASIC_AUTH_USER }}
+          QA_BASIC_AUTH_PASSWORD: ${{ secrets.QA_BASIC_AUTH_PASSWORD }}
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in \
+            QA_SUPABASE_ANON_KEY \
+            QA_BASIC_AUTH_USER \
+            QA_BASIC_AUTH_PASSWORD \
+            TEST_USER_EMAIL \
+            TEST_USER_PASSWORD
+          do
+            if [ -z "${!name}" ]; then
+              echo "Missing secret or variable: ${name}"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/docker-config
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/docker-config
+        with:
+          # El driver docker construye en el daemon y no deja un contenedor
+          # buildx_buildkit colgado en el runner.
+          driver: docker
+          cache-binary: false
+          cleanup: true
+
+      - name: Build and push
+        id: image
+        uses: docker/build-push-action@v6
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/docker-config
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          tags: |
+            ${{ env.IMAGE }}:qa
+            ${{ env.IMAGE }}:sha-${{ steps.meta.outputs.sha }}
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=${{ env.QA_SUPABASE_URL }}
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.QA_SUPABASE_ANON_KEY }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Use a Yarn cache on this machine
+        run: |
+          set -euo pipefail
+          # GitHub-hosted images ship Yarn. This runner only has Node from setup-node.
+          if ! command -v yarn >/dev/null 2>&1; then
+            export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+            corepack enable
+            corepack prepare yarn@1.22.22 --activate
+          fi
+          yarn --version
+          cache="${HOME}/.cache/litoral-yarn"
+          mkdir -p "$cache"
+          echo "YARN_CACHE_FOLDER=${cache}" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: yarn install --frozen-lockfile
+
+      - name: Install Chromium
+        run: bash .github/scripts/install-playwright-chromium.sh
+
+      - name: Open QA session
+        run: touch "${RUNNER_TEMP}/qa-local-session"
+
+      - name: Setup QA from seed
+        timeout-minutes: 20
+        env:
+          QA_LOCAL: "1"
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER2_EMAIL: ${{ vars.TEST_USER2_EMAIL }}
+          TEST_USER2_PASSWORD: ${{ secrets.TEST_USER2_PASSWORD }}
+        run: bash .github/scripts/ship-qa-baseline.sh setup
+
+      - name: Deploy on the VPS
+        timeout-minutes: 15
+        env:
+          LITORAL_QA_IMAGE: ${{ env.IMAGE }}:sha-${{ steps.meta.outputs.sha }}
+        run: |
+          set -euo pipefail
+          app="${HOME}/apps/litoral-qa"
+          if [ ! -x "${app}/deploy.sh" ]; then
+            echo "QA deploy script is missing (${app}/deploy.sh)." >&2
+            exit 1
+          fi
+          cd "$app"
+          export LITORAL_QA_IMAGE
+          ./deploy.sh
+
+      # Solo corre si deploy.sh terminó bien. Un fallo posterior (el 200 o
+      # los tests) no quita el output: el contenedor ya usa esta imagen.
+      - name: Record deployed QA image
+        id: deployed
+        run: |
+          set -euo pipefail
+          sha="${{ steps.meta.outputs.sha }}"
+          digest="${{ steps.image.outputs.digest }}"
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Refusing to record a deployed image without a 40-character sha." >&2
+            exit 1
+          fi
+          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Refusing to record a deployed image without a sha256 digest." >&2
+            exit 1
+          fi
+          {
+            echo "ok=1"
+            echo "sha=${sha}"
+            echo "digest=${digest}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Wait for QA to return HTTP 200
+        env:
+          QA_BASIC_AUTH_USER: ${{ secrets.QA_BASIC_AUTH_USER }}
+          QA_BASIC_AUTH_PASSWORD: ${{ secrets.QA_BASIC_AUTH_PASSWORD }}
+        run: |
+          set -euo pipefail
+          url="${QA_APP_URL}/"
+          for attempt in $(seq 1 36); do
+            status="$(curl -sS -o /dev/null -w '%{http_code}' -f \
+              --connect-timeout 10 --max-time 20 \
+              -u "${QA_BASIC_AUTH_USER}:${QA_BASIC_AUTH_PASSWORD}" \
+              "$url" || true)"
+            status="$(printf '%s' "$status" | tr -cd '0-9')"
+            if [ "$status" = "200" ]; then
+              echo "QA returned HTTP 200 (attempt ${attempt})."
+              exit 0
+            fi
+            echo "Waiting for HTTP 200 from QA (attempt ${attempt}/36, last status: ${status:-none})."
+            sleep 5
+          done
+          echo "QA did not return HTTP 200 after 3 minutes."
+          exit 1
+
+      - name: Run Playwright smoke tests
+        run: bash .github/scripts/run-playwright.sh --script test:smoke
+        env:
+          CI: "true"
+          BASE_URL: ${{ env.QA_APP_URL }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.QA_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.QA_SUPABASE_ANON_KEY }}
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER2_EMAIL: ${{ vars.TEST_USER2_EMAIL }}
+          TEST_USER2_PASSWORD: ${{ secrets.TEST_USER2_PASSWORD }}
+          QA_BASIC_AUTH_USER: ${{ secrets.QA_BASIC_AUTH_USER }}
+          QA_BASIC_AUTH_PASSWORD: ${{ secrets.QA_BASIC_AUTH_PASSWORD }}
+
+      - name: Restore QA run backup
+        if: always()
+        timeout-minutes: 10
+        env:
+          QA_LOCAL: "1"
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER2_EMAIL: ${{ vars.TEST_USER2_EMAIL }}
+          TEST_USER2_PASSWORD: ${{ secrets.TEST_USER2_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "${RUNNER_TEMP}/qa-local-session" ]; then
+            echo "This run did not open a QA session. Nothing to restore."
+            exit 0
+          fi
+          bash .github/scripts/ship-qa-baseline.sh cleanup
+
+      - name: Publish Playwright report to VPS
+        if: always()
+        timeout-minutes: 5
+        env:
+          QA_LOCAL: "1"
+        run: bash .github/scripts/publish-playwright-report.sh
+
+      - name: Clean workspace output
+        if: always()
+        run: rm -rf playwright-report test-results blob-report || true
+
+  # Paquete GHCR: fertavora/litoral-beach-web (env IMAGE). No hay otra imagen
+  # publicada por este repo. Corre aunque fallen el 200 o los tests, porque
+  # el VPS ya arrancó :sha-<sha>. No corre si deploy.sh no terminó bien.
+  prune-ghcr:
+    name: Prune old GHCR versions
+    needs: deploy
+    if: ${{ always() && needs.deploy.result != 'skipped' && needs.deploy.outputs.image_deployed == '1' }}
+    uses: ./.github/workflows/prune-ghcr.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      image_sha: ${{ needs.deploy.outputs.image_sha }}
+      image_digest: ${{ needs.deploy.outputs.image_digest }}
+
+  promotion-test:
+    name: Playwright against deployed QA
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop') ||
+      (github.event_name == 'pull_request' &&
+      github.base_ref == 'main' &&
+      github.head_ref == 'develop' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    permissions:
+      contents: read
+      actions: write
+    runs-on: [self-hosted, vps]
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+
+      # Igual que el job de push: la API de Actions solo se usa para dejar
+      # un playwright-report y ningún playwright-qa-report. No falla los tests.
+      - name: Prune old Playwright report artifacts
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/prune-playwright-artifacts.sh
+
+      - name: Resolve PR head SHA
+        id: meta
+        if: github.event_name == 'pull_request'
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          if [ "$sha" != "$PR_HEAD_SHA" ]; then
+            echo "Checked out ${sha}, but the PR head is ${PR_HEAD_SHA}. Refusing to test."
+            exit 1
+          fi
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse a dispatch that is not develop
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/develop" ]; then
+            echo "QA suite dispatch only runs from refs/heads/develop (got ${GITHUB_REF})." >&2
+            exit 1
+          fi
+
+      - name: Require QA secrets
+        env:
+          QA_SUPABASE_ANON_KEY: ${{ secrets.QA_SUPABASE_ANON_KEY }}
+          QA_BASIC_AUTH_USER: ${{ secrets.QA_BASIC_AUTH_USER }}
+          QA_BASIC_AUTH_PASSWORD: ${{ secrets.QA_BASIC_AUTH_PASSWORD }}
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in \
+            QA_SUPABASE_ANON_KEY \
+            QA_BASIC_AUTH_USER \
+            QA_BASIC_AUTH_PASSWORD \
+            TEST_USER_EMAIL \
+            TEST_USER_PASSWORD
+          do
+            if [ -z "${!name}" ]; then
+              echo "Missing secret or variable: ${name}"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Open QA session
+        if: github.event_name == 'pull_request' || inputs.suite == 'full'
+        run: touch "${RUNNER_TEMP}/qa-local-session"
+
+      - name: Setup QA from seed
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && inputs.suite == 'full'
+        timeout-minutes: 20
+        env:
+          QA_LOCAL: "1"
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER2_EMAIL: ${{ vars.TEST_USER2_EMAIL }}
+          TEST_USER2_PASSWORD: ${{ secrets.TEST_USER2_PASSWORD }}
+        run: bash .github/scripts/ship-qa-baseline.sh setup
+
+      - name: Verify deployed QA image matches PR head
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 5
+        env:
+          EXPECTED_SHA: ${{ steps.meta.outputs.sha }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "PR head SHA is not a full 40-character hex SHA. Refusing to test."
+            exit 1
+          fi
+          if ! remote_out="$(bash .github/scripts/probe-qa-image.sh)"; then
+            echo "Could not read the running QA image. Refusing to test."
+            exit 1
+          fi
+          printf '%s\n' "$remote_out" | bash .github/scripts/verify-qa-image-ref.sh
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Use a Yarn cache on this machine
+        run: |
+          set -euo pipefail
+          # GitHub-hosted images ship Yarn. This runner only has Node from setup-node.
+          if ! command -v yarn >/dev/null 2>&1; then
+            export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+            corepack enable
+            corepack prepare yarn@1.22.22 --activate
+          fi
+          yarn --version
+          cache="${HOME}/.cache/litoral-yarn"
+          mkdir -p "$cache"
+          echo "YARN_CACHE_FOLDER=${cache}" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: yarn install --frozen-lockfile
+
+      - name: Install Chromium
+        run: bash .github/scripts/install-playwright-chromium.sh
+
+      - name: Run Playwright tests
+        env:
+          CI: "true"
+          BASE_URL: ${{ env.QA_APP_URL }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.QA_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.QA_SUPABASE_ANON_KEY }}
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER2_EMAIL: ${{ vars.TEST_USER2_EMAIL }}
+          TEST_USER2_PASSWORD: ${{ secrets.TEST_USER2_PASSWORD }}
+          QA_BASIC_AUTH_USER: ${{ secrets.QA_BASIC_AUTH_USER }}
+          QA_BASIC_AUTH_PASSWORD: ${{ secrets.QA_BASIC_AUTH_PASSWORD }}
+          SUITE: ${{ github.event_name == 'workflow_dispatch' && inputs.suite || 'smoke' }}
+        run: |
+          set -euo pipefail
+          case "$SUITE" in
+            smoke) script='test:smoke' ;;
+            full) script='test' ;;
+            *)
+              echo "suite must be smoke or full." >&2
+              exit 1
+              ;;
+          esac
+          bash .github/scripts/run-playwright.sh --script "$script"
+
+      - name: Restore QA run backup
+        if: always()
+        timeout-minutes: 10
+        env:
+          QA_LOCAL: "1"
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER2_EMAIL: ${{ vars.TEST_USER2_EMAIL }}
+          TEST_USER2_PASSWORD: ${{ secrets.TEST_USER2_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "${RUNNER_TEMP}/qa-local-session" ]; then
+            echo "This run did not open a QA session. Nothing to restore."
+            exit 0
+          fi
+          bash .github/scripts/ship-qa-baseline.sh cleanup
+
+      - name: Publish Playwright report to VPS
+        if: always()
+        timeout-minutes: 5
+        env:
+          QA_LOCAL: "1"
+        run: bash .github/scripts/publish-playwright-report.sh
+
+      - name: Clean workspace output
+        if: always()
+        run: rm -rf playwright-report test-results blob-report || true

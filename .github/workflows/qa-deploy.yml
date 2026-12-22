@@ -1,0 +1,195 @@
+# Despliegue manual del QA permanente. El runner es el propio VPS:
+# deploy.sh, las migraciones y la copia del dump corren en local.
+# Solo workflow_dispatch. No corre Playwright y no despliega producción.
+# Si deploy.sh terminó bien, el job prune-ghcr borra las versiones viejas
+# de GHCR y deja la imagen que acaba de arrancar. Si el deploy no terminó
+# bien, no borra: la que el VPS sigue usando permanece en el registro.
+name: QA Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Rama, tag o SHA a construir. Vacío usa el ref elegido en la UI de Actions.'
+        required: false
+        type: string
+        default: ''
+      refresh_db:
+        description: 'Restaurar el dump de producción en QA, recrear usuarios de test y regenerar qa-baseline.dump. No es el reset de cada suite.'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+  actions: read
+
+concurrency:
+  group: litoral-qa-deploy
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/fertavora/litoral-beach-web
+  QA_SUPABASE_URL: https://supabase-qa.example.com
+
+jobs:
+  deploy:
+    name: Build and deploy QA
+    runs-on: [self-hosted, vps]
+    timeout-minutes: 45
+    outputs:
+      image_deployed: ${{ steps.deployed.outputs.ok }}
+      image_sha: ${{ steps.deployed.outputs.sha }}
+      image_digest: ${{ steps.deployed.outputs.digest }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Resolve image tag
+        id: meta
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Require deploy secrets
+        env:
+          QA_SUPABASE_ANON_KEY: ${{ secrets.QA_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${QA_SUPABASE_ANON_KEY}" ]; then
+            echo "Missing secret: QA_SUPABASE_ANON_KEY"
+            exit 1
+          fi
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/docker-config
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/docker-config
+        with:
+          # El driver docker construye en el daemon y no deja un contenedor
+          # buildx_buildkit colgado en el runner.
+          driver: docker
+          cache-binary: false
+          cleanup: true
+
+      - name: Build and push
+        id: image
+        uses: docker/build-push-action@v6
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/docker-config
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          tags: |
+            ${{ env.IMAGE }}:qa
+            ${{ env.IMAGE }}:sha-${{ steps.meta.outputs.sha }}
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=${{ env.QA_SUPABASE_URL }}
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.QA_SUPABASE_ANON_KEY }}
+
+      - name: Download latest supabase-backup artifact
+        if: inputs.refresh_db
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/download-supabase-backup.sh
+
+      - name: Apply QA migrations
+        if: ${{ inputs.refresh_db != true }}
+        timeout-minutes: 15
+        env:
+          QA_LOCAL: "1"
+        run: bash .github/scripts/ship-qa-migrations.sh
+
+      - name: Copy backup into the QA app directory
+        if: inputs.refresh_db
+        run: |
+          set -euo pipefail
+          dest="${HOME}/apps/litoral-qa/backups"
+          mkdir -p "$dest"
+          cp backups/supabase-backup.dump "${dest}/supabase-backup.dump"
+          if [ ! -s "${dest}/supabase-backup.dump" ]; then
+            echo "The copied backup is empty." >&2
+            exit 1
+          fi
+
+      - name: Deploy on the VPS
+        env:
+          LITORAL_QA_IMAGE: ${{ env.IMAGE }}:sha-${{ steps.meta.outputs.sha }}
+          REFRESH_DB: ${{ inputs.refresh_db && '1' || '' }}
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER2_EMAIL: ${{ vars.TEST_USER2_EMAIL }}
+          TEST_USER2_PASSWORD: ${{ secrets.TEST_USER2_PASSWORD }}
+        run: |
+          set -euo pipefail
+          app="${HOME}/apps/litoral-qa"
+          if [ ! -x "${app}/deploy.sh" ]; then
+            echo "QA deploy script is missing (${app}/deploy.sh)." >&2
+            exit 1
+          fi
+          cd "$app"
+          export LITORAL_QA_IMAGE
+          if [ "$REFRESH_DB" = "1" ]; then
+            if [ -z "${TEST_USER_EMAIL}" ] || [ -z "${TEST_USER_PASSWORD}" ]; then
+              echo "refresh_db needs TEST_USER_EMAIL (variable) and TEST_USER_PASSWORD (secret)."
+              exit 1
+            fi
+            export REFRESH_DB=1
+          fi
+          ./deploy.sh
+
+      # Solo corre si deploy.sh terminó bien. Una migración posterior puede
+      # fallar: el contenedor ya usa esta imagen, y prune-ghcr igual corre.
+      - name: Record deployed QA image
+        id: deployed
+        run: |
+          set -euo pipefail
+          sha="${{ steps.meta.outputs.sha }}"
+          digest="${{ steps.image.outputs.digest }}"
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Refusing to record a deployed image without a 40-character sha." >&2
+            exit 1
+          fi
+          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Refusing to record a deployed image without a sha256 digest." >&2
+            exit 1
+          fi
+          {
+            echo "ok=1"
+            echo "sha=${sha}"
+            echo "digest=${digest}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Apply QA migrations after database refresh
+        if: ${{ inputs.refresh_db }}
+        timeout-minutes: 15
+        env:
+          QA_LOCAL: "1"
+        run: bash .github/scripts/ship-qa-migrations.sh
+
+  # Paquete GHCR: fertavora/litoral-beach-web (env IMAGE). No hay otra imagen
+  # publicada por este repo. No corre si deploy.sh no terminó bien.
+  prune-ghcr:
+    name: Prune old GHCR versions
+    needs: deploy
+    if: ${{ always() && needs.deploy.result != 'skipped' && needs.deploy.outputs.image_deployed == '1' }}
+    uses: ./.github/workflows/prune-ghcr.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      image_sha: ${{ needs.deploy.outputs.image_sha }}
+      image_digest: ${{ needs.deploy.outputs.image_digest }}
