@@ -4,7 +4,7 @@ export type Jugador = {
   id: number;
   dorsal: number;
   nombre: string;
-  /** "{id}.png", "litoral-beach-logo.png", or "avatares/{id}/{timestamp}.webp". */
+  /** "{id}.png", "futbolegas-logo.png", or "avatares/{id}/{timestamp}.webp". */
   avatar_image: string;
   temporadas?: number;
   total_jugados?: number;

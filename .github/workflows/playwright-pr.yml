@@ -41,8 +41,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    env:
-      NEXT_PUBLIC_AVATAR_LOGO: "1"
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -89,7 +87,7 @@ jobs:
             corepack prepare yarn@1.22.22 --activate
           fi
           yarn --version
-          cache="${HOME}/.cache/litoral-yarn"
+          cache="${HOME}/.cache/futbolegas-yarn"
           mkdir -p "$cache"
           echo "YARN_CACHE_FOLDER=${cache}" >> "$GITHUB_ENV"
 
@@ -167,7 +165,7 @@ jobs:
         env:
           CI: "true"
           BASE_URL: http://localhost:6310
-          NEXT_PUBLIC_SUPABASE_URL: http://localhost:54421
+          NEXT_PUBLIC_SUPABASE_URL: http://localhost:55421
           TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
           TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
           TEST_USER2_EMAIL: ${{ vars.TEST_USER2_EMAIL }}

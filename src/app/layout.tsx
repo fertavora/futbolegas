@@ -32,8 +32,8 @@ const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
   ? `https://${process.env.VERCEL_URL}`
   : 'http://localhost:6300';
 
-const title = "Litoral Beach Web";
-const description = "El fútbol de la comunidad de vecinos de Litoral Beach";
+const title = "Futbolegas";
+const description = "Liga de fútbol: resultados, clasificación y plantilla";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -45,11 +45,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title,
   description,
-  applicationName: "LB Fútbol",
+  applicationName: "Futbolegas",
   openGraph: {
     title,
     description,
-    siteName: "Litoral Beach",
+    siteName: "Futbolegas",
     type: "website",
     locale: "es_ES",
     images: [
@@ -57,7 +57,7 @@ export const metadata: Metadata = {
         url: "/opengraph-image.png",
         width: 1200,
         height: 630,
-        alt: "Litoral Beach",
+        alt: "Futbolegas",
       },
     ],
   },
@@ -70,7 +70,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "LB Fútbol",
+    title: "Futbolegas",
     statusBarStyle: "default",
   },
   icons: {

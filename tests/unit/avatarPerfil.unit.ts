@@ -59,7 +59,7 @@ describe('validación de la foto de perfil', () => {
     assert.equal(ruta.columna, 'avatares/42/1730000000000.webp');
     assert.equal(objetoAvatarPropio(ruta.columna, 42), ruta.objeto);
     assert.equal(objetoAvatarPropio(ruta.columna, 7), null);
-    assert.equal(objetoAvatarPropio('litoral-beach-logo.png', 42), null);
+    assert.equal(objetoAvatarPropio('futbolegas-logo.png', 42), null);
     assert.equal(objetoAvatarPropio('12.png', 12), null);
     assert.equal(objetoAvatarPropio('avatares/42/../7/1.webp', 42), null);
   });

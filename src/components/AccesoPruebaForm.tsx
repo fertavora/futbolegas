@@ -5,6 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+const CUENTAS_JUGADOR_SEED = Array.from({ length: 20 }, (_, indice) => {
+  const n = indice + 1;
+  return `jugador${n}@futbolegas.com`;
+});
+const PASSWORD_PRUEBA = 'password123';
+
 export function AccesoPruebaForm({ token, next }: { token?: string; next?: string | null }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,6 +21,11 @@ export function AccesoPruebaForm({ token, next }: { token?: string; next?: strin
   useEffect(() => {
     setHydrated(true);
   }, []);
+
+  const elegirCuenta = (valor: string) => {
+    setEmail(valor);
+    if (valor) setPassword(PASSWORD_PRUEBA);
+  };
 
   const entrar = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -48,6 +59,21 @@ export function AccesoPruebaForm({ token, next }: { token?: string; next?: strin
       className="space-y-3 rounded-lg border border-dashed border-border p-3"
     >
       <p className="text-xs text-muted-foreground">Acceso de prueba (local y QA)</p>
+      <div>
+        <Label htmlFor="cuentaPrueba" className="mb-2 block text-foreground">Jugador del seed</Label>
+        <select
+          id="cuentaPrueba"
+          data-testid="selectCuentaPrueba"
+          className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
+          value={CUENTAS_JUGADOR_SEED.includes(email) ? email : ''}
+          onChange={(event) => elegirCuenta(event.target.value)}
+        >
+          <option value="">Elegir jugador1 … jugador20</option>
+          {CUENTAS_JUGADOR_SEED.map((cuenta) => (
+            <option key={cuenta} value={cuenta}>{cuenta}</option>
+          ))}
+        </select>
+      </div>
       <div>
         <Label htmlFor="emailPrueba" className="mb-2 block text-foreground">Correo</Label>
         <Input

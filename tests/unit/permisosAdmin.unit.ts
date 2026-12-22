@@ -103,7 +103,7 @@ describe('aviso al conceder admin', () => {
   it('prepara el push solo en el paso de false a true y solo para ese jugador', () => {
     const aviso = mensajeAdminConcedido();
     assert.equal(aviso.title, 'Permisos de administrador');
-    assert.equal(aviso.body, 'Ahora tienes acceso a Administración en LB Fútbol.');
+    assert.equal(aviso.body, 'Ahora tienes acceso a Administración en Futbolegas.');
     assert.equal(aviso.url, '/administracion');
     assert.equal(debeAvisarAdminConcedido(false, true), true);
     assert.equal(debeAvisarAdminConcedido(true, true), false);

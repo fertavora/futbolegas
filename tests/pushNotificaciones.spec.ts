@@ -42,7 +42,7 @@ const CHROME_ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537
 const WHATSAPP_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 WhatsApp/24.10.0';
 const INSTAGRAM_ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.43 Mobile Safari/537.36 Instagram 312.0.0.0.0';
 const JUEVES = '2026-11-26T21:00:00';
-const NOMBRE_APP_INSTALADA = 'LB Fútbol';
+const NOMBRE_APP_INSTALADA = 'Futbolegas';
 
 function pngRgba(bytes: Buffer): { width: number; height: number; colorType: number; pixels: Buffer } {
   const firma = bytes.subarray(0, 8).toString('hex');
@@ -389,7 +389,7 @@ test('la detección elige el paso y las bajas no avisan a quien se va', () => {
   expect(mensajeBaja('Nerea', JUEVES, 40, 2)?.body, 'El plural entra en el texto').toContain('Faltan 2 jugadores');
   const avisoAdmin = mensajeAdminConcedido();
   expect(avisoAdmin.title, 'El alta de admin se titula Permisos de administrador').toBe('Permisos de administrador');
-  expect(avisoAdmin.body, 'El cuerpo dice que ya hay acceso a Administración').toBe('Ahora tienes acceso a Administración en LB Fútbol.');
+  expect(avisoAdmin.body, 'El cuerpo dice que ya hay acceso a Administración').toBe('Ahora tienes acceso a Administración en Futbolegas.');
   expect(avisoAdmin.url, 'El toque abre Administración').toBe('/administracion');
   expect(debeAvisarAdminConcedido(false, true), 'Solo se avisa al pasar a admin').toBe(true);
   expect(debeAvisarAdminConcedido(true, true), 'Repetir el alta no vuelve a avisar').toBe(false);
@@ -445,7 +445,7 @@ test('la detección elige el paso y las bajas no avisan a quien se va', () => {
 test('la notificación de prueba abre el inicio y no se puede repetir al momento', () => {
   reiniciarLimitePushPrueba();
   const aviso = mensajeNotificacionPrueba();
-  expect(aviso.title, 'El título identifica la prueba').toBe('Litoral Beach: notificación de prueba');
+  expect(aviso.title, 'El título identifica la prueba').toBe('Futbolegas: notificación de prueba');
   expect(aviso.body, 'El cuerpo explica para qué sirve').toBe('Si ves esto, te avisaremos de los partidos');
   expect(aviso.url, 'El toque abre el inicio').toBe('/');
 
@@ -600,20 +600,20 @@ test('el aviso lleva un badge monocromo que existe', async ({ request }) => {
   });
 });
 
-test('la app instalada se llama LB Fútbol', async ({ request }) => {
-  await test.step('Android usa LB Fútbol bajo el icono y Litoral Beach Fútbol en la bienvenida', async () => {
+test('la app instalada se llama Futbolegas', async ({ request }) => {
+  await test.step('Android usa Futbolegas bajo el icono y en la bienvenida', async () => {
     const response = await request.get('/manifest.webmanifest');
     expect(response.status(), 'El manifest responde').toBe(200);
     const manifest = await response.json() as { name?: string; short_name?: string };
-    expect(manifest.short_name, 'El nombre bajo el icono es LB Fútbol').toBe(NOMBRE_APP_INSTALADA);
-    expect(manifest.name, 'La pantalla de bienvenida usa el nombre largo').toBe('Litoral Beach Fútbol');
+    expect(manifest.short_name, 'El nombre bajo el icono es Futbolegas').toBe(NOMBRE_APP_INSTALADA);
+    expect(manifest.name, 'La pantalla de bienvenida usa el nombre largo').toBe('Futbolegas');
   });
 
   await test.step('el iPhone usa ese título al añadir la web a inicio', async () => {
     const html = await (await request.get('/login')).text();
-    expect(html, 'La página sigue titulándose Litoral Beach Web').toContain('<title>Litoral Beach Web</title>');
+    expect(html, 'La página sigue titulándose Futbolegas').toContain('<title>Futbolegas</title>');
     expect(html, 'iOS lee apple-mobile-web-app-title').toContain('apple-mobile-web-app-title');
-    expect(html, 'Ese título es LB Fútbol').toContain(`content="${NOMBRE_APP_INSTALADA}"`);
+    expect(html, 'Ese título es Futbolegas').toContain(`content="${NOMBRE_APP_INSTALADA}"`);
     expect(html, 'application-name repite el nombre de la app').toContain('name="application-name"');
   });
 });

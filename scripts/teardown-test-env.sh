@@ -10,7 +10,7 @@ if command -v supabase &> /dev/null; then
     echo "🛑 Stopping Supabase..."
     repo_root="$(cd "$(dirname "$0")/.." && pwd)"
     bash "${repo_root}/.github/scripts/install-docker-loopback-shim.sh"
-    shim_dir="${LITORAL_DOCKER_SHIM_DIR:-${RUNNER_TEMP:-${XDG_CACHE_HOME:-$HOME/.cache}}/litoral-docker-shim}"
+    shim_dir="${FUTBOLEGAS_DOCKER_SHIM_DIR:-${RUNNER_TEMP:-${XDG_CACHE_HOME:-$HOME/.cache}}/futbolegas-docker-shim}"
     # shellcheck disable=SC1091
     source "${shim_dir}/env.sh"
     supabase stop --no-backup

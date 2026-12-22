@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
     .from("jugadores")
     .insert([
       // avatar_image se omite a propósito: el DEFAULT de la columna
-      // (litoral-beach-logo.png) cubre el alta sin foto.
+      // (futbolegas-logo.png) cubre el alta sin foto.
       parsed.value,
     ])
     .select('id');

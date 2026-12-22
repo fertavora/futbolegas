@@ -5,16 +5,16 @@ echo "🚀 Setting up local test environment..."
 
 # Test user credentials. Use env vars if set (CI uses GitHub Actions vars/secrets),
 # otherwise fall back to local-dev defaults.
-TEST_USER_EMAIL="${TEST_USER_EMAIL:-admin@litoralbeach.com}"
+TEST_USER_EMAIL="${TEST_USER_EMAIL:-admin@futbolegas.com}"
 TEST_USER_PASSWORD="${TEST_USER_PASSWORD:-password123}"
-TEST_USER2_EMAIL="${TEST_USER2_EMAIL:-user@litoralbeach.com}"
+TEST_USER2_EMAIL="${TEST_USER2_EMAIL:-user@futbolegas.com}"
 TEST_USER2_PASSWORD="${TEST_USER2_PASSWORD:-password123}"
 # Cuentas de jugador solo para local y QA. No son el login de producción.
-TEST_PLAYER_EMAIL="${TEST_PLAYER_EMAIL:-jugador1@litoralbeach.com}"
+TEST_PLAYER_EMAIL="${TEST_PLAYER_EMAIL:-jugador1@futbolegas.com}"
 TEST_PLAYER_PASSWORD="${TEST_PLAYER_PASSWORD:-password123}"
-TEST_PLAYER2_EMAIL="${TEST_PLAYER2_EMAIL:-jugador2@litoralbeach.com}"
+TEST_PLAYER2_EMAIL="${TEST_PLAYER2_EMAIL:-jugador2@futbolegas.com}"
 TEST_PLAYER2_PASSWORD="${TEST_PLAYER2_PASSWORD:-password123}"
-TEST_PLAYER_NUEVO_EMAIL="${TEST_PLAYER_NUEVO_EMAIL:-jugador-nuevo@litoralbeach.com}"
+TEST_PLAYER_NUEVO_EMAIL="${TEST_PLAYER_NUEVO_EMAIL:-jugador-nuevo@futbolegas.com}"
 TEST_PLAYER_NUEVO_PASSWORD="${TEST_PLAYER_NUEVO_PASSWORD:-password123}"
 TEST_PLAYER_NUEVO_NAME="${TEST_PLAYER_NUEVO_NAME:-Cuenta de prueba}"
 
@@ -36,7 +36,7 @@ fi
 # not survive into that command. CLI 3.1.0 has no flag to skip the recreate.
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 bash "${repo_root}/.github/scripts/install-docker-loopback-shim.sh"
-shim_dir="${LITORAL_DOCKER_SHIM_DIR:-${RUNNER_TEMP:-${XDG_CACHE_HOME:-$HOME/.cache}}/litoral-docker-shim}"
+shim_dir="${FUTBOLEGAS_DOCKER_SHIM_DIR:-${RUNNER_TEMP:-${XDG_CACHE_HOME:-$HOME/.cache}}/futbolegas-docker-shim}"
 # shellcheck disable=SC1091
 source "${shim_dir}/env.sh"
 
@@ -122,8 +122,8 @@ if [ -z "$ANON_KEY" ]; then
     echo "❌ Falta ANON_KEY en la salida de 'supabase status -o env'."
     exit 1
 fi
-# Kong local de develop escucha en 54421 (54321 lo usa un túnel SSH).
-SUPABASE_URL="http://localhost:54421"
+# Kong local de develop escucha en 55421 (54321 lo usa un túnel SSH).
+SUPABASE_URL="http://localhost:55421"
 
 create_user() {
     local email="$1"
@@ -142,12 +142,25 @@ create_user() {
         -H "Authorization: Bearer $SERVICE_KEY" \
         -H "Content-Type: application/json" \
         -d "$body")
-    if ! printf '%s' "$respuesta" | grep -q '"id"'; then
-        echo "❌ No se pudo crear el usuario $email" >&2
-        printf '%s\n' "$respuesta" >&2
-        exit 1
+    if printf '%s' "$respuesta" | grep -q '"id"'; then
+        printf '%s' "$respuesta" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'
+        return 0
     fi
-    printf '%s' "$respuesta" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'
+    # El seed ya deja jugador1@ … jugador20@. Si el alta choca con ese correo,
+    # se reutiliza la fila en lugar de abortar el setup.
+    local existente
+    existente=$(curl -sS "$SUPABASE_URL/auth/v1/admin/users?page=1&per_page=200" \
+        -H "apikey: $SERVICE_KEY" \
+        -H "Authorization: Bearer $SERVICE_KEY" \
+        | python3 -c 'import json,sys; email=sys.argv[1]; data=json.load(sys.stdin); users=data.get("users", data if isinstance(data, list) else []);
+print(next((u.get("id","") for u in users if u.get("email")==email), ""))' "$email")
+    if [ -n "$existente" ]; then
+        printf '%s' "$existente"
+        return 0
+    fi
+    echo "❌ No se pudo crear el usuario $email" >&2
+    printf '%s\n' "$respuesta" >&2
+    exit 1
 }
 
 link_jugador_por_orden() {
@@ -176,8 +189,10 @@ link_jugador_por_orden() {
 
 # El administrador se reconoce por app_metadata.role. El segundo usuario tiene
 # sesión y no es admin, así que las escrituras protegidas responden 403.
-# Los dos primeros jugadores quedan vinculados a cuentas de prueba. El tercero
-# no tiene ficha: sirve para el rechazo y para consumir una invitación.
+# El seed ya crea y vincula jugador1@ … jugador20@ a los 20 jugadores.
+# Si CI pisa TEST_PLAYER_EMAIL / TEST_PLAYER2_EMAIL, se crea esa cuenta y se
+# vuelve a vincular el primero o el segundo jugador. jugador-nuevo no tiene
+# ficha: sirve para el rechazo y para consumir una invitación.
 create_user "$TEST_USER_EMAIL" "$TEST_USER_PASSWORD" '{"role":"admin"}' >/dev/null
 create_user "$TEST_USER2_EMAIL" "$TEST_USER2_PASSWORD" '{}' >/dev/null
 PLAYER1_ID=$(create_user "$TEST_PLAYER_EMAIL" "$TEST_PLAYER_PASSWORD" '{}')
@@ -205,7 +220,7 @@ BASE_URL="${BASE_URL:-http://localhost:6300}"
 # Create .env.local file
 echo "📝 Creating .env.local file..."
 cat > .env.local <<EOF
-NEXT_PUBLIC_SUPABASE_URL=http://localhost:54421
+NEXT_PUBLIC_SUPABASE_URL=http://localhost:55421
 NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY
 SUPABASE_SERVICE_ROLE_KEY=$SERVICE_KEY
 BASE_URL=$BASE_URL
@@ -233,8 +248,8 @@ echo "   - 2 temporadas"
 echo "   - 4 equipos"
 echo "   - 20 jugadores"
 echo "   - 5 partidos with 8 players per team"
-echo "   - admin, usuario sin rol y 3 cuentas de jugador de prueba"
-echo "   - dos jugadores vinculados y uno sin ficha ($TEST_PLAYER_NUEVO_EMAIL)"
+echo "   - admin, usuario sin rol y cuentas de los 20 jugadores del seed"
+echo "   - 20 jugadores vinculados (jugador1@ … jugador20@) y uno sin ficha ($TEST_PLAYER_NUEVO_EMAIL)"
 echo "   - webhook de prueba solo en 127.0.0.1 (el secreto no se imprime)"
 echo ""
 echo "👤 Test User Credentials:"
@@ -245,7 +260,7 @@ echo "📋 Next steps:"
 echo "   1. Run 'yarn dev' to start the Next.js server"
 echo "   2. Login at http://localhost:6300/login with test credentials"
 echo "   3. Run 'yarn test' to execute Playwright tests"
-echo "   4. Visit http://localhost:54423 for Supabase Studio"
+echo "   4. Visit http://localhost:55423 for Supabase Studio"
 echo ""
 echo "🔑 Supabase Status:"
 supabase status

@@ -60,7 +60,7 @@ export function InvitacionClient({
           {!vinculada && estado.estado === 'valida_personalizada' ? (
             <>
               <h1 data-testid="tituloInvitacion" className="font-poppins text-lg font-semibold text-foreground">
-                Te han invitado a LB Fútbol
+                Te han invitado a Futbolegas
               </h1>
               <p data-testid="fichaInvitacion" className="rounded-lg bg-muted px-3 py-3 text-sm text-foreground">
                 Vas a vincular tu cuenta de Google con la ficha de <strong>{estado.jugador.nombre} (dorsal {estado.jugador.dorsal})</strong> para conservar tu historial y estadísticas
@@ -75,7 +75,7 @@ export function InvitacionClient({
           {!vinculada && estado.estado === 'valida_generica' ? (
             <>
               <h1 data-testid="tituloInvitacion" className="font-poppins text-lg font-semibold text-foreground">
-                Te han invitado a unirte a LB Fútbol
+                Te han invitado a unirte a Futbolegas
               </h1>
               <p data-testid="textoInvitacion" className="text-sm text-muted-foreground">
                 Inicia sesión con Google para crear tu ficha de jugador y apuntarte a los partidos

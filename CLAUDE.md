@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Litoral Beach Web is a beach volleyball league management application built with Next.js 15 and React 19. It tracks temporadas (seasons), equipos (teams), jugadores (players), partidos (matches), and alineaciones (lineups/scores).
+Futbolegas is a football league management application built with Next.js 15 and React 19. It tracks temporadas (seasons), equipos (teams), jugadores (players), partidos (matches), and alineaciones (lineups/scores).
 
 ## Development Commands
 
@@ -31,13 +31,13 @@ yarn dev              # 2. Start Next.js dev server on port 6300
 
 Uses Playwright for E2E testing against a **local Supabase instance** (never production). Tests target `BASE_URL` (default `http://localhost:6300`) and require the dev server running, OR set `PR_TEST=1` so Playwright autostarts it (see `playwright.config.ts`). GitHub Actions Playwright jobs run on the self-hosted VPS runner and may target only that local dev server or `https://qa.example.com`. They never target production or Vercel.
 
-**Test environment isolation**: Both locally and in CI, tests run against a throwaway local Supabase instance started by `yarn setup:test`. The `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local` point to `localhost:54421` — the local Docker container — never to a remote or production project. Direct REST calls using the anon key in test helpers (e.g. cleanup functions) are therefore safe: they hit only the ephemeral local DB.
+**Test environment isolation**: Both locally and in CI, tests run against a throwaway local Supabase instance started by `yarn setup:test`. The `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local` point to `localhost:55421` — the local Docker container — never to a remote or production project. Direct REST calls using the anon key in test helpers (e.g. cleanup functions) are therefore safe: they hit only the ephemeral local DB.
 
 ### Local test workflow
 
 ```bash
 # 1. Set up env (Docker required). Starts Supabase, runs migrations + seed,
-#    creates test users (admin@litoralbeach.com / password123), writes .env.local.
+#    creates test users (admin@futbolegas.com / password123), writes .env.local.
 yarn setup:test          # alias of ./scripts/setup-test-env.sh
 
 # 2. Start the Next.js dev server in another terminal
@@ -77,7 +77,7 @@ CLI v3 targets the local database unless `--remote` is set. A linked checkout ma
 yarn supabase:start   # Start local Supabase
 yarn supabase:stop    # Stop local Supabase
 yarn supabase:reset   # Reset local DB with migrations + seed
-yarn supabase:studio  # Open Supabase Studio (localhost:54423)
+yarn supabase:studio  # Open Supabase Studio (localhost:55423)
 
 # Create new migration (local only)
 supabase migration new <name>
@@ -146,7 +146,7 @@ Uses Page Object Model pattern in `tests/pageobjects/`. Test fixtures provide pr
 
 Required in `.env.local`:
 ```
-NEXT_PUBLIC_SUPABASE_URL=http://localhost:54421
+NEXT_PUBLIC_SUPABASE_URL=http://localhost:55421
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<from supabase status>
 BASE_URL=http://localhost:6300
 ```

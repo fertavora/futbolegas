@@ -1,7 +1,7 @@
 {
-  "name": "Litoral Beach Fútbol",
-  "short_name": "LB Fútbol",
-  "description": "El fútbol de la comunidad de vecinos de Litoral Beach",
+  "name": "Futbolegas",
+  "short_name": "Futbolegas",
+  "description": "Liga de fútbol: resultados, clasificación y plantilla",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

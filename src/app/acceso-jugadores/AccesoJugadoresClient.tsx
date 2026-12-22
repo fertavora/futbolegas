@@ -120,12 +120,12 @@ export function AccesoJugadoresClient({
       <Card>
         <CardContent className="flex flex-col items-center gap-4 pt-6 text-center">
           <Image
-            src="/litoral-beach-logo.png"
-            alt="Litoral Beach"
+            src="/futbolegas-logo.png"
+            alt="Futbolegas"
             width={72}
             height={72}
             priority
-            data-testid="escudoLitoralBeach"
+            data-testid="escudoFutbolegas"
             className="rounded-full"
           />
           {rechazo ? (
@@ -162,7 +162,7 @@ export function AccesoJugadoresClient({
                   data-hydrated={hydrated ? 'true' : 'false'}
                   className="font-poppins text-lg font-semibold text-foreground"
                 >
-                  Entrar a LB Fútbol
+                  Entrar a Futbolegas
                 </h1>
                 <p data-testid="subtituloAccesoJugadores" className="text-sm text-muted-foreground">
                   Usa tu cuenta de Google para apuntarte a los partidos y gestionar tu perfil

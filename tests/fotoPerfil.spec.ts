@@ -246,8 +246,8 @@ test.describe('Foto de perfil', () => {
 
     const sinFicha = registrar();
     await test.step('una cuenta sin jugador responde 404', async () => {
-      sinFicha.userId = await altaCuenta(`foto-sinficha-${marca}@litoralbeach.com`, password);
-      await aplicarSesion(page, `foto-sinficha-${marca}@litoralbeach.com`, password);
+      sinFicha.userId = await altaCuenta(`foto-sinficha-${marca}@futbolegas.com`, password);
+      await aplicarSesion(page, `foto-sinficha-${marca}@futbolegas.com`, password);
       const subida = await page.request.post('/api/perfil/avatar', {
         multipart: {
           file: { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: JPEG_MINIMO },
@@ -258,7 +258,7 @@ test.describe('Foto de perfil', () => {
 
     const propio = registrar();
     const ajeno = registrar();
-    const email = `foto-api-${marca}@litoralbeach.com`;
+    const email = `foto-api-${marca}@futbolegas.com`;
     const nombre = `Foto api ${marca}`;
     await test.step('rechaza tipo, tamaño y avatar_image en el PATCH', async () => {
       propio.userId = await altaCuenta(email, password);
@@ -315,7 +315,7 @@ test.describe('Foto de perfil', () => {
     test.setTimeout(180000);
     const marca = Date.now();
     const password = 'password123';
-    const email = `foto-ui-${marca}@litoralbeach.com`;
+    const email = `foto-ui-${marca}@futbolegas.com`;
     const nombre = `Foto ui ${marca}`;
     const cuenta = registrar();
     cuenta.userId = await altaCuenta(email, password);

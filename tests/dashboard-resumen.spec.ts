@@ -6,7 +6,7 @@ import { borrarFila, crearPartidoDePrueba, headersAdmin } from './helpers/partid
 
 function credencialesAdmin() {
   return {
-    email: process.env.TEST_USER_EMAIL || 'admin@litoralbeach.com',
+    email: process.env.TEST_USER_EMAIL || 'admin@futbolegas.com',
     password: process.env.TEST_USER_PASSWORD || 'password123',
   };
 }

@@ -5,12 +5,8 @@ import { irA } from './helpers/irA';
 import { borrarFila, crearPartidoDePrueba, headersAdmin } from './helpers/partidoDePrueba';
 import { HomePage, JugadorDetallePage } from './pageobjects';
 
-// Local y QA resuelven {id}.png a randomuser.me. El CI del PR exporta
-// NEXT_PUBLIC_AVATAR_LOGO=1 y ahí la misma foto es el logo: el runner y
-// `yarn dev` tienen que ver el mismo valor. Se apaga el flag de producción
-// para que un .env.local no pida /jugadores/{id}.png. El unitario cubre ese flag.
-const FLAG = 'NEXT_PUBLIC_FOTOS_REALES';
-const LOGO_FLAG = 'NEXT_PUBLIC_AVATAR_LOGO';
+// Las fotos del seed son PNG locales en /jugadores/{id}.png, descargados de
+// randomuser.me (nat=es). El navegador no llama a ese host.
 
 type JugadorApi = { id: number; avatar_image: string };
 
@@ -37,19 +33,15 @@ function esArchivoId(avatarImage: string | null | undefined): boolean {
   return /^\d+\.png$/.test(filename);
 }
 
-function vigilarImagenes(page: Page, fragmentos: Set<string>, prohibirRandomuser: boolean) {
+function vigilarImagenes(page: Page, fragmentos: Set<string>) {
   const fallos: string[] = [];
   const pedidosProhibidos: string[] = [];
-  const fotoReal = /\/jugadores\/\d+\.png|jugadores%2F\d+\.png/;
 
   page.on('request', (request) => {
     const url = request.url();
-    if (fotoReal.test(url)) pedidosProhibidos.push(url);
-    if (prohibirRandomuser && url.includes('randomuser.me')) pedidosProhibidos.push(url);
+    if (url.includes('randomuser.me')) pedidosProhibidos.push(url);
   });
 
-  // Solo las fotos que el test afirma. El resto del listado también pide
-  // retratos; un fallo ajeno no debe tumbar la aserción.
   page.on('response', (response) => {
     const url = decodeURIComponent(response.url());
     if (!url.includes('/_next/image')) return;
@@ -74,9 +66,6 @@ async function anchoDeImagen(avatar: Locator): Promise<number> {
   });
 }
 
-// naturalWidth cubre que el optimizador devolvió bytes decodificables.
-// Se hace scroll para que el lazy load arranque, y el poll absorbe la latencia
-// de randomuser.me. Si ese host no responde, el poll falla a propósito.
 async function esperarRetrato(avatar: Locator, mensaje: string) {
   await avatar.scrollIntoViewIfNeeded();
   await expect.poll(async () => {
@@ -90,31 +79,19 @@ async function esperarRetrato(avatar: Locator, mensaje: string) {
 }
 
 test.describe('Avatar de jugador', () => {
-  test('la foto de archivo no pide el PNG real: en el CI del PR es el logo y fuera es un dummy', async ({ page }) => {
+  test('la foto de archivo se sirve desde /jugadores y el alta sin foto usa el logo', async ({ page }) => {
     test.setTimeout(90000);
     const nombre = `Sin Foto ${Date.now()}`;
     // dorsal >= 10000: en QA la política de DELETE de jugadores solo cubre ese rango.
     const dorsal = 10000 + (Date.now() % 50000);
-    const flagPrevio = process.env[FLAG];
-    delete process.env[FLAG];
-    const usaLogo = process.env[LOGO_FLAG] === '1';
     let jugadorId: number | null = null;
     let partidoId: number | null = null;
     let referencia: JugadorApi | null = null;
 
     try {
-      await test.step('el filename {id}.png se traduce según el entorno, y el logo sigue en la raíz', async () => {
-        if (usaLogo) {
-          expect(jugadorAvatarSrc('12.png'), 'En el CI del PR la foto de archivo es el logo').toBe(`/${LOGO_AVATAR_FILENAME}`);
-          expect(jugadorAvatarSrc('1.png'), 'Cualquier {id}.png del CI es el mismo logo').toBe(`/${LOGO_AVATAR_FILENAME}`);
-        } else {
-          expect(jugadorAvatarSrc('12.png'), 'Fuera del CI una foto de archivo debe salir de randomuser').toBe(
-            'https://randomuser.me/api/portraits/men/12.jpg',
-          );
-          expect(jugadorAvatarSrc('1.png'), 'El mismo id siempre da el mismo retrato').toBe(
-            'https://randomuser.me/api/portraits/men/1.jpg',
-          );
-        }
+      await test.step('el filename {id}.png apunta al PNG local y el logo sigue en la raíz', async () => {
+        expect(jugadorAvatarSrc('12.png'), 'Una foto de archivo se sirve desde public/jugadores').toBe('/jugadores/12.png');
+        expect(jugadorAvatarSrc('1.png'), 'El mismo filename siempre da la misma ruta').toBe('/jugadores/1.png');
         expect(jugadorAvatarSrc(LOGO_AVATAR_FILENAME), 'El logo debe servirse desde la raíz de public').toBe(`/${LOGO_AVATAR_FILENAME}`);
         expect(jugadorAvatarSrc(null), 'Sin filename debe usarse el logo').toBe(`/${LOGO_AVATAR_FILENAME}`);
         expect(jugadorAvatarSrc(''), 'Un filename vacío debe usarse el logo').toBe(`/${LOGO_AVATAR_FILENAME}`);
@@ -185,7 +162,7 @@ test.describe('Avatar de jugador', () => {
       });
 
       const fragmentos = new Set<string>([LOGO_AVATAR_FILENAME]);
-      const vigilancia = vigilarImagenes(page, fragmentos, usaLogo);
+      const vigilancia = vigilarImagenes(page, fragmentos);
 
       await test.step('un jugador sin foto renderiza el logo y no pide un PNG de jugador', async () => {
         const detalle = new JugadorDetallePage(page);
@@ -198,7 +175,7 @@ test.describe('Avatar de jugador', () => {
         await esperarRetrato(detalle.avatar, 'El logo debe decodificarse como imagen');
       });
 
-      await test.step('una foto de archivo no pide el PNG: en el CI es el logo y fuera un retrato', async () => {
+      await test.step('una foto de archivo se pinta con el PNG local de /jugadores', async () => {
         expect(referencia, 'El jugador con foto debe haberse leído de la API').toBeTruthy();
         const esperado = jugadorAvatarSrc(referencia!.avatar_image);
         fragmentos.add(esperado);
@@ -207,20 +184,10 @@ test.describe('Avatar de jugador', () => {
         await detalle.isReady();
         await expect(detalle.nombre, 'La ficha muestra algún nombre').not.toBeEmpty();
         const url = await urlDelAvatar(detalle.avatar);
-        if (usaLogo) {
-          expect(esperado, 'En el CI la foto de archivo se pinta con el logo').toBe(`/${LOGO_AVATAR_FILENAME}`);
-          expect(url, 'La ficha no debe llamar a randomuser').not.toContain('randomuser.me');
-        } else {
-          expect(esperado, 'La expectativa tiene que ser un retrato de randomuser').toContain('https://randomuser.me/api/portraits/');
-        }
+        expect(esperado, 'La expectativa tiene que ser el PNG local del seed').toMatch(/^\/jugadores\/\d+\.png$/);
         expect(url, 'La imagen debe usar la ruta resuelta del filename').toContain(esperado);
-        expect(url, 'La imagen no debe apuntar al PNG real').not.toMatch(/\/jugadores\/\d+\.png/);
-        await esperarRetrato(
-          detalle.avatar,
-          usaLogo
-            ? 'El logo debe decodificarse como imagen'
-            : 'El retrato de randomuser.me debe decodificarse. Si falla, ese host no respondió una imagen.',
-        );
+        expect(url, 'La ficha no debe llamar a randomuser').not.toContain('randomuser.me');
+        await esperarRetrato(detalle.avatar, 'El retrato local del seed debe decodificarse como imagen');
       });
 
       await test.step('la plantilla muestra la ruta resuelta y el logo del alta', async () => {
@@ -247,18 +214,12 @@ test.describe('Avatar de jugador', () => {
           'La plantilla debe incluir el retrato del filename guardado',
         ).toBeTruthy();
         expect(
-          urls.some((url) => /\/jugadores\/\d+\.png/.test(url)),
-          'La plantilla no debe apuntar a un PNG de /jugadores',
+          urls.some((url) => url.includes('randomuser.me')),
+          'La plantilla no debe usar randomuser.me',
         ).toBeFalsy();
-        if (usaLogo) {
-          expect(
-            urls.some((url) => url.includes('randomuser.me')),
-            'En el CI la plantilla no debe usar randomuser',
-          ).toBeFalsy();
-        }
       });
 
-      await test.step('el podio usa el retrato resuelto y no el PNG real', async () => {
+      await test.step('el podio usa el retrato local y no llama a randomuser', async () => {
         const clasificacionRes = await page.request.get('/api/clasificacion');
         const clasificacionBody = await clasificacionRes.text();
         expect(
@@ -286,15 +247,9 @@ test.describe('Avatar de jugador', () => {
           ).toBeTruthy();
         }
         expect(
-          urls.some((url) => /\/jugadores\/\d+\.png/.test(url)),
-          'El podio no debe apuntar a un PNG de /jugadores',
+          urls.some((url) => url.includes('randomuser.me')),
+          'El podio no debe usar randomuser.me',
         ).toBeFalsy();
-        if (usaLogo) {
-          expect(
-            urls.some((url) => url.includes('randomuser.me')),
-            'En el CI el podio no debe usar randomuser',
-          ).toBeFalsy();
-        }
         await Promise.all(
           [0, 1, 2].map((index) => esperarRetrato(
             podio.nth(index),
@@ -303,18 +258,14 @@ test.describe('Avatar de jugador', () => {
         );
       });
 
-      await test.step('next/image no recibe HTML ni un PNG real de jugador', async () => {
+      await test.step('next/image no recibe HTML ni llama a randomuser.me', async () => {
         expect(
           vigilancia.pedidosProhibidos,
-          usaLogo
-            ? 'No debe pedirse /jugadores/{id}.png ni randomuser.me'
-            : 'No debe pedirse /jugadores/{id}.png',
+          'No debe pedirse randomuser.me',
         ).toEqual([]);
         expect(vigilancia.fallos, 'next/image no debe fallar con text/html ni un status de error').toEqual([]);
       });
     } finally {
-      if (flagPrevio === undefined) delete process.env[FLAG];
-      else process.env[FLAG] = flagPrevio;
       if (partidoId != null) await borrarFila('partidos', partidoId);
       if (jugadorId != null) await borrarFila('jugadores', jugadorId);
     }
