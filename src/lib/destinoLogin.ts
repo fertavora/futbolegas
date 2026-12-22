@@ -37,7 +37,7 @@ export function rutaInterna(valor: string | null | undefined): string | null {
   if (!ruta.startsWith('/') || ruta.startsWith('//')) return null;
   // %2F y %5C, si se decodifican después, vuelven a ser una ruta externa.
   if (/%2f|%5c/i.test(ruta)) return null;
-  if (url.pathname === '/acceso-jugadores' || url.pathname === '/login') return null;
+  if (url.pathname === '/acceso-jugadores' || url.pathname === '/login' || url.pathname === '/registro') return null;
   return ruta;
 }
 
@@ -75,8 +75,12 @@ export function destinoTrasLogin(opciones: {
     if (next && !nextPidePerfil(next)) return next;
     return '/administracion';
   }
+  const next = rutaInterna(opciones.next);
+  // La invitación /unirme tiene que completarse aunque falte el primer acceso
+  // o la posición: si no, el jugador nunca llega a unirse al grupo.
+  if (next && next.startsWith('/unirme/')) return next;
   if (opciones.primerAcceso || opciones.faltaPosicion) return '/mi-perfil';
-  return rutaInterna(opciones.next) ?? '/';
+  return next ?? '/';
 }
 
 export function hrefEntrar(pathname: string, search: string): string {

@@ -2,6 +2,7 @@ import type { User } from '@supabase/supabase-js';
 import { destinoTrasLogin, esPrimerAcceso, faltaPosicionPrincipal, META_YA_ACCEDIO } from '@/lib/destinoLogin';
 import { leerConsumoInvitacion } from '@/lib/invitacion';
 import { usuarioEsSuperAdmin, type SessionOk } from '@/lib/authSession';
+import { destinoTrasFicha } from '@/lib/onboarding';
 
 type Cliente = SessionOk['supabase'];
 
@@ -43,7 +44,7 @@ async function fichaPropia(supabase: Cliente, userId: string) {
  * Decide a dónde va una sesión ya abierta.
  * Admin o ficha ya vinculada: no toca la invitación.
  * Sin ficha y con token válido: la consume y vincula o crea la ficha.
- * Sin ficha y sin token válido: hay que cerrar la sesión.
+ * Sin ficha y sin token: registro abierto, completa el perfil.
  */
 export async function resolverVinculo(
   supabase: Cliente,
@@ -73,6 +74,9 @@ export async function resolverVinculo(
   }
 
   if (propio.data) {
+    if (next && next.startsWith('/unirme/')) {
+      return { accion: 'redirigir', ruta: next };
+    }
     return { accion: 'redirigir', ruta: await destinoJugador(supabase, user, propio.data.posicion_principal, next) };
   }
 
@@ -103,5 +107,9 @@ export async function resolverVinculo(
     }
   }
 
-  return { accion: 'rechazar', email: typeof user.email === 'string' ? user.email : '' };
+  const unirme = next && next.startsWith('/unirme/') ? next.slice('/unirme/'.length) : null;
+  return {
+    accion: 'redirigir',
+    ruta: `/completar-perfil?next=${encodeURIComponent(destinoTrasFicha({ next, unirme }))}`,
+  };
 }

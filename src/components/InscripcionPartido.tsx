@@ -7,9 +7,10 @@ import { XCircleIcon } from '@heroicons/react/24/outline';
 import SelectorEstadoInscripcion from '@/components/SelectorEstadoInscripcion';
 import { toast } from 'sonner';
 import { useSesionCuenta } from '@/components/SesionCuenta';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { cupoTitularesDeGrupo, textoCupoLleno } from '@/lib/cupoTitulares';
 import { useAnchoLg } from '@/hooks/useAnchoLg';
 import {
-  CUPO_TITULARES,
   ETIQUETA_ESTADO,
   encabezadoInscripcion,
   inscripcionAbierta,
@@ -18,7 +19,7 @@ import {
 } from '@/lib/inscripcionPartido';
 import type { Alineacion } from '@/types/Alineacion';
 import { avisoDeEquipo, equiposEstanArmados } from '@/lib/equiposArmados';
-import { TOAST_CUPO_TITULARES } from '@/lib/altaJugadorPartido';
+import { toastCupoTitulares } from '@/lib/altaJugadorPartido';
 import { TEXTO_CONFIRMAR_TITULAR, TOAST_TITULAR_CONFIRMADO, textoPromovido } from '@/lib/titularPendiente';
 import { colorTexto, fondoSuaveEquipo } from '@/lib/colorEquipo';
 import CampoPartido from '@/components/CampoPartido';
@@ -168,6 +169,7 @@ export default function InscripcionPartido({
   const anchoLg = useAnchoLg();
   const pathname = usePathname();
   const { listo: sesionLista, session, isAdmin: admin, perfil } = useSesionCuenta();
+  const cupoTitulares = cupoTitularesDeGrupo(useGrupoOpcional()?.grupo?.cupo_titulares);
   const haySesion = Boolean(session);
   const miJugadorId = perfil?.id ?? null;
   const abierta = inscripcionAbierta(fecha);
@@ -208,7 +210,7 @@ export default function InscripcionPartido({
   const anillo = aviso?.tono === 'equipo' ? aviso.color : null;
   const armarALaDerecha = columnasEscritorio && anchoLg && !guardados && Boolean(accionArmar);
   const mostrarListas = !guardados || (columnasEscritorio && anchoLg);
-  const cupoLleno = grupos.titulares.length >= CUPO_TITULARES;
+  const cupoLleno = grupos.titulares.length >= cupoTitulares;
   const titularBloqueado = cupoLleno && miEstado !== 'titular';
 
   const guardar = useCallback(async (estado: EstadoInscripcion, exito?: string) => {
@@ -254,7 +256,7 @@ export default function InscripcionPartido({
       });
       const cuerpo = await respuesta.json().catch(() => null) as { code?: string } | null;
       if (respuesta.status === 409 && cuerpo?.code === 'cupo_titulares') {
-        toast.error(TOAST_CUPO_TITULARES);
+        toast.error(toastCupoTitulares(cupoTitulares));
         onChanged();
         return;
       }
@@ -270,7 +272,7 @@ export default function InscripcionPartido({
     } finally {
       setPromoviendoId(null);
     }
-  }, [cupoLleno, onChanged, partidoId, promoviendoId]);
+  }, [cupoLleno, cupoTitulares, onChanged, partidoId, promoviendoId]);
 
   const elegir = (estado: EstadoInscripcion) => {
     if (guardando || !abierta || miJugadorId === null) return;
@@ -479,7 +481,7 @@ export default function InscripcionPartido({
           />
           {titularBloqueado ? (
             <p data-testid="nota-cupo-lleno" className="text-xs text-muted-foreground">
-              Las 16 plazas de titular están cubiertas. Puedes apuntarte como suplente
+              {textoCupoLleno(cupoTitulares)}. Puedes apuntarte como suplente
             </p>
           ) : null}
           {choque ? (
@@ -510,7 +512,7 @@ export default function InscripcionPartido({
         <div>
           <div className="mb-1 flex items-center justify-between gap-3">
             <p data-testid="resumen-titulares" className="text-sm font-semibold text-foreground">
-              Titulares {grupos.titulares.length}/{CUPO_TITULARES}
+              Titulares {grupos.titulares.length}/{cupoTitulares}
             </p>
             <p className="text-xs text-muted-foreground">
               <span data-testid="resumen-suplentes">Suplentes ({grupos.suplentes.length})</span>
@@ -522,14 +524,14 @@ export default function InscripcionPartido({
             data-testid="barra-cupo"
             role="progressbar"
             aria-valuemin={0}
-            aria-valuemax={CUPO_TITULARES}
-            aria-valuenow={Math.min(grupos.titulares.length, CUPO_TITULARES)}
-            aria-label={`Titulares ${grupos.titulares.length} de ${CUPO_TITULARES}`}
+            aria-valuemax={cupoTitulares}
+            aria-valuenow={Math.min(grupos.titulares.length, cupoTitulares)}
+            aria-label={`Titulares ${grupos.titulares.length} de ${cupoTitulares}`}
             className="h-2 overflow-hidden rounded-full bg-muted"
           >
             <div
               className="h-full bg-emerald-600 dark:bg-emerald-500"
-              style={{ width: `${Math.min(100, (grupos.titulares.length / CUPO_TITULARES) * 100)}%` }}
+              style={{ width: `${Math.min(100, (grupos.titulares.length / cupoTitulares) * 100)}%` }}
             />
           </div>
         </div>

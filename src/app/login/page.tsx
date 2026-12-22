@@ -67,7 +67,19 @@ export default function Login() {
         }));
         return;
       }
-      router.push('/mi-perfil');
+      if (!ficha) {
+        router.push(next && next.startsWith('/') && !next.startsWith('//')
+          ? `/completar-perfil?next=${encodeURIComponent(next)}`
+          : '/completar-perfil');
+        return;
+      }
+      router.push(destinoTrasLogin({
+        esAdmin: false,
+        primerAcceso: esPrimerAcceso(autenticado),
+        faltaPosicion: faltaPosicionPrincipal(ficha.posicion_principal),
+        sinJugador: false,
+        next,
+      }));
       return;
     }
 

@@ -4,7 +4,7 @@ import dayjs from '@/lib/dayjsConfig';
 import { nowInLeagueTimezone } from '@/lib/dateUtils';
 import { NOTA_COPIAR_ENLACE } from '@/lib/invitacionesAdmin';
 import { adminRest } from './helpers/adminRest';
-import { cuentaJugadorPrincipal } from './helpers/cuentasJugador';
+import { cuentaJugadorPrincipal, cuentaJugadorSinAdmin } from './helpers/cuentasJugador';
 import {
   borrarFila,
   crearPartidoDePrueba,
@@ -59,10 +59,19 @@ async function crearJugador(nombre: string) {
   expect(response.ok, `El jugador de prueba se crea (${response.status})`).toBeTruthy();
   const filas = await response.json() as { id: number }[];
   expect(filas.length, 'La alta devuelve el jugador creado').toBe(1);
+  const gruposRes = await adminRest('/rest/v1/grupos?select=id&slug=eq.ex-compis-uni');
+  const grupos = await gruposRes.json() as { id: number }[];
+  await adminRest('/rest/v1/grupo_miembros', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ grupo_id: grupos[0].id, jugador_id: filas[0].id, rol: 'jugador', activo: true }),
+  });
   return filas[0].id;
 }
 
 async function crearProximoSiFalta(page: Page): Promise<number | null> {
+  const { email, password } = credencialesAdmin();
+  await aplicarSesion(page, email, password);
   await irA(page, '/proximoPartido');
   const ficha = page.getByTestId('proximo-partido-ficha');
   const vacio = page.getByTestId('proximoPartidoVacio');
@@ -82,6 +91,7 @@ async function crearProximoSiFalta(page: Page): Promise<number | null> {
       body: JSON.stringify({
         fecha,
         temporada_id: temporada.id,
+        grupo_id: temporada.grupo_id,
         equipo1_id: equipo1Id,
         equipo2_id: equipo2Id,
       }),
@@ -123,18 +133,18 @@ test('en escritorio el próximo partido separa inscritos y cancha', { tag: '@smo
     });
 
     await test.step('sin sesión no hay acciones de admin y el jugador ve cómo apuntarse', async () => {
+      await page.context().clearCookies();
+      await proximo.goto();
+      await expect(page, 'Sin sesión va al acceso').toHaveURL(/acceso-jugadores|login/);
       await expect(proximo.buttonArmarEquipos, 'Sin sesión no se arman equipos').toHaveCount(0);
       await expect(page.getByTestId('editarPartidoFecha'), 'Sin sesión no se edita la fecha').toHaveCount(0);
-      if (await proximo.equiposArmados.count()) {
-        await expect(proximo.columnaCancha.getByTestId('campo'), 'La cancha muestra el campo').toBeVisible();
-        await expect(proximo.columnaInscripciones.getByTestId('inscripcion-listas'), 'Los inscritos siguen a la izquierda').toBeVisible();
-      } else {
-        await expect(proximo.avisoSinArmar, 'Sin equipos armados la cancha lo dice').toBeVisible();
-        await expect(proximo.columnaInscripciones.getByTestId('entrar-apuntarte'), 'Sin sesión se ofrece entrar para apuntarse').toBeVisible();
-      }
     });
 
     await test.step('por debajo de lg vuelve el apilado móvil', async () => {
+      const { email, password } = credencialesAdmin();
+      await aplicarSesion(page, email, password);
+      await proximo.goto();
+      await proximo.esperarSesion();
       await page.setViewportSize({ width: 1023, height: 800 });
       expect(await columnasDe(page, 'rejilla-proximo'), 'Por debajo de lg no hay rejilla').toBe(0);
       if (await proximo.equiposArmados.count()) {
@@ -153,7 +163,7 @@ test('en escritorio el próximo partido separa inscritos y cancha', { tag: '@smo
 test('un jugador conserva la inscripción y no arma equipos', { tag: '@smoke' }, async ({ page }) => {
   const creado = await crearProximoSiFalta(page);
   try {
-    const cuenta = cuentaJugadorPrincipal();
+    const cuenta = cuentaJugadorSinAdmin();
     await aplicarSesion(page, cuenta.email, cuenta.password);
     const proximo = new ProximoPartidoPage(page);
     await proximo.goto();
@@ -192,14 +202,14 @@ test('crear partido en próximo partido solo lo ve el admin', { tag: '@smoke' },
   const proximo = new ProximoPartidoPage(page);
 
   await test.step('sin sesión no aparece el botón', async () => {
+    await page.context().clearCookies();
     await proximo.goto();
-    await proximo.esperarSesion();
-    await expect(proximo.vacio, 'No hay partido programado').toBeVisible();
+    await expect(page, 'Sin sesión va al acceso').toHaveURL(/acceso-jugadores|login/);
     await expect(proximo.crearPartido, 'Sin sesión no se crea el partido').toHaveCount(0);
   });
 
   await test.step('un jugador tampoco lo ve', async () => {
-    const cuenta = cuentaJugadorPrincipal();
+    const cuenta = cuentaJugadorSinAdmin();
     await aplicarSesion(page, cuenta.email, cuenta.password);
     await proximo.goto();
     await proximo.esperarSesion();
@@ -216,8 +226,8 @@ test('crear partido en próximo partido solo lo ve el admin', { tag: '@smoke' },
     await expect(proximo.vacio.getByTestId('crear-partido-resumen'), 'El botón está en el vacío').toBeVisible();
     await proximo.crearPartido.click();
     await expect(page.getByTestId('crear-partido-panel'), 'Se abre el calendario del alta').toBeVisible();
-    await expect(page.getByTestId('crear-partido-hora'), 'La hora es la del flujo de administración').toHaveValue('21:30');
-    await expect(page.getByRole('button', { name: 'Programar partido' }), 'Sin día no se programa').toBeDisabled();
+    await expect(page.getByTestId('crear-partido-hora'), 'La hora viene precargada').toHaveValue(/^\d{2}:\d{2}$/);
+    await expect(page.getByRole('button', { name: 'Programar partido' }), 'El día habitual deja programar').toBeEnabled();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('crear-partido-panel'), 'El calendario se cierra').toBeHidden();
   });
@@ -253,6 +263,8 @@ test('el admin arma equipos desde la cancha cuando aún no están armados', { ta
 });
 
 test('en escritorio los partidos van en rejilla y la clasificación ensancha las cabeceras', { tag: '@smoke' }, async ({ page }) => {
+  const { email, password } = credencialesAdmin();
+  await aplicarSesion(page, email, password);
   const primero = await crearPartidoDePrueba(page);
   const segundo = await crearPartidoDePrueba(page);
   try {
@@ -327,12 +339,12 @@ test('objeciones e invitaciones son solo de admin', { tag: '@smoke' }, async ({ 
     expect(objeciones.status(), 'Sin sesión las objeciones responden 401').toBe(401);
     expect(invitaciones.status(), 'Sin sesión las invitaciones responden 401').toBe(401);
     await irA(page, '/administracion/objeciones');
-    await expect(page, 'Sin sesión va al login').toHaveURL(/\/login$/);
+    await expect(page, 'Sin sesión va al login').toHaveURL(/\/login/);
     await expect(page.getByTestId('objecion-nivel-desde'), 'Sin sesión no se ve el nivel').toHaveCount(0);
   });
 
   await test.step('un jugador tampoco entra', async () => {
-    const cuenta = cuentaJugadorPrincipal();
+    const cuenta = cuentaJugadorSinAdmin();
     await aplicarSesion(page, cuenta.email, cuenta.password);
     const objeciones = await page.request.get('/api/admin/objeciones-nivel');
     const invitaciones = await page.request.get('/api/admin/invitaciones');
@@ -348,7 +360,7 @@ test('el admin resuelve una objeción creada por el test', { tag: '@smoke' }, as
   const marca = marcaUnica();
   const motivo = `Motivo ${marca}`;
   const objetado = await crearJugador(`Objetado ${marca}`);
-  const cuenta = cuentaJugadorPrincipal();
+  const cuenta = cuentaJugadorSinAdmin();
   await aplicarSesion(page, cuenta.email, cuenta.password);
   const alta = await peticionApp(page, 'POST', `/api/jugadores/${objetado}/objeciones`, {
     nivel_sugerido: 'federado',

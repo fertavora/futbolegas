@@ -1,0 +1,208 @@
+import { createHash, randomBytes } from 'crypto';
+import { expect, test } from '@playwright/test';
+import { adminRest } from './helpers/adminRest';
+import { cuentaJugadorPrincipal, cuentaJugadorSinAdmin } from './helpers/cuentasJugador';
+import { aplicarSesion } from './helpers/sesionNavegador';
+import { OnboardingPage } from './pageobjects/OnboardingPage';
+
+function tokenNuevo() {
+  const token = randomBytes(32).toString('base64url');
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  return { token, tokenHash };
+}
+
+async function grupoPorSlug(slug: string) {
+  const response = await adminRest(`/rest/v1/grupos?select=id,slug,nombre,dia_semana,hora_habitual&slug=eq.${slug}`);
+  if (!response.ok) throw new Error(`No se pudo leer el grupo (${response.status})`);
+  const filas = await response.json() as { id: number; slug: string; nombre: string; dia_semana: string | null; hora_habitual: string | null }[];
+  return filas[0] ?? null;
+}
+
+test('sin sesión /unirme solo muestra la tarjeta mínima del grupo', async ({ page }) => {
+  const grupo = await grupoPorSlug('ex-compis-uni');
+  expect(grupo, 'Hay un grupo de prueba').toBeTruthy();
+  const { token, tokenHash } = tokenNuevo();
+  await adminRest(`/rest/v1/enlaces_unirse?grupo_id=eq.${grupo!.id}`, {
+    method: 'DELETE',
+    headers: { Prefer: 'return=minimal' },
+  });
+  const alta = await adminRest('/rest/v1/enlaces_unirse', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ grupo_id: grupo!.id, token_hash: tokenHash }),
+  });
+  expect(alta.ok, 'Se guarda el enlace de unirse').toBeTruthy();
+
+  try {
+    const onboarding = new OnboardingPage(page);
+    await test.step('la tarjeta enseña nombre y horario, sin plantilla', async () => {
+      await page.goto(`/unirme/${token}`);
+      await expect(onboarding.tituloUnirme, 'Aparece el nombre del grupo creado en la base').toHaveText(grupo!.nombre);
+      await expect(onboarding.horarioUnirme, 'Hay un horario o un aviso').toBeVisible();
+      await expect(page.getByTestId('botonRegistroUnirme'), 'Invita a crear cuenta').toBeVisible();
+      await expect(page.getByTestId('botonLoginUnirme'), 'Invita a iniciar sesión').toBeVisible();
+      await expect(page.getByTestId('listaMisGrupos'), 'No lista grupos internos').toHaveCount(0);
+      await expect(page.getByTestId('linkPlantillaMenu'), 'No enseña la plantilla').toHaveCount(0);
+      await expect(page.getByTestId('menuLateral'), 'Sin sesión no hay menú interno').toHaveCount(0);
+    });
+
+    await test.step('la API pública no filtra jugadores ni partidos', async () => {
+      const vista = await page.request.get(`/api/unirme/${token}`);
+      expect(vista.ok(), 'La vista mínima responde').toBeTruthy();
+      const cuerpo = await vista.json() as Record<string, unknown>;
+      expect(cuerpo.estado, 'El enlace es válido').toBe('valida');
+      expect(cuerpo.nombre, 'Solo datos de la tarjeta').toBe(grupo!.nombre);
+      expect(cuerpo, 'No incluye jugadores').not.toHaveProperty('jugadores');
+      expect(cuerpo, 'No incluye partidos').not.toHaveProperty('partidos');
+      const jugadores = await page.request.get('/api/jugadores');
+      expect(jugadores.status(), 'Sin sesión la plantilla responde 401').toBe(401);
+    });
+  } finally {
+    await adminRest(`/rest/v1/enlaces_unirse?token_hash=eq.${tokenHash}`, {
+      method: 'DELETE',
+      headers: { Prefer: 'return=minimal' },
+    });
+  }
+});
+
+test('un usuario nuevo se registra, crea un grupo y obtiene el enlace /unirme', async ({ page }) => {
+  const sufijo = Date.now().toString(36);
+  const email = `fase2-${sufijo}@futbolegas.test`;
+  const nombreGrupo = `Grupo ${sufijo}`;
+  const onboarding = new OnboardingPage(page);
+
+  await test.step('el registro abierto pide correo y contraseña', async () => {
+    await onboarding.gotoRegistro();
+    await expect(page.getByTestId('registroForm'), 'El formulario espera a hidratar').toHaveAttribute('data-hydrated', 'true');
+    await onboarding.registroEmail.fill(email);
+    await onboarding.registroPassword.fill('password123');
+    await onboarding.botonRegistrarse.click();
+    await expect(onboarding.tituloCompletar, 'Pide completar el perfil').toBeVisible({ timeout: 20000 });
+  });
+
+  await test.step('completa el perfil y llega a mis grupos vacío', async () => {
+    await onboarding.completarNombre.fill(`Jugador ${sufijo}`);
+    await onboarding.botonGuardarFicha.click();
+    await expect(onboarding.tituloMisGrupos, 'Entra en Mis grupos').toBeVisible({ timeout: 20000 });
+    await expect(onboarding.vacio, 'Todavía no hay grupos').toBeVisible();
+    await expect(onboarding.crearGrupoVacio, 'Puede crear un grupo').toBeVisible();
+    await expect(onboarding.tengoCodigo, 'Puede pegar un código').toBeVisible();
+  });
+
+  await test.step('el asistente crea el grupo y enseña el enlace', async () => {
+    await onboarding.crearGrupoVacio.click();
+    await expect(onboarding.tituloCrearGrupo, 'Abre el asistente').toBeVisible();
+    await onboarding.nombreGrupo.fill(nombreGrupo);
+    await onboarding.pasoSiguiente.click();
+    await expect(page.getByTestId('diaGrupo'), 'Pide el día habitual').toBeVisible();
+    await onboarding.pasoSiguiente.click();
+    await expect(page.getByTestId('parCamisetas-blanco-naranja'), 'Ofrece un par de camisetas').toBeVisible();
+    await onboarding.crearGrupo.click();
+    await expect(page.getByTestId('tituloGrupoCreado'), 'Confirma el alta').toBeVisible({ timeout: 20000 });
+    await expect(onboarding.enlaceInvitacion, 'El enlace usa /unirme').toHaveValue(/\/unirme\/[A-Za-z0-9_-]+/);
+    const enlace = await onboarding.enlaceInvitacion.inputValue();
+    await onboarding.irAlGrupo.click();
+    await expect(page, 'Entra al grupo creado').toHaveURL(/\/g\//);
+
+    const token = enlace.split('/unirme/')[1];
+    await page.context().clearCookies();
+    await page.goto(`/unirme/${token}`);
+    await expect(page.getByTestId('tituloUnirme'), 'El enlace abre la tarjeta del grupo creado').toHaveText(nombreGrupo);
+  });
+});
+
+test('configuración del grupo es de admin y un jugador recibe 403', async ({ page }) => {
+  await test.step('sin sesión la API de configuración responde 401', async () => {
+    const response = await page.request.get('/api/grupos/configuracion');
+    expect(response.status(), 'Sin sesión no hay configuración').toBe(401);
+  });
+
+  await test.step('un jugador del grupo no entra y la API responde 403', async () => {
+    const jugador = cuentaJugadorSinAdmin();
+    await aplicarSesion(page, jugador.email, jugador.password);
+    const api = await page.request.get('/api/grupos/configuracion');
+    expect(api.status(), 'Un jugador no lee la configuración').toBe(403);
+    await page.goto('/g/ex-compis-uni/configuracion');
+    await expect(page.getByTestId('paginaConfiguracion'), 'La pantalla de admin no se muestra').toHaveCount(0);
+    await expect(page, 'El jugador vuelve a su perfil').toHaveURL(/\/mi-perfil/);
+  });
+});
+
+test('el admin abre configuración y el sistema de puntos pide confirmación', async ({ page }) => {
+  const admin = cuentaJugadorPrincipal();
+  const onboarding = new OnboardingPage(page);
+  await aplicarSesion(page, admin.email, admin.password);
+
+  await test.step('el menú de administración enseña Configuración', async () => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/g/ex-compis-uni');
+    await expect(onboarding.linkConfiguracion, 'El admin ve el enlace').toBeVisible({ timeout: 20000 });
+    await onboarding.linkConfiguracion.click();
+    await expect(onboarding.tituloConfig, 'Abre la configuración del grupo').toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId('tituloConfigGeneral'), 'Hay sección general').toBeVisible();
+    await expect(page.getByTestId('tituloConfigCamisetas'), 'Hay sección de camisetas').toBeVisible();
+    await expect(page.getByTestId('tituloConfigPuntos'), 'Hay sección de puntos').toBeVisible();
+    await expect(page.getByTestId('ejemploPuntos'), 'El ejemplo de puntos está visible').toBeVisible();
+    await expect(page.getByTestId('tituloConfigTemporadas'), 'Hay sección de temporadas').toBeVisible();
+  });
+
+  await test.step('cambiar puntos pide confirmación inline antes de recalcular', async () => {
+    const victoria = page.getByTestId('puntosVictoria');
+    const actual = Number(await victoria.inputValue());
+    const siguiente = actual === 3 ? 4 : 3;
+    await victoria.fill(String(siguiente));
+    await page.getByTestId('guardarPuntos').click();
+    await expect(page.getByTestId('confirmarRecalculoPuntos'), 'Pide confirmar el recálculo').toBeVisible();
+    await page.getByTestId('puntosVictoria').fill(String(actual));
+  });
+});
+
+test('un jugador con sesión se une por /unirme y un código pega el mismo enlace', async ({ page }) => {
+  const grupo = await grupoPorSlug('compis-trabajo');
+  expect(grupo, 'Hay un segundo grupo de prueba').toBeTruthy();
+  const { token, tokenHash } = tokenNuevo();
+  await adminRest(`/rest/v1/enlaces_unirse?grupo_id=eq.${grupo!.id}`, {
+    method: 'DELETE',
+    headers: { Prefer: 'return=minimal' },
+  });
+  const alta = await adminRest('/rest/v1/enlaces_unirse', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ grupo_id: grupo!.id, token_hash: tokenHash }),
+  });
+  expect(alta.ok, 'Se guarda el enlace de unirse').toBeTruthy();
+
+  const jugador = { email: 'jugador5@futbolegas.com', password: 'password123' };
+  const membresiaAntes = await adminRest(
+    `/rest/v1/grupo_miembros?select=jugador_id,activo&grupo_id=eq.${grupo!.id}&jugador_id=eq.5`,
+  );
+  const filasAntes = await membresiaAntes.json() as { jugador_id: number; activo: boolean }[];
+
+  try {
+    await test.step('con sesión el enlace une y entra al grupo', async () => {
+      await aplicarSesion(page, jugador.email, jugador.password);
+      await page.goto(`/unirme/${token}`);
+      await expect(page, 'Tras unirse entra al grupo').toHaveURL(new RegExp(`/g/${grupo!.slug}`), { timeout: 20000 });
+    });
+
+    await test.step('mis grupos acepta el enlace pegado', async () => {
+      await page.goto('/mis-grupos');
+      await expect(page.getByTestId('botonTengoCodigo'), 'Puede pegar un código').toBeVisible();
+      await page.getByTestId('botonTengoCodigo').click();
+      await page.getByTestId('inputCodigoGrupo').fill(`/unirme/${token}`);
+      await page.getByTestId('botonUnirmeCodigo').click();
+      await expect(page, 'El código abre la tarjeta o el grupo').toHaveURL(/\/(unirme|g)\//, { timeout: 20000 });
+    });
+  } finally {
+    await adminRest(`/rest/v1/enlaces_unirse?token_hash=eq.${tokenHash}`, {
+      method: 'DELETE',
+      headers: { Prefer: 'return=minimal' },
+    });
+    if (filasAntes.length === 0) {
+      await adminRest(`/rest/v1/grupo_miembros?grupo_id=eq.${grupo!.id}&jugador_id=eq.5`, {
+        method: 'DELETE',
+        headers: { Prefer: 'return=minimal' },
+      });
+    }
+  }
+});

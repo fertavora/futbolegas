@@ -19,7 +19,15 @@ export default function BottomNav() {
   const slug = grupo?.grupo?.slug ?? null;
   const actual = rutaSinGrupo(pathname);
 
-  if (pathname === '/superadmin' || pathname.startsWith('/superadmin/') || pathname === '/mis-grupos') {
+  if (
+    pathname === '/superadmin'
+    || pathname.startsWith('/superadmin/')
+    || pathname === '/mis-grupos'
+    || pathname === '/crear-grupo'
+    || pathname === '/registro'
+    || pathname === '/completar-perfil'
+    || pathname.startsWith('/unirme/')
+  ) {
     return null;
   }
 

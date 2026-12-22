@@ -100,7 +100,7 @@ test('el acceso muestra Google, respeta next y no pide teléfono', async ({ page
       'Usa tu cuenta de Google para apuntarte a los partidos y gestionar tu perfil',
     );
     await expect(acceso.botonGoogle, 'El botón oficial está visible').toHaveText('Continuar con Google');
-    await expect(acceso.notaInvitacion, 'La primera vez pide invitación').toContainText('enlace de invitación del administrador');
+    await expect(acceso.notaInvitacion, 'La primera vez ofrece crear cuenta o usar invitación').toContainText('enlace de invitación');
     await expect(page.getByTestId('inputTelefonoJugador'), 'No hay campo de teléfono').toHaveCount(0);
     await expect(page.getByText(/sms|otp/i), 'No queda rastro de SMS ni OTP').toHaveCount(0);
     const fondo = await acceso.botonGoogle.evaluate((elemento) => getComputedStyle(elemento).backgroundColor);
@@ -245,26 +245,16 @@ test.describe.serial('consumo y rechazo con la cuenta sin ficha', () => {
     );
   });
 
-  test('una cuenta sin ficha ni invitación ve el rechazo y puede probar otra cuenta', async ({ page }) => {
+  test('una cuenta sin ficha ni invitación completa el perfil', async ({ page }) => {
     const acceso = new AccesoJugadoresPage(page);
 
-    await test.step('entrar sin invitación cierra la sesión y muestra el correo', async () => {
+    await test.step('entrar sin invitación pide completar el perfil', async () => {
       await acceso.goto();
       await acceso.entrar(cuenta.email, cuenta.password);
-      await page.waitForURL((url) => url.searchParams.get('estado') === 'sin-vinculo', { waitUntil: 'domcontentloaded' });
-      await expect(page.getByTestId('tituloRechazo'), 'El título explica que no está vinculada').toHaveText('Tu cuenta de Google no está vinculada');
-      await expect(page.getByTestId('textoRechazo'), 'El texto incluye el correo').toContainText(cuenta.email);
+      await page.waitForURL((url) => url.pathname === '/completar-perfil', { waitUntil: 'domcontentloaded' });
+      await expect(page.getByTestId('tituloCompletarPerfil'), 'Pide el nombre para crear la ficha').toBeVisible();
       const perfil = await page.request.get('/api/perfil');
-      expect(perfil.status(), 'La sesión quedó cerrada').toBe(401);
-    });
-
-    await test.step('Probar con otra cuenta pide elegir cuenta en Google', async () => {
-      await page.route('**/auth/v1/authorize**', (route) => route.abort());
-      const autorizacion = page.waitForRequest((request) => request.url().includes('/auth/v1/authorize'));
-      await page.getByTestId('botonOtraCuentaGoogle').click();
-      const peticion = await autorizacion;
-      expect(decodeURIComponent(peticion.url()), 'Google abre el selector de cuentas').toContain('select_account');
-      await expect(page.getByTestId('linkVolverInicio'), 'Se puede volver al inicio').toBeVisible();
+      expect(perfil.status(), 'Todavía no hay ficha').toBe(404);
     });
   });
 
@@ -300,7 +290,7 @@ test.describe.serial('consumo y rechazo con la cuenta sin ficha', () => {
       const preparada = await page.request.post('/api/auth/invitacion', { data: { token } });
       expect(preparada.ok(), 'El token queda en una cookie').toBeTruthy();
       await page.goto('/auth/callback?prueba=1');
-      await page.waitForURL((url) => url.pathname === '/mi-perfil', { waitUntil: 'domcontentloaded' });
+      await page.waitForURL((url) => url.pathname === '/mi-perfil' || url.pathname.endsWith('/mi-perfil'), { waitUntil: 'domcontentloaded' });
       await expect(page.getByTestId('perfilNombre'), 'El nombre sale de la cuenta').toHaveValue(nombreCuentaNueva());
       await expect(page.getByTestId('bannerPosicionPrincipal'), 'Falta la posición principal').toBeVisible();
       expect(await usada(tokenHash), 'El enlace genérico queda usado').toBe(true);
@@ -372,7 +362,19 @@ test('el admin genera un enlace genérico y otro de una ficha sin cuenta', async
   });
 
   await test.step('una ficha sin cuenta recibe su propio enlace', async () => {
-    const fila = page.getByTestId('filaJugadorAdmin').filter({ hasText: 'Sin cuenta vinculada' }).first();
+    const fichaSinCuenta = await crearFicha(`Sin cuenta ${Date.now()}`);
+    const grupo = await adminRest('/rest/v1/grupos?select=id');
+    const grupos = await grupo.json() as { id: number }[];
+    for (const fila of grupos) {
+      await adminRest('/rest/v1/grupo_miembros', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ grupo_id: fila.id, jugador_id: fichaSinCuenta.id, rol: 'jugador', activo: true }),
+      });
+    }
+    await page.reload();
+    await admin.tabPlantilla.click();
+    const fila = page.getByTestId('filaJugadorAdmin').filter({ hasText: fichaSinCuenta.nombre }).first();
     await fila.getByTestId('generarInvitacionJugador').click();
     await expect(admin.enlaceInvitacion, 'El enlace personalizado sustituye al anterior').toHaveValue(/\/invitacion\/.+/);
     await expect(fila.getByTestId('cuentaVinculada'), 'Generar el enlace no vincula la cuenta').toHaveCount(0);

@@ -14,6 +14,14 @@ export function cuentaJugadorSecundario(): CuentaPrueba {
   };
 }
 
+/** jugador3 no administra ningún grupo del seed. */
+export function cuentaJugadorSinAdmin(): CuentaPrueba {
+  return {
+    email: process.env.TEST_PLAYER3_EMAIL || 'jugador3@futbolegas.com',
+    password: process.env.TEST_PLAYER3_PASSWORD || 'password123',
+  };
+}
+
 export function cuentaJugadorSinFicha(): CuentaPrueba {
   return {
     email: process.env.TEST_PLAYER_NUEVO_EMAIL || 'jugador-nuevo@futbolegas.com',

@@ -122,13 +122,16 @@ export function pillProximoPartido({
   titulares,
   miEstado,
   ahora = new Date(),
+  cupoTitulares = CUPO_TITULARES,
 }: {
   fecha: string;
   titulares: number;
   miEstado: EstadoInscripcion | null;
   ahora?: Date;
+  cupoTitulares?: number;
 }): PillProximoPartido {
-  const cupo = `${titulares}/${CUPO_TITULARES}`;
+  const cupoMax = Number.isInteger(cupoTitulares) && cupoTitulares > 0 ? cupoTitulares : CUPO_TITULARES;
+  const cupo = `${titulares}/${cupoMax}`;
   if (miEstado) {
     return {
       texto: `${ETIQUETA_ESTADO[miEstado]} · ${cupo}`,
@@ -139,7 +142,7 @@ export function pillProximoPartido({
   if (!inscripcionAbierta(fecha, ahora)) {
     return { texto: ETIQUETA_INSCRIPCION_CERRADA, tono: 'cerrada', marca: null };
   }
-  if (titulares >= CUPO_TITULARES) {
+  if (titulares >= cupoMax) {
     return { texto: 'Completo · Lista de espera', tono: 'completo', marca: 'punto' };
   }
   return { texto: `Inscripción abierta · ${cupo}`, tono: 'abierta', marca: 'punto' };

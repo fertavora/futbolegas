@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { nowInLeagueTimezone } from '@/lib/dateUtils';
 
-type Temporada = { id: number; fecha_inicio: string; fecha_fin: string };
+type Temporada = { id: number; fecha_inicio: string; fecha_fin: string; grupo_id: number };
 type Equipo = { id: number };
 
 let secuenciaFecha = 0;
@@ -190,8 +190,8 @@ export async function equiposYTemporadaActual(page: Page): Promise<{
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const temporadasRes = await fetch(
-    `${url}/rest/v1/temporadas?select=id,fecha_inicio,fecha_fin&order=fecha_inicio.desc`,
-    { headers: headersSupabase() },
+    `${url}/rest/v1/temporadas?select=id,fecha_inicio,fecha_fin,grupo_id,grupos!inner(slug)&grupos.slug=eq.ex-compis-uni&order=fecha_inicio.desc`,
+    { headers: await headersAdmin() },
   );
   const temporadasBody = await temporadasRes.text();
   expect(temporadasRes.ok, `El listado de temporadas debe responder OK (${temporadasRes.status} ${temporadasBody})`).toBeTruthy();
@@ -248,6 +248,7 @@ export async function crearPartidoDePrueba(page: Page): Promise<{
       body: JSON.stringify({
         fecha,
         temporada_id: temporada.id,
+        grupo_id: temporada.grupo_id,
         equipo1_id: equipo1Id,
         equipo2_id: equipo2Id,
       }),

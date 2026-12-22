@@ -1,10 +1,11 @@
 -- Clear existing data (for idempotent seeding)
-TRUNCATE TABLE alineaciones, partidos, grupo_miembros, campeones_historicos, objeciones_nivel, invitaciones, jugadores, equipos, temporadas, grupos, superadmins RESTART IDENTITY CASCADE;
+TRUNCATE TABLE alineaciones, partidos, camisetas_grupo, enlaces_unirse, grupo_miembros, campeones_historicos, objeciones_nivel, invitaciones, jugadores, equipos, temporadas, grupos, superadmins RESTART IDENTITY CASCADE;
 
 -- Dos grupos de ejemplo. El slug es la ruta /g/[slug].
-INSERT INTO grupos (slug, nombre, escudo_url, dia_semana, hora_habitual, cupo_titulares) VALUES
-  ('ex-compis-uni', 'Ex-compis Uni', '/futbolegas-logo.png', 'martes', '20:00', 16),
-  ('compis-trabajo', 'Compis Trabajo', '/futbolegas-logo.png', 'jueves', '19:30', 16);
+-- El marcador 5/2/1 coincide con el cálculo actual de resultados.
+INSERT INTO grupos (slug, nombre, escudo_url, dia_semana, hora_habitual, cupo_titulares, puntos_victoria, puntos_empate, puntos_derrota) VALUES
+  ('ex-compis-uni', 'Ex-compis Uni', '/futbolegas-logo.png', 'martes', '20:00', 16, 5, 2, 1),
+  ('compis-trabajo', 'Compis Trabajo', '/futbolegas-logo.png', 'jueves', '19:30', 16, 5, 2, 1);
 
 -- Insert temporadas
 -- Temporada 2 spans CURRENT_DATE dynamically (+/- 1 year) so getTemporadaActualId()
@@ -26,6 +27,13 @@ INSERT INTO equipos (nombre, color, camiseta) VALUES
   ('Naranja', '#F97316', NULL),
   ('Rosa', '#cc379b', '/rosa.png'),
   ('Amarillo', '#b2cf01', '/amarillo.png');
+
+-- Cada grupo de ejemplo juega con Rosa y Amarillo, igual que sus partidos.
+INSERT INTO camisetas_grupo (grupo_id, equipo_id, nombre, color, camiseta, orden) VALUES
+  (1, 3, 'Rosa', '#cc379b', '/rosa.png', 1),
+  (1, 4, 'Amarillo', '#b2cf01', '/amarillo.png', 2),
+  (2, 3, 'Rosa', '#cc379b', '/rosa.png', 1),
+  (2, 4, 'Amarillo', '#b2cf01', '/amarillo.png', 2);
 
 -- Insert jugadores (20 players for 8v8 matches with rotation)
 -- Nombres y fotos: randomuser.me nat=es seed=futbolegas. Los retratos están en public/jugadores/{id}.png.

@@ -15,3 +15,4 @@ export { PartidoDetallePage } from './PartidoDetallePage';
 export { InscripcionPartidoPage } from './InscripcionPartidoPage';
 export { ObjecionesPage } from './ObjecionesPage';
 export { InvitacionesPage } from './InvitacionesPage';
+export { OnboardingPage } from './OnboardingPage';

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { es } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -8,12 +8,27 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { mergeDateAndTime, toLocalISOString } from '@/lib/dateUtils';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { horaParaInput, proximaFechaHabitual } from '@/lib/crearGrupo';
 
 export default function CrearPartidoButton({ onCreado }: { onCreado: () => void }) {
+  const grupo = useGrupoOpcional()?.grupo ?? null;
+  const horaHabitual = horaParaInput(grupo?.hora_habitual);
+  const diaHabitual = grupo?.dia_semana ?? null;
   const [abierto, setAbierto] = useState(false);
   const [fecha, setFecha] = useState<Date | null>(null);
-  const [hora, setHora] = useState('21:30');
+  const [hora, setHora] = useState(horaHabitual);
   const [guardando, setGuardando] = useState(false);
+
+  useEffect(() => {
+    setHora(horaHabitual);
+  }, [horaHabitual]);
+
+  useEffect(() => {
+    if (!abierto || fecha) return;
+    const proxima = proximaFechaHabitual(diaHabitual);
+    if (proxima) setFecha(mergeDateAndTime(proxima, horaHabitual));
+  }, [abierto, diaHabitual, fecha, horaHabitual]);
 
   const programar = async () => {
     if (!fecha) return;

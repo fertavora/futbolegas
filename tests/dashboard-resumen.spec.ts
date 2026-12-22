@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ResumenPage } from './pageobjects';
 import { aplicarSesion } from './helpers/sesionNavegador';
-import { cuentaJugadorPrincipal } from './helpers/cuentasJugador';
+import { cuentaJugadorSinAdmin } from './helpers/cuentasJugador';
 import { borrarFila, crearPartidoDePrueba, headersAdmin } from './helpers/partidoDePrueba';
 
 function credencialesAdmin() {
@@ -30,16 +30,18 @@ async function dejarSinResultado(id: number) {
 }
 
 test('en escritorio el inicio es el resumen, en solo lectura', { tag: '@smoke' }, async ({ page }) => {
+  const { email, password } = credencialesAdmin();
+  await aplicarSesion(page, email, password);
   const resumen = await abrirResumen(page);
 
   await test.step('el logo y Resumen apuntan al inicio, y /resumen vuelve ahí', async () => {
     await expect(resumen.logo, 'El logo abre el inicio').toHaveAttribute('href', '/');
-    await expect(resumen.linkResumen, 'La entrada Resumen abre el inicio').toHaveAttribute('href', '/');
+    await expect(resumen.linkResumen, 'La entrada Resumen abre el inicio').toHaveAttribute('href', /\/g\/[^/]+$/);
     await expect(resumen.linkResumen, 'Resumen es la página actual').toHaveAttribute('aria-current', 'page');
 
     await resumen.goto('/resumen');
     await resumen.isReady();
-    await expect(page, 'La ruta provisional vuelve al inicio').toHaveURL(/\/$/);
+    await expect(page, 'La ruta provisional vuelve al inicio').toHaveURL(/\/g\/[^/]+$/);
     await expect(resumen.linkResumen, 'Resumen sigue siendo la página actual').toHaveAttribute('aria-current', 'page');
   });
 
@@ -54,19 +56,17 @@ test('en escritorio el inicio es el resumen, en solo lectura', { tag: '@smoke' }
   });
 
   await test.step('sin sesión no hay acciones de admin ni el aviso, y el nivel sigue oculto', async () => {
-    await expect(resumen.cuenta, 'No hay sesión de admin').toHaveAttribute('data-es-admin', 'false');
+    await page.context().clearCookies();
+    await resumen.goto();
+    await expect(page, 'Sin sesión va al acceso').toHaveURL(/acceso-jugadores|login/);
     await expect(resumen.aviso, 'Sin sesión no aparece el aviso de resultado pendiente').toHaveCount(0);
     await expect(resumen.editarFecha, 'Sin sesión no se edita la fecha').toHaveCount(0);
     await expect(resumen.armarEquipos, 'Sin sesión no se arman equipos').toHaveCount(0);
-    await expect(resumen.anadirJugador, 'Sin sesión no se añaden jugadores').toHaveCount(0);
-    await expect(resumen.quitarJugador, 'Sin sesión no se quita a nadie').toHaveCount(0);
     await expect(resumen.crearPartido, 'Sin sesión no se crea el partido').toHaveCount(0);
-    await expect(resumen.raiz.getByTestId('jugador-nivel'), 'Sin sesión el nivel sigue oculto').toHaveCount(0);
-    if (await resumen.raiz.getByTestId('equipos-armados').count()) {
-      await expect(resumen.campo, 'Si los equipos ya están armados se ve la cancha').toBeVisible();
-    } else if (await resumen.ficha.count()) {
-      await expect(resumen.raiz.getByTestId('entrar-para-apuntarte'), 'Sin sesión la ficha invita a entrar').toBeVisible();
-    }
+    const { email, password } = credencialesAdmin();
+    await aplicarSesion(page, email, password);
+    await resumen.goto();
+    await resumen.isReady();
   });
 
   await test.step('la clasificación muestra como mucho cinco y Ver completa', async () => {
@@ -164,7 +164,7 @@ test('en escritorio el inicio es el resumen, en solo lectura', { tag: '@smoke' }
 });
 
 test('un jugador ve el resumen sin acciones de admin ni el aviso', { tag: '@smoke' }, async ({ page }) => {
-  const cuenta = cuentaJugadorPrincipal();
+  const cuenta = cuentaJugadorSinAdmin();
 
   await test.step('entra como jugador', async () => {
     await aplicarSesion(page, cuenta.email, cuenta.password);
@@ -233,8 +233,8 @@ test('el admin ve el aviso de resultado pendiente y las mismas acciones del pró
         await expect(resumen.crearPartido, 'El botón se llama Crear partido').toHaveText('Crear partido');
         await resumen.crearPartido.click();
         await expect(page.getByTestId('crear-partido-panel'), 'Se abre el calendario para programar').toBeVisible();
-        await expect(page.getByTestId('crear-partido-hora'), 'La hora es la del flujo de administración').toHaveValue('21:30');
-        await expect(page.getByTestId('programar-partido-resumen'), 'Sin día elegido no se programa').toBeDisabled();
+        await expect(page.getByTestId('crear-partido-hora'), 'La hora viene precargada').toHaveValue(/^\d{2}:\d{2}$/);
+        await expect(page.getByTestId('programar-partido-resumen'), 'El día habitual deja programar').toBeEnabled();
         await page.keyboard.press('Escape');
         await expect(page.getByTestId('crear-partido-panel'), 'El calendario se cierra').toBeHidden();
       } else {

@@ -1,10 +1,10 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { nowInLeagueTimezone } from '@/lib/dateUtils';
-import { cuentaJugadorSecundario } from './helpers/cuentasJugador';
+import { cuentaJugadorSinAdmin } from './helpers/cuentasJugador';
 import { esperarSesionAsentada } from './helpers/esperarSesionAsentada';
 import { AccesoJugadoresPage, AdministracionPage, PartidoDetallePage } from './pageobjects';
 
-const cuentaJugador = cuentaJugadorSecundario();
+const cuentaJugador = cuentaJugadorSinAdmin();
 
 type FilaPuntos = { jugadorId: number; equipoId: number; puntos: number };
 
@@ -50,27 +50,16 @@ function navegacionInterrumpida(error: unknown): boolean {
 
 async function entrarComoAdmin(page: Page) {
   const { email, password } = credencialesAdmin();
-  const pantalla = new AdministracionPage(page);
-  // Al salir de la ficha, Next a veces sigue navegando a ese partido y
-  // corta el goto de /login. Es el mismo corte que abrirFicha ya reintenta.
-  for (let intento = 0; intento < 3; intento++) {
-    try {
-      await pantalla.goto();
-      break;
-    } catch (error) {
-      if (intento === 2 || !navegacionInterrumpida(error)) throw error;
-    }
-  }
-  await pantalla.login(email, password);
-  await page.waitForURL('**/administracion');
+  const { aplicarSesion } = await import('./helpers/sesionNavegador');
+  await aplicarSesion(page, email, password);
+  await page.goto('/g/ex-compis-uni/administracion');
   await expect(page.getByTestId('titleProximoPartido'), 'El panel de administración termina de cargar').toBeVisible();
 }
 
 async function entrarComoJugador(page: Page) {
-  const acceso = new AccesoJugadoresPage(page);
-  await acceso.goto();
-  await acceso.entrar(cuentaJugador.email, cuentaJugador.password);
-  await page.waitForURL((url) => url.pathname !== '/acceso-jugadores');
+  const { aplicarSesion } = await import('./helpers/sesionNavegador');
+  await aplicarSesion(page, cuentaJugador.email, cuentaJugador.password);
+  await page.goto('/g/ex-compis-uni');
   await esperarSesionAsentada(page);
   await expect(page, 'El jugador no acaba en administración').not.toHaveURL(/\/administracion/);
 }
@@ -212,13 +201,13 @@ test.describe('Guardar resultado', () => {
     await entrarComoAdmin(page);
     const partidoId = (await crearPartidoPasado(page)).id;
     try {
+      const antes = await leerMarcador(page.request, partidoId);
       await page.context().clearCookies();
-      const antes = await leerMarcador(request, partidoId);
 
-      await test.step('la ficha pública no ofrece guardar el resultado', async () => {
-        const detalle = await abrirFicha(page, partidoId);
-        await expect(detalle.campo, 'El resumen del partido sigue siendo público').toBeVisible();
-        await expect(detalle.abrirGuardar, 'Sin sesión no aparece Guardar resultado').toHaveCount(0);
+      await test.step('sin sesión la ficha pide entrar y no ofrece guardar', async () => {
+        await page.goto(`/partidoDetalle/${partidoId}`);
+        await expect(page, 'Sin sesión va al acceso').toHaveURL(/acceso-jugadores|login/);
+        await expect(page.getByTestId('abrir-guardar-resultado'), 'Sin sesión no aparece Guardar resultado').toHaveCount(0);
       });
 
       await test.step('el POST anónimo responde 401', async () => {
@@ -229,7 +218,8 @@ test.describe('Guardar resultado', () => {
       });
 
       await test.step('los goles y los puntos siguen igual', async () => {
-        const despues = await leerMarcador(request, partidoId);
+        await entrarComoAdmin(page);
+        const despues = await leerMarcador(page.request, partidoId);
         expect(despues.goles1, 'Los goles del equipo 1 no cambian').toEqual(antes.goles1);
         expect(despues.goles2, 'Los goles del equipo 2 no cambian').toEqual(antes.goles2);
         expect(despues.puntos, 'Los puntos de la alineación no cambian').toEqual(antes.puntos);
@@ -243,7 +233,7 @@ test.describe('Guardar resultado', () => {
     await entrarComoAdmin(page);
     const partidoId = (await crearPartidoPasado(page)).id;
     try {
-      const antes = await leerMarcador(request, partidoId);
+      const antes = await leerMarcador(page.request, partidoId);
 
       await test.step('entra un jugador con la cuenta de prueba', async () => {
         await page.context().clearCookies();
@@ -263,7 +253,7 @@ test.describe('Guardar resultado', () => {
       });
 
       await test.step('los goles y los puntos siguen igual', async () => {
-        const despues = await leerMarcador(request, partidoId);
+        const despues = await leerMarcador(page.request, partidoId);
         expect(despues.goles1, 'Los goles del equipo 1 no cambian').toEqual(antes.goles1);
         expect(despues.goles2, 'Los goles del equipo 2 no cambian').toEqual(antes.goles2);
         expect(despues.puntos, 'Los puntos de la alineación no cambian').toEqual(antes.puntos);
@@ -295,7 +285,7 @@ test.describe('Guardar resultado', () => {
       });
 
       await test.step('los goles y los puntos quedan persistidos', async () => {
-        const marcador = await leerMarcador(request, partidoId);
+        const marcador = await leerMarcador(page.request, partidoId);
         expect(marcador.goles1, 'El equipo 1 queda con 4 goles').toBe(4);
         expect(marcador.goles2, 'El equipo 2 queda con 2 goles').toBe(2);
 

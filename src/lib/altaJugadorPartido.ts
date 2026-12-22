@@ -30,12 +30,20 @@ export function resolverEstadoAlta(body: unknown): { ok: true; estado: EstadoIns
 }
 
 /** Con el cupo lleno el alta arranca en suplente. Si no, en titular. */
-export function estadoInicialAlta(titulares: number): EstadoInscripcion {
-  return titulares >= CUPO_TITULARES ? 'suplente' : 'titular';
+export function estadoInicialAlta(titulares: number, cupo = CUPO_TITULARES): EstadoInscripcion {
+  return titulares >= cupo ? 'suplente' : 'titular';
 }
 
-export function cupoTitularesLleno(titulares: number): boolean {
-  return titulares >= CUPO_TITULARES;
+export function cupoTitularesLleno(titulares: number, cupo = CUPO_TITULARES): boolean {
+  return titulares >= cupo;
+}
+
+export function notaCupoTitulares(cupo = CUPO_TITULARES): string {
+  return `Las ${cupo} plazas de titular están cubiertas`;
+}
+
+export function toastCupoTitulares(cupo = CUPO_TITULARES): string {
+  return `Las ${cupo} plazas de titular ya están cubiertas`;
 }
 
 export function textoBotonAlta(estado: EstadoInscripcion): string {

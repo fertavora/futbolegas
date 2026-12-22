@@ -67,13 +67,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     logSupabaseQueryError('partidos select resultado', previo.error);
   }
 
+  const ctxGrupo = await requireMiembroGrupo(request);
+  const sistema = ctxGrupo.ok
+    ? {
+      puntos_victoria: ctxGrupo.grupo.puntos_victoria,
+      puntos_empate: ctxGrupo.grupo.puntos_empate,
+      puntos_derrota: ctxGrupo.grupo.puntos_derrota,
+    }
+    : { puntos_victoria: 5, puntos_empate: 2, puntos_derrota: 1 };
+
   // puntaje
   const dif = body.equipo1_goles - body.equipo2_goles;
-  // let puntosGanador = Math.abs(dif) < 3 ? 3 : 4;
-  // puntosGanador = Math.abs(dif) > 4 ? 5 : puntosGanador;
-  const puntosGanador = 5;
-  const puntosPerdedor = 1;
-  const puntosEmpate = 2;
+  const puntosGanador = sistema.puntos_victoria;
+  const puntosPerdedor = sistema.puntos_derrota;
+  const puntosEmpate = sistema.puntos_empate;
 
   if(dif === 0){
     //empate

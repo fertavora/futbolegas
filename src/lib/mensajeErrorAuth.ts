@@ -5,6 +5,9 @@ const MENSAJE_LIMITE = 'Demasiados intentos. Espera un momento e inténtalo de n
 const MENSAJE_BLOQUEADA = 'Esta cuenta está bloqueada.';
 const MENSAJE_REGISTRO = 'El registro de cuentas nuevas está desactivado.';
 const MENSAJE_RED = 'No se pudo conectar. Comprueba la red e inténtalo de nuevo.';
+const MENSAJE_YA_REGISTRADO = 'Ese correo ya tiene una cuenta. Inicia sesión.';
+const MENSAJE_PASSWORD = 'La contraseña tiene que tener al menos 6 caracteres.';
+const MENSAJE_EMAIL = 'El correo no es válido.';
 
 const YA_TRADUCIDOS = new Set([
   MENSAJE_GENERICO,
@@ -14,6 +17,9 @@ const YA_TRADUCIDOS = new Set([
   MENSAJE_BLOQUEADA,
   MENSAJE_REGISTRO,
   MENSAJE_RED,
+  MENSAJE_YA_REGISTRADO,
+  MENSAJE_PASSWORD,
+  MENSAJE_EMAIL,
   'Credenciales no válidas',
   'No se pudo entrar',
 ]);
@@ -67,6 +73,22 @@ export function mensajeErrorAuth(error: unknown): string {
 
   if (lower.includes('signup is disabled') || lower.includes('signups not allowed')) {
     return MENSAJE_REGISTRO;
+  }
+
+  if (
+    lower.includes('already registered')
+    || lower.includes('user already registered')
+    || lower.includes('email_exists')
+  ) {
+    return MENSAJE_YA_REGISTRADO;
+  }
+
+  if (lower.includes('password') && (lower.includes('least') || lower.includes('short') || lower.includes('weak'))) {
+    return MENSAJE_PASSWORD;
+  }
+
+  if (lower.includes('invalid email') || lower.includes('unable to validate email')) {
+    return MENSAJE_EMAIL;
   }
 
   if (lower.includes('network') || lower.includes('fetch')) {

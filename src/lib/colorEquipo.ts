@@ -65,7 +65,7 @@ export const BORDE_CAMISETA_BLANCO = '#9CA3AF';
 
 export function bordeCamiseta(valor: unknown): string {
   const relleno = colorEquipo(valor);
-  if (relleno === '#ffffff') return BORDE_CAMISETA_BLANCO;
+  if (relleno === '#ffffff' || luminancia(relleno) >= 0.8) return BORDE_CAMISETA_BLANCO;
   return oscurecerColor(relleno, 0.35);
 }
 
