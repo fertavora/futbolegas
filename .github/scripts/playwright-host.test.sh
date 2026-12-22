@@ -57,7 +57,7 @@ for wf in playwright-pr.yml playwright-qa.yml playwright.yml; do
   assert_contains "${wf} corre Playwright en el host" "$text" "run-playwright.sh"
   assert_not_contains "${wf} no llama al contenedor" "$text" "run-playwright-docker.sh"
   assert_contains "${wf} usa Node 20" "$text" "node-version: 20"
-  assert_contains "${wf} reutiliza la caché de Yarn" "$text" '.cache/litoral-yarn'
+  assert_contains "${wf} reutiliza la caché de Yarn" "$text" '.cache/futbolegas-yarn'
   assert_contains "${wf} no baja navegadores en yarn install" "$text" 'PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"'
 done
 
@@ -237,7 +237,7 @@ assert_eq "la función deja el override de 24.04" "${PLAYWRIGHT_HOST_PLATFORM_OV
 unset PLAYWRIGHT_HOST_PLATFORM_OVERRIDE
 
 set +e
-bad_out="$(HOME="$home" BASE_URL=http://127.0.0.1:6310 NEXT_PUBLIC_SUPABASE_URL=http://localhost:54421 bash "$run" --script test:smoke 2>&1)"
+bad_out="$(HOME="$home" BASE_URL=http://127.0.0.1:6310 NEXT_PUBLIC_SUPABASE_URL=http://localhost:55421 bash "$run" --script test:smoke 2>&1)"
 bad_rc=$?
 set -e
 assert_eq "la corrida exige GITHUB_WORKSPACE" "$bad_rc" "1"
@@ -255,7 +255,7 @@ bad_out="$(PATH="${bin}:${PATH}" \
   GITHUB_WORKSPACE="$REPO" \
   HOME="$home" \
   BASE_URL=https://example.com \
-  NEXT_PUBLIC_SUPABASE_URL=http://localhost:54421 \
+  NEXT_PUBLIC_SUPABASE_URL=http://localhost:55421 \
   YARN_ARGS="${tmp}/yarn.args" \
   YARN_SKIP="${tmp}/yarn.skip" \
   YARN_ENV="${tmp}/yarn.env" \
@@ -293,7 +293,7 @@ bad_out="$(PATH="${bin}:${PATH}" \
   GITHUB_WORKSPACE="$REPO" \
   HOME="$home" \
   BASE_URL=http://localhost:6310 \
-  NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54421 \
+  NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:55421 \
   YARN_ARGS="${tmp}/yarn.args" \
   YARN_SKIP="${tmp}/yarn.skip" \
   YARN_ENV="${tmp}/yarn.env" \
@@ -315,7 +315,7 @@ good_out="$(PATH="${bin}:${PATH}" \
   GITHUB_WORKSPACE="$REPO" \
   HOME="$home" \
   BASE_URL=http://127.0.0.1:6310 \
-  NEXT_PUBLIC_SUPABASE_URL=http://localhost:54421 \
+  NEXT_PUBLIC_SUPABASE_URL=http://localhost:55421 \
   PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
   PR_TEST=1 \
   YARN_ARGS="${tmp}/yarn.args" \

@@ -28,8 +28,8 @@ afterEach(() => {
 describe('origen de Supabase', () => {
   it('se queda con protocolo, host y puerto', () => {
     assert.equal(
-      supabaseOrigin(`http://user:${SECRETO}@localhost:54421/rest/v1/temporadas?apikey=${SECRETO}`),
-      'http://localhost:54421',
+      supabaseOrigin(`http://user:${SECRETO}@localhost:55421/rest/v1/temporadas?apikey=${SECRETO}`),
+      'http://localhost:55421',
     );
     assert.equal(supabaseOrigin('https://abc.supabase.co/rest/v1'), 'https://abc.supabase.co');
   });
@@ -68,10 +68,10 @@ describe('origen de Supabase', () => {
       lineas.push(String(linea));
     };
     try {
-      rememberSupabaseServerTarget('http://127.0.0.1:54421/rest/v1', 'NEXT_PUBLIC_SUPABASE_URL');
-      rememberSupabaseServerTarget('http://127.0.0.1:54421/rest/v1', 'NEXT_PUBLIC_SUPABASE_URL');
+      rememberSupabaseServerTarget('http://127.0.0.1:55421/rest/v1', 'NEXT_PUBLIC_SUPABASE_URL');
+      rememberSupabaseServerTarget('http://127.0.0.1:55421/rest/v1', 'NEXT_PUBLIC_SUPABASE_URL');
       assert.deepEqual(lineas, [
-        '[supabase] Cliente de servidor: http://127.0.0.1:54421 (NEXT_PUBLIC_SUPABASE_URL)',
+        '[supabase] Cliente de servidor: http://127.0.0.1:55421 (NEXT_PUBLIC_SUPABASE_URL)',
       ]);
       assert.equal(lineas.some((linea) => linea.includes(SECRETO)), false);
     } finally {
@@ -82,10 +82,10 @@ describe('origen de Supabase', () => {
 
 describe('fallo de conexión', () => {
   it('el log nombra el origen y el código, no la ruta ni la clave', async () => {
-    const causa = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:54421'), {
+    const causa = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:55421'), {
       code: 'ECONNREFUSED',
       address: '127.0.0.1',
-      port: 54421,
+      port: 55421,
     });
     const fetchError = new TypeError('fetch failed', { cause: causa });
     const originalFetch = globalThis.fetch;
@@ -99,10 +99,10 @@ describe('fallo de conexión', () => {
     };
     try {
       await assert.rejects(
-        supabaseServerFetch(`http://user:${SECRETO}@localhost:54421/rest/v1/temporadas?apikey=${SECRETO}`),
+        supabaseServerFetch(`http://user:${SECRETO}@localhost:55421/rest/v1/temporadas?apikey=${SECRETO}`),
       );
       assert.deepEqual(lineas, [
-        '[supabase] No se puede conectar a la base de datos: http://localhost:54421 (ECONNREFUSED)',
+        '[supabase] No se puede conectar a la base de datos: http://localhost:55421 (ECONNREFUSED)',
       ]);
       assert.equal(lineas[0].includes(SECRETO), false);
       assert.equal(lineas[0].includes('/rest/'), false);
@@ -117,7 +117,7 @@ describe('fallo de conexión', () => {
       assert.equal(isSupabaseConnectionError(devueltoPorPostgrest), true);
       assert.equal(
         connectionLogLine(devueltoPorPostgrest),
-        '[supabase] No se puede conectar a la base de datos: http://localhost:54421 (ECONNREFUSED)',
+        '[supabase] No se puede conectar a la base de datos: http://localhost:55421 (ECONNREFUSED)',
       );
       assert.equal(connectionLogLine(devueltoPorPostgrest).includes('at fetch'), false);
     } finally {
@@ -135,8 +135,8 @@ describe('fallo de conexión', () => {
     const timeout = new Error('The operation was aborted due to timeout');
     timeout.name = 'TimeoutError';
     assert.equal(
-      connectionLogLine(timeout, 'http://127.0.0.1:54421'),
-      '[supabase] No se puede conectar a la base de datos: http://127.0.0.1:54421 (ETIMEDOUT)',
+      connectionLogLine(timeout, 'http://127.0.0.1:55421'),
+      '[supabase] No se puede conectar a la base de datos: http://127.0.0.1:55421 (ETIMEDOUT)',
     );
   });
 });

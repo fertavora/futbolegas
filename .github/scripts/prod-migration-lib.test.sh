@@ -49,7 +49,7 @@ Remote database is up to date.
 EOF
 
 cat >"${tmp}/local" <<'EOF'
-Target: local stack (127.0.0.1:54422)
+Target: local stack (127.0.0.1:55422)
 DRY RUN: migrations will *not* be pushed to the database.
 Local database is up to date.
 EOF

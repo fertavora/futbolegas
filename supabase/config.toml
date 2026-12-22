@@ -1,14 +1,13 @@
 # A string used to distinguish different Supabase projects on the same host. Defaults to the
 # working directory name when running `supabase init`.
-project_id = "litoral-beach-web-local"
+project_id = "futbolegas"
 
 [api]
 enabled = true
 # Port to use for the API URL.
-# 54421, not 54321: a local SSH tunnel already binds 127.0.0.1:54323
-# (QA Studio). The whole local stack sits one hundred ports up so
-# 127.0.0.1 keeps reaching the tunnel and localhost reaches Docker.
-port = 54421
+# 55421: distinto del stack de litoral-beach-web (54421) y del 54321 por
+# defecto, para poder levantar las dos instancias locales a la vez.
+port = 55421
 # Schemas to expose in your API. Tables, views and stored procedures in this schema will get API
 # endpoints. public and storage are always included.
 schemas = ["public", "storage", "graphql_public"]
@@ -20,15 +19,16 @@ max_rows = 1000
 
 [db]
 # Port to use for the local database URL.
-port = 54422
+port = 55422
 # Port used by db diff command to initialize the shadow database.
-shadow_port = 54420
+shadow_port = 55420
 # The database major version to use. This has to be the same as your remote database's. Run `SHOW
 # server_version;` on the remote database to check.
 major_version = 15
 
 [db.pooler]
 enabled = false
+port = 55429
 
 [realtime]
 enabled = true
@@ -38,7 +38,7 @@ ip_version = "IPv4"
 [studio]
 enabled = true
 # Port to use for Supabase Studio.
-port = 54423
+port = 55423
 # External URL of the API server that frontend connects to.
 api_url = "http://localhost"
 
@@ -48,11 +48,11 @@ api_url = "http://localhost"
 [local_smtp]
 enabled = true
 # Port to use for the email testing server web interface.
-port = 54424
+port = 55424
 # Port to use for the email testing server SMTP port.
-smtp_port = 54425
+smtp_port = 55425
 # Port to use for the email testing server POP3 port.
-pop3_port = 54426
+pop3_port = 55426
 
 [storage]
 enabled = true
@@ -96,6 +96,10 @@ enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 skip_nonce_check = false
+
+[analytics]
+enabled = true
+port = 55427
 
 [edge_runtime]
 enabled = false

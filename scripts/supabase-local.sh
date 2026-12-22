@@ -10,7 +10,7 @@ export SUPABASE_AUTH_SITE_URL="${SUPABASE_AUTH_SITE_URL:-http://localhost:6300}"
 export SUPABASE_AUTH_REDIRECT_WILDCARD="${SUPABASE_AUTH_REDIRECT_WILDCARD:-${SUPABASE_AUTH_SITE_URL}/**}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 bash "${root}/.github/scripts/install-docker-loopback-shim.sh"
-shim_dir="${LITORAL_DOCKER_SHIM_DIR:-${RUNNER_TEMP:-${XDG_CACHE_HOME:-$HOME/.cache}}/litoral-docker-shim}"
+shim_dir="${FUTBOLEGAS_DOCKER_SHIM_DIR:-${RUNNER_TEMP:-${XDG_CACHE_HOME:-$HOME/.cache}}/futbolegas-docker-shim}"
 # shellcheck disable=SC1091
 source "${shim_dir}/env.sh"
 exec supabase "$@"

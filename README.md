@@ -1,6 +1,6 @@
-# Litoral Beach
+# Futbolegas
 
-Gestión de la liga de fútbol playa: temporadas, equipos, jugadores, partidos e inscripciones. Next.js y Supabase. En local y en los PR a `develop` las migraciones solo tocan el Supabase de Docker. En QA las aplica el push a `develop`. En producción, un push a `main` solo despliega si no hay migraciones pendientes; aplicarlas es un Run workflow a mano, después de un bootstrap del historial: [docs/prod-migrations.md](docs/prod-migrations.md).
+Gestión de la liga de fútbol: temporadas, equipos, jugadores, partidos e inscripciones. Next.js y Supabase. En local y en los PR a `develop` las migraciones solo tocan el Supabase de Docker. En QA las aplica el push a `develop`. En producción, un push a `main` solo despliega si no hay migraciones pendientes; aplicarlas es un Run workflow a mano, después de un bootstrap del historial: [docs/prod-migrations.md](docs/prod-migrations.md).
 
 ## Arranque en local
 
@@ -15,7 +15,9 @@ yarn dev
 
 ## Base de datos local y usuarios de prueba
 
-Kong del stack local escucha en el puerto **54421** (el 54321 del portátil lo usa un túnel SSH). Studio, tras `yarn supabase:studio`, queda en http://localhost:54423.
+El stack local usa `project_id = "futbolegas"` y puertos **55421–55429**, distintos de otra instancia de Supabase en la misma máquina. Kong escucha en **55421**. Studio, tras `yarn supabase:studio`, queda en http://localhost:55423.
+
+Los datos de prueba de `supabase/seed.sql` usan nombres y retratos de [randomuser.me](https://randomuser.me/) con `nat=es` y `seed=futbolegas`. Los retratos están en `public/jugadores/{id}.png`, así que en local se ven sin llamar a ese host.
 
 `yarn supabase:start` (`./scripts/supabase-local.sh start`) aplica las migraciones solo si el volumen de Postgres es nuevo. Si el volumen ya existe y hay migraciones nuevas, aplícalas sin borrar datos:
 

@@ -210,7 +210,7 @@ export default function PanelNotificaciones({
         ) : null}
         {caso === 'permiso-denegado' ? (
           <p data-testid="instruccionesPermisoDenegado" className="text-sm text-foreground">
-            Has bloqueado las notificaciones. Para volver a activarlas, permite las de Litoral Beach en los ajustes del navegador o del sistema. Desde aquí no se puede volver a pedir el permiso.
+            Has bloqueado las notificaciones. Para volver a activarlas, permite las de Futbolegas en los ajustes del navegador o del sistema. Desde aquí no se puede volver a pedir el permiso.
           </p>
         ) : null}
         {caso === 'sin-configurar' || caso === 'error' ? (
@@ -278,7 +278,7 @@ function textoDelCaso(caso: CasoVisible): string {
     case 'comprobando':
       return 'Te avisamos cuando haya un partido nuevo, cambie la hora o un jugador se dé de baja.';
     case 'ios-instalar':
-      return 'En el iPhone y el iPad las notificaciones solo funcionan si añades Litoral Beach a la pantalla de inicio y la abres desde el icono.';
+      return 'En el iPhone y el iPad las notificaciones solo funcionan si añades Futbolegas a la pantalla de inicio y la abres desde el icono.';
     case 'navegador-integrado':
       return 'Este navegador no puede recibir notificaciones.';
     case 'permiso-denegado':
@@ -299,7 +299,7 @@ function InstruccionesIos() {
         <ol className="list-decimal space-y-1 pl-5">
           <li>Pulsa el botón Compartir <IconoEnTexto />.</li>
           <li>Elige «Añadir a pantalla de inicio».</li>
-          <li>Abre Litoral Beach desde el icono.</li>
+          <li>Abre Futbolegas desde el icono.</li>
           <li>Vuelve a Notificaciones y pulsa Activar.</li>
         </ol>
       </div>

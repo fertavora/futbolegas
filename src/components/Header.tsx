@@ -8,15 +8,15 @@ export default function Header() {
       <div className="mx-auto flex max-w-md items-center gap-2 px-4 py-1.5 lg:max-w-none">
         <Link href="/" data-testid="logoLink" className="flex min-w-0 items-center gap-2">
           <Image
-            src="/litoral-beach-logo.png"
-            alt="Litoral Beach"
+            src="/futbolegas-logo.png"
+            alt="Futbolegas"
             width={34}
             height={34}
             priority
             className="rounded-full ring-2 ring-primary-foreground/30"
           />
           <span className="truncate font-poppins text-sm font-bold uppercase tracking-wide text-primary-foreground">
-            Litoral Beach
+            Futbolegas
           </span>
         </Link>
         <CuentaHeader />

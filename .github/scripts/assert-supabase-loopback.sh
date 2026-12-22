@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Fail unless every local Supabase publish is loopback.
-# Covers 54400-54499 (API, DB, shadow, Studio, Mailpit) and the analytics
-# and pooler ports even when they stay on the CLI defaults (54327, 54329).
+# Covers 55400-55499 (API, DB, shadow, Studio, Mailpit) and the analytics
+# and pooler ports of this project (55427, 55429).
 # 0.0.0.0 and [::] are never accepted. Does not print passwords.
 #
 # --wildcards-only  fail only on a public bind. Used while the stack is still
-#                   coming up, and after `supabase stop`, when 54421/54422 are
+#                   coming up, and after `supabase stop`, when 55421/55422 are
 #                   not supposed to be listening yet.
 set -euo pipefail
 
@@ -39,7 +39,7 @@ done < <(ss -ltnH | awk '
     host = addrport
     sub(/:[0-9]+$/, "", host)
     gsub(/\[|\]/, "", host)
-    in_range = (port >= 54400 && port <= 54499) || port == 54327 || port == 54329 || port == 54320
+    in_range = (port >= 55400 && port <= 55499) || port == 54320
     if (!in_range) next
     if (host != "127.0.0.1" && host != "::1") print addrport
   }
@@ -53,15 +53,15 @@ if command -v docker >/dev/null 2>&1; then
         note "Docker published a Supabase port on a wildcard address: ${line}"
         ;;
     esac
-  done < <(docker ps --filter name=supabase_ --format '{{.Names}} {{.Ports}}')
+  done < <(docker ps --filter name=futbolegas --format '{{.Names}} {{.Ports}}')
 fi
 
 if [ "$require_up" -eq 1 ]; then
-  if ! ss -ltnH | grep -q '127\.0\.0\.1:54422'; then
-    note "Postgres is not listening on 127.0.0.1:54422."
+  if ! ss -ltnH | grep -q '127\.0\.0\.1:55422'; then
+    note "Postgres is not listening on 127.0.0.1:55422."
   fi
-  if ! ss -ltnH | grep -q '127\.0\.0\.1:54421'; then
-    note "Kong is not listening on 127.0.0.1:54421."
+  if ! ss -ltnH | grep -q '127\.0\.0\.1:55421'; then
+    note "Kong is not listening on 127.0.0.1:55421."
   fi
 fi
 

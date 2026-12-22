@@ -94,8 +94,8 @@ test('el acceso muestra Google, respeta next y no pide teléfono', async ({ page
   await test.step('la pantalla sigue la guía de marca y no menciona el teléfono', async () => {
     await page.addInitScript(() => localStorage.setItem('theme', 'light'));
     await acceso.goto();
-    await expect(acceso.escudo, 'El escudo de Litoral Beach está visible').toBeVisible();
-    await expect(acceso.titulo, 'El título es el de LB Fútbol').toHaveText('Entrar a LB Fútbol');
+    await expect(acceso.escudo, 'El escudo de Futbolegas está visible').toBeVisible();
+    await expect(acceso.titulo, 'El título es el de Futbolegas').toHaveText('Entrar a Futbolegas');
     await expect(acceso.subtitulo, 'El subtítulo explica para qué sirve Google').toHaveText(
       'Usa tu cuenta de Google para apuntarte a los partidos y gestionar tu perfil',
     );
@@ -162,7 +162,7 @@ test('los estados de la invitación se distinguen antes de abrir Google', async 
     const ficha = await crearFicha(`Invitado ${Date.now()}`);
     const { token, tokenHash } = await guardarInvitacion({ jugadorId: ficha.id, caducaEnMs: 2 * 24 * 60 * 60 * 1000 });
     await page.goto(`/invitacion/${token}`);
-    await expect(page.getByTestId('tituloInvitacion'), 'El título es el de una invitación personalizada').toHaveText('Te han invitado a LB Fútbol');
+    await expect(page.getByTestId('tituloInvitacion'), 'El título es el de una invitación personalizada').toHaveText('Te han invitado a Futbolegas');
     await expect(page.getByTestId('fichaInvitacion'), 'La tarjeta nombra al jugador y su dorsal').toContainText(
       `${ficha.nombre} (dorsal ${ficha.dorsal})`,
     );
@@ -175,7 +175,7 @@ test('los estados de la invitación se distinguen antes de abrir Google', async 
   await test.step('la genérica válida invita a crear la ficha', async () => {
     const { token } = await guardarInvitacion({ caducaEnMs: 2 * 24 * 60 * 60 * 1000 });
     await page.goto(`/invitacion/${token}`);
-    await expect(page.getByTestId('tituloInvitacion'), 'El título es el de una invitación genérica').toHaveText('Te han invitado a unirte a LB Fútbol');
+    await expect(page.getByTestId('tituloInvitacion'), 'El título es el de una invitación genérica').toHaveText('Te han invitado a unirte a Futbolegas');
     await expect(page.getByTestId('textoInvitacion'), 'Explica que se crea la ficha').toContainText('crear tu ficha de jugador');
     await expect(page.getByTestId('botonContinuarGoogle'), 'Hay botón de Google').toBeVisible();
   });

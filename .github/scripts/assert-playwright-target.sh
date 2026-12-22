@@ -14,7 +14,7 @@ case "${BASE_URL:-}" in
 esac
 
 case "${NEXT_PUBLIC_SUPABASE_URL:-}" in
-  http://127.0.0.1:54421|http://localhost:54421|https://supabase-qa.example.com)
+  http://127.0.0.1:55421|http://localhost:55421|https://supabase-qa.example.com)
     ;;
   *)
     echo "Refusing to run Playwright. Supabase must be the QA API or the local API." >&2

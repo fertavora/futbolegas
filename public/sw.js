@@ -45,7 +45,7 @@ self.addEventListener('push', (event) => {
   } catch {
     data = {};
   }
-  const title = typeof data.title === 'string' && data.title.trim() ? data.title.trim() : 'Litoral Beach';
+  const title = typeof data.title === 'string' && data.title.trim() ? data.title.trim() : 'Futbolegas';
   const body = typeof data.body === 'string' ? data.body : '';
   const url = rutaDelPayload(data);
   console.info('[push] push recibido', { title, url });

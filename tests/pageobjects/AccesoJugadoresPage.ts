@@ -21,7 +21,7 @@ export class AccesoJugadoresPage {
     this.subtitulo = page.getByTestId('subtituloAccesoJugadores');
     this.botonGoogle = page.getByTestId('botonContinuarGoogle');
     this.notaInvitacion = page.getByTestId('notaInvitacion');
-    this.escudo = page.getByTestId('escudoLitoralBeach');
+    this.escudo = page.getByTestId('escudoFutbolegas');
     this.formPrueba = page.getByTestId('accesoPruebaForm');
     this.inputEmail = page.getByTestId('inputEmailPrueba');
     this.inputPassword = page.getByTestId('inputPasswordPrueba');

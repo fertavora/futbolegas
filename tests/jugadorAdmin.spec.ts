@@ -131,8 +131,8 @@ test.describe.serial('jugador administrador', () => {
     const nombrePropio = `Permiso ${marca} A`;
     const nombreOtro = `Permiso ${marca} B`;
     const nombreSuelto = `Permiso ${marca} C`;
-    const userPropio = await altaCuenta(`permiso-${marca}-a@litoralbeach.com`, password);
-    const userOtro = await altaCuenta(`permiso-${marca}-b@litoralbeach.com`, password);
+    const userPropio = await altaCuenta(`permiso-${marca}-a@futbolegas.com`, password);
+    const userOtro = await altaCuenta(`permiso-${marca}-b@futbolegas.com`, password);
     const propioId = await altaFicha(nombrePropio);
     const otroId = await altaFicha(nombreOtro);
     const sueltoId = await altaFicha(nombreSuelto);
@@ -217,7 +217,7 @@ test.describe.serial('jugador administrador', () => {
   test('el menú refleja el rol al volver a primer plano y al abrirlo, sin recargar', async ({ page }) => {
     test.setTimeout(90000);
     await fijarAdmin(fichas.propioId, false);
-    await aplicarSesion(page, `permiso-${fichas.marca}-a@litoralbeach.com`, 'password123');
+    await aplicarSesion(page, `permiso-${fichas.marca}-a@futbolegas.com`, 'password123');
     const header = new HeaderPage(page);
     await irA(page, '/');
     await expect(page, 'Sigue en el inicio').toHaveURL(/\/$/);
@@ -254,7 +254,7 @@ test.describe.serial('jugador administrador', () => {
     await fijarAdmin(fichas.propioId, true);
     await fijarAdmin(fichas.otroId, false);
     const password = 'password123';
-    await aplicarSesion(page, `permiso-${fichas.marca}-a@litoralbeach.com`, password);
+    await aplicarSesion(page, `permiso-${fichas.marca}-a@futbolegas.com`, password);
     const header = new HeaderPage(page);
     const perfil = new PerfilPage(page);
 

@@ -93,7 +93,7 @@ ok_rc="$(BASE_URL=https://qa.example.com NEXT_PUBLIC_SUPABASE_URL=https://supaba
 set -e
 assert_eq "acepta el origen de QA" "$ok_rc" "0"
 set +e
-local_rc="$(BASE_URL=http://127.0.0.1:6310 NEXT_PUBLIC_SUPABASE_URL=http://localhost:54421 bash "$assert_target" >/dev/null 2>&1; echo $?)"
+local_rc="$(BASE_URL=http://127.0.0.1:6310 NEXT_PUBLIC_SUPABASE_URL=http://localhost:55421 bash "$assert_target" >/dev/null 2>&1; echo $?)"
 set -e
 assert_eq "acepta el dev server del PR" "$local_rc" "0"
 set +e

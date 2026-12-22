@@ -14,7 +14,7 @@ close_published_stack() {
     return 0
   fi
   local ids
-  ids="$(docker ps -aq --filter name=supabase_ || true)"
+  ids="$(docker ps -aq --filter name=futbolegas || true)"
   if [ -n "$ids" ]; then
     # shellcheck disable=SC2086
     docker rm -f $ids >/dev/null 2>&1 || true

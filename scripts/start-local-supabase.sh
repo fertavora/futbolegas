@@ -17,7 +17,7 @@ if ! command -v supabase >/dev/null 2>&1; then
 fi
 
 bash "${root}/.github/scripts/install-docker-loopback-shim.sh"
-shim_dir="${LITORAL_DOCKER_SHIM_DIR:-${RUNNER_TEMP:-${XDG_CACHE_HOME:-$HOME/.cache}}/litoral-docker-shim}"
+shim_dir="${FUTBOLEGAS_DOCKER_SHIM_DIR:-${RUNNER_TEMP:-${XDG_CACHE_HOME:-$HOME/.cache}}/futbolegas-docker-shim}"
 # shellcheck disable=SC1091
 source "${shim_dir}/env.sh"
 

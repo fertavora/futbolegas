@@ -179,7 +179,7 @@ jobs:
             corepack prepare yarn@1.22.22 --activate
           fi
           yarn --version
-          cache="${HOME}/.cache/litoral-yarn"
+          cache="${HOME}/.cache/futbolegas-yarn"
           mkdir -p "$cache"
           echo "YARN_CACHE_FOLDER=${cache}" >> "$GITHUB_ENV"
 
@@ -445,7 +445,7 @@ jobs:
             corepack prepare yarn@1.22.22 --activate
           fi
           yarn --version
-          cache="${HOME}/.cache/litoral-yarn"
+          cache="${HOME}/.cache/futbolegas-yarn"
           mkdir -p "$cache"
           echo "YARN_CACHE_FOLDER=${cache}" >> "$GITHUB_ENV"
 

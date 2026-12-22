@@ -138,14 +138,14 @@ export function debeAvisarAdminConcedido(antes: boolean, ahora: boolean): boolea
 export function mensajeAdminConcedido(): MensajePush {
   return {
     title: 'Permisos de administrador',
-    body: 'Ahora tienes acceso a Administración en LB Fútbol.',
+    body: 'Ahora tienes acceso a Administración en Futbolegas.',
     url: '/administracion',
   };
 }
 
 export function mensajeNotificacionPrueba(): MensajePush {
   return {
-    title: 'Litoral Beach: notificación de prueba',
+    title: 'Futbolegas: notificación de prueba',
     body: 'Si ves esto, te avisaremos de los partidos',
     url: '/',
   };
