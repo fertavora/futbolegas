@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Bell, BookOpen, LogOut, ShieldCheck, UserRound } from 'lucide-react';
+import { Bell, BookOpen, LogOut, Shield, ShieldCheck, UserRound } from 'lucide-react';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { buttonVariants } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -11,6 +11,8 @@ import AvatarCuenta from '@/components/AvatarCuenta';
 import ConfirmacionCerrarSesion from '@/components/ConfirmacionCerrarSesion';
 import SelectorTema from '@/components/SelectorTema';
 import { useSesionCuenta } from '@/components/SesionCuenta';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { hrefGrupo } from '@/lib/grupo';
 import { detalleCuenta, nombreParaCuenta } from '@/lib/avatarCuenta';
 import { hrefEntrar } from '@/lib/destinoLogin';
 import { notificacionesActivasEnEsteNavegador } from '@/lib/pushCliente';
@@ -155,7 +157,12 @@ function MenuSinSesion({ presentacion, onNavigate }: { presentacion: Presentacio
 }
 
 function MenuConSesion({ presentacion, onNavigate, onAbrirNotificaciones }: MenuCuentaProps) {
-  const { session, isAdmin, isPlayer, perfil, cerrarSesion, refrescarPerfil } = useSesionCuenta();
+  const { session, isAdmin, isPlayer, isSuperAdmin, perfil, cerrarSesion, refrescarPerfil } = useSesionCuenta();
+  const grupoCtx = useGrupoOpcional();
+  const slug = grupoCtx?.grupo?.slug ?? null;
+  const adminGrupo = grupoCtx?.adminGrupo ?? isAdmin;
+  const hrefPerfil = slug ? hrefGrupo(slug, '/mi-perfil') : '/mi-perfil';
+  const hrefAdmin = slug ? hrefGrupo(slug, '/administracion') : '/administracion';
   const [confirmando, setConfirmando] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
   const [notificaciones, setNotificaciones] = useState<'Activadas' | 'Desactivadas'>('Desactivadas');
@@ -214,7 +221,7 @@ function MenuConSesion({ presentacion, onNavigate, onAbrirNotificaciones }: Menu
       {isPlayer && (
         <FilaCuenta
           presentacion={presentacion}
-          href="/mi-perfil"
+          href={hrefPerfil}
           testId="menuMiPerfil"
           onSelect={onNavigate}
         >
@@ -222,15 +229,26 @@ function MenuConSesion({ presentacion, onNavigate, onAbrirNotificaciones }: Menu
           Mi perfil
         </FilaCuenta>
       )}
-      {isAdmin && (
+      {adminGrupo && (
         <FilaCuenta
           presentacion={presentacion}
-          href="/administracion"
+          href={hrefAdmin}
           testId="menuAdministracion"
           onSelect={onNavigate}
         >
           <ShieldCheck className="size-5 text-muted-foreground" />
           Administración
+        </FilaCuenta>
+      )}
+      {(isSuperAdmin || grupoCtx?.superadmin) && (
+        <FilaCuenta
+          presentacion={presentacion}
+          href="/superadmin"
+          testId="menuSuperadmin"
+          onSelect={onNavigate}
+        >
+          <Shield className="size-5 text-muted-foreground" />
+          Superadmin
         </FilaCuenta>
       )}
       <FilaCuenta

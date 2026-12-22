@@ -1,5 +1,7 @@
+import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser, type SessionOk } from '@/lib/authSession';
+import { COOKIE_GRUPO_ACTIVO, slugGrupoValido } from '@/lib/grupo';
 import { cambioNivelPerfil } from '@/lib/objecionesNivel';
 import { PERFIL_COLUMNS } from '@/lib/columnasPerfil';
 import { parsePerfilUpdate, type Nivel } from '@/lib/playerOptions';
@@ -24,7 +26,30 @@ export async function GET() {
     return NextResponse.json({ error: 'No hay un jugador vinculado a esta cuenta' }, { status: 404 });
   }
 
-  return NextResponse.json({ data: perfil.data });
+  const jar = await cookies();
+  const slug = jar.get(COOKIE_GRUPO_ACTIVO)?.value ?? null;
+  let enGrupo: { slug: string; dorsal: number | null; nivel: string | null; rol: string } | null = null;
+  if (slugGrupoValido(slug)) {
+    const grupo = await session.supabase.from('grupos').select('id, slug').eq('slug', slug).maybeSingle();
+    if (grupo.data) {
+      const miembro = await session.supabase
+        .from('grupo_miembros')
+        .select('dorsal, nivel, rol')
+        .eq('grupo_id', grupo.data.id)
+        .eq('jugador_id', perfil.data.id)
+        .maybeSingle();
+      if (miembro.data) {
+        enGrupo = {
+          slug,
+          dorsal: miembro.data.dorsal ?? null,
+          nivel: miembro.data.nivel ?? null,
+          rol: String(miembro.data.rol),
+        };
+      }
+    }
+  }
+
+  return NextResponse.json({ data: { ...perfil.data, en_grupo: enGrupo } });
 }
 
 export async function PATCH(request: NextRequest) {

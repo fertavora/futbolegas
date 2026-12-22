@@ -1,5 +1,10 @@
 -- Clear existing data (for idempotent seeding)
-TRUNCATE TABLE alineaciones, partidos, jugadores, equipos, temporadas RESTART IDENTITY CASCADE;
+TRUNCATE TABLE alineaciones, partidos, grupo_miembros, campeones_historicos, objeciones_nivel, invitaciones, jugadores, equipos, temporadas, grupos, superadmins RESTART IDENTITY CASCADE;
+
+-- Dos grupos de ejemplo. El slug es la ruta /g/[slug].
+INSERT INTO grupos (slug, nombre, escudo_url, dia_semana, hora_habitual, cupo_titulares) VALUES
+  ('ex-compis-uni', 'Ex-compis Uni', '/futbolegas-logo.png', 'martes', '20:00', 16),
+  ('compis-trabajo', 'Compis Trabajo', '/futbolegas-logo.png', 'jueves', '19:30', 16);
 
 -- Insert temporadas
 -- Temporada 2 spans CURRENT_DATE dynamically (+/- 1 year) so getTemporadaActualId()
@@ -7,10 +12,11 @@ TRUNCATE TABLE alineaciones, partidos, jugadores, equipos, temporadas RESTART ID
 -- literal range goes stale the moment "today" moves past fecha_fin.
 -- 23/24: misma ventana septiembre-junio que 2024/2025, un año antes.
 -- El TRUNCATE de arriba borra la fila que crea la migración. No tiene partidos.
-INSERT INTO temporadas (nombre, fecha_inicio, fecha_fin) VALUES
-  ('Temporada 24/25', '2024-09-01', '2025-06-30'),
-  ('Temporada Actual', (CURRENT_DATE - INTERVAL '1 year')::date, (CURRENT_DATE + INTERVAL '1 year')::date),
-  ('Temporada23/24', '2023-09-01', '2024-06-30');
+INSERT INTO temporadas (nombre, fecha_inicio, fecha_fin, grupo_id) VALUES
+  ('Temporada 24/25', '2024-09-01', '2025-06-30', 1),
+  ('Temporada Actual', (CURRENT_DATE - INTERVAL '1 year')::date, (CURRENT_DATE + INTERVAL '1 year')::date, 1),
+  ('Temporada23/24', '2023-09-01', '2024-06-30', 1),
+  ('Temporada Trabajo', (CURRENT_DATE - INTERVAL '1 year')::date, (CURRENT_DATE + INTERVAL '1 year')::date, 2);
 
 -- Insert equipos
 -- Los ids coinciden con producción: 1 Blanco, 2 Naranja, 3 Rosa y 4 Amarillo.
@@ -50,6 +56,24 @@ INSERT INTO jugadores (nombre, dorsal, avatar_image, posicion_principal, posicio
   ('Eva León', 19, '19.png', 'mediocampista', NULL, 'leyenda'),
   ('Jesus Torres', 20, '20.png', 'mediocampista', 'delantero', 'leyenda');
 
+-- Membresía: rol, dorsal y nivel son del grupo, no de la ficha global.
+-- jugador1 administra Ex-compis Uni y juega en Compis Trabajo.
+-- jugador2 juega en Uni y administra Trabajo.
+-- Los ids 1-12 están en Uni; 1-4 y 13-20 en Trabajo.
+INSERT INTO grupo_miembros (grupo_id, jugador_id, rol, dorsal, nivel, activo)
+SELECT 1, j.id,
+  CASE WHEN j.id = 1 THEN 'admin' ELSE 'jugador' END,
+  j.dorsal, j.nivel, true
+FROM jugadores j
+WHERE j.id BETWEEN 1 AND 12;
+
+INSERT INTO grupo_miembros (grupo_id, jugador_id, rol, dorsal, nivel, activo)
+SELECT 2, j.id,
+  CASE WHEN j.id = 2 THEN 'admin' ELSE 'jugador' END,
+  j.dorsal, j.nivel, true
+FROM jugadores j
+WHERE j.id BETWEEN 1 AND 4 OR j.id BETWEEN 13 AND 20;
+
 -- Insert partidos (5 matches in current temporada - mix of results)
 -- Dated relative to CURRENT_DATE (all in the past) so "Último Partido" always
 -- has data to show, independent of when this seed runs.
@@ -58,12 +82,12 @@ INSERT INTO jugadores (nombre, dorsal, avatar_image, posicion_principal, posicio
 -- Match 3: Rosa wins (6-2)
 -- Match 4: Amarillo wins (3-5)
 -- Match 5: Rosa wins (7-4)
-INSERT INTO partidos (fecha, temporada_id, equipo1_id, equipo2_id, equipo1_goles, equipo2_goles) VALUES
-  (CURRENT_DATE - INTERVAL '105 days', 2, 3, 4, 5, 3),
-  (CURRENT_DATE - INTERVAL '84 days', 2, 3, 4, 4, 4),
-  (CURRENT_DATE - INTERVAL '69 days', 2, 3, 4, 6, 2),
-  (CURRENT_DATE - INTERVAL '49 days', 2, 3, 4, 3, 5),
-  (CURRENT_DATE - INTERVAL '31 days', 2, 3, 4, 7, 4);
+INSERT INTO partidos (fecha, temporada_id, equipo1_id, equipo2_id, equipo1_goles, equipo2_goles, grupo_id) VALUES
+  (CURRENT_DATE - INTERVAL '105 days', 2, 3, 4, 5, 3, 1),
+  (CURRENT_DATE - INTERVAL '84 days', 2, 3, 4, 4, 4, 1),
+  (CURRENT_DATE - INTERVAL '69 days', 2, 3, 4, 6, 2, 1),
+  (CURRENT_DATE - INTERVAL '49 days', 2, 3, 4, 3, 5, 1),
+  (CURRENT_DATE - INTERVAL '31 days', 2, 3, 4, 7, 4, 1);
 
 -- =============================================
 -- Match 1: Rosa 5 - 3 Amarillo
@@ -193,12 +217,12 @@ INSERT INTO alineaciones (partido_id, jugador_id, equipo_id, puntos) VALUES
 -- =============================================
 -- Temporada 2024/2025 (temporada_id = 1) - Example data
 -- =============================================
-INSERT INTO partidos (fecha, temporada_id, equipo1_id, equipo2_id, equipo1_goles, equipo2_goles) VALUES
-  ('2024-10-05', 1, 3, 4, 4, 2),
-  ('2024-11-02', 1, 3, 4, 3, 5),
-  ('2024-11-20', 1, 3, 4, 4, 4),
-  ('2024-12-07', 1, 3, 4, 6, 3),
-  ('2025-01-15', 1, 3, 4, 3, 5);
+INSERT INTO partidos (fecha, temporada_id, equipo1_id, equipo2_id, equipo1_goles, equipo2_goles, grupo_id) VALUES
+  ('2024-10-05', 1, 3, 4, 4, 2, 1),
+  ('2024-11-02', 1, 3, 4, 3, 5, 1),
+  ('2024-11-20', 1, 3, 4, 4, 4, 1),
+  ('2024-12-07', 1, 3, 4, 6, 3, 1),
+  ('2025-01-15', 1, 3, 4, 3, 5, 1);
 
 -- =============================================
 -- Match (2024-10-05): Rosa 4 - 2 Amarillo
@@ -326,17 +350,20 @@ FROM (VALUES
 ) AS v(jugador_id, equipo_id, puntos)
 CROSS JOIN (SELECT id FROM partidos WHERE fecha = '2025-01-15' AND temporada_id = 1) AS p;
 
--- Cuentas locales de los 20 jugadores. Solo para el stack de Docker: en un
--- proyecto remoto el alta tiene que pasar por la Admin API de GoTrue.
+-- Cuentas locales de los 20 jugadores y del superadmin. Solo para el stack
+-- de Docker: en un proyecto remoto el alta tiene que pasar por la Admin API.
 -- Cada jugador N entra con jugadorN@futbolegas.com / password123.
+-- El superadmin entra con superadmin@futbolegas.com / password123.
 -- Los tokens van como cadena vacía, no NULL: GoTrue los lee como texto.
 DELETE FROM auth.identities
 WHERE user_id IN (
   SELECT id FROM auth.users
   WHERE email ~ '^jugador([1-9]|1[0-9]|20)@futbolegas\.com$'
+     OR email = 'superadmin@futbolegas.com'
 );
 DELETE FROM auth.users
-WHERE email ~ '^jugador([1-9]|1[0-9]|20)@futbolegas\.com$';
+WHERE email ~ '^jugador([1-9]|1[0-9]|20)@futbolegas\.com$'
+   OR email = 'superadmin@futbolegas.com';
 
 DO $$
 DECLARE
@@ -411,7 +438,81 @@ BEGIN
     SET user_id = uid
     WHERE id = n;
   END LOOP;
+
+  -- Misma forma que las cuentas de jugador: hash bcrypt, tokens vacíos
+  -- y provider_id = uuid. Un INSERT distinto o tardío deja el login en
+  -- "Invalid login credentials" aunque jugador1@ sí entre.
+  uid := 'f0000000-0000-4000-8000-000000000099'::uuid;
+  correo := 'superadmin@futbolegas.com';
+
+  INSERT INTO auth.users (
+    instance_id,
+    id,
+    aud,
+    role,
+    email,
+    encrypted_password,
+    email_confirmed_at,
+    raw_app_meta_data,
+    raw_user_meta_data,
+    created_at,
+    updated_at,
+    confirmation_token,
+    email_change,
+    email_change_token_new,
+    recovery_token
+  ) VALUES (
+    '00000000-0000-0000-0000-000000000000',
+    uid,
+    'authenticated',
+    'authenticated',
+    correo,
+    extensions.crypt('password123', extensions.gen_salt('bf')),
+    NOW(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    jsonb_build_object('email_verified', true),
+    NOW(),
+    NOW(),
+    '',
+    '',
+    '',
+    ''
+  );
+
+  INSERT INTO auth.identities (
+    id,
+    user_id,
+    identity_data,
+    provider,
+    provider_id,
+    last_sign_in_at,
+    created_at,
+    updated_at
+  ) VALUES (
+    uid,
+    uid,
+    jsonb_build_object(
+      'sub', uid::text,
+      'email', correo,
+      'email_verified', true,
+      'phone_verified', false
+    ),
+    'email',
+    uid::text,
+    NOW(),
+    NOW(),
+    NOW()
+  );
+
+  INSERT INTO public.superadmins (user_id) VALUES (uid)
+  ON CONFLICT (user_id) DO NOTHING;
 END $$;
+
+-- es_admin exige cuenta vinculada. jugador1 y jugador2 administran un grupo cada uno.
+-- El trigger solo bloquea authenticated/anon; el flag cubre un reset que aún
+-- no haya aplicado 20261222190000 en un checkout a medias.
+SELECT set_config('app.trusted_jugador_admin', 'on', true);
+UPDATE public.jugadores SET es_admin = true WHERE id IN (1, 2);
 
 -- El admin, el usuario sin rol y la cuenta sin ficha los crea
 -- scripts/setup-test-env.sh después del reset, con la Admin API.
@@ -424,9 +525,50 @@ WHERE email = 'admin@futbolegas.com';
 -- Misma función: primer puesto de cada temporada cerrada con partidos.
 SELECT public.insertar_campeones_temporadas_cerradas();
 
+-- Partidos independientes del segundo grupo (temporada 4).
+INSERT INTO partidos (fecha, temporada_id, equipo1_id, equipo2_id, equipo1_goles, equipo2_goles, grupo_id) VALUES
+  (CURRENT_DATE - INTERVAL '20 days', 4, 3, 4, 2, 1, 2),
+  (CURRENT_DATE - INTERVAL '6 days', 4, 3, 4, 3, 3, 2);
+
+INSERT INTO alineaciones (partido_id, jugador_id, equipo_id, puntos)
+SELECT p.id, v.jugador_id, v.equipo_id, v.puntos
+FROM (VALUES
+  (1::int, 3::int, 8::int),
+  (2, 3, 7),
+  (3, 3, 6),
+  (4, 3, 9),
+  (13, 3, 5),
+  (14, 3, 6),
+  (15, 3, 7),
+  (16, 3, 4),
+  (17, 4, 5),
+  (18, 4, 6),
+  (19, 4, 4),
+  (20, 4, 7)
+) AS v(jugador_id, equipo_id, puntos)
+CROSS JOIN (SELECT id FROM partidos WHERE grupo_id = 2 ORDER BY fecha ASC LIMIT 1) AS p;
+
+INSERT INTO alineaciones (partido_id, jugador_id, equipo_id, puntos)
+SELECT p.id, v.jugador_id, v.equipo_id, v.puntos
+FROM (VALUES
+  (1::int, 3::int, 9::int),
+  (2, 3, 8),
+  (3, 3, 7),
+  (13, 3, 6),
+  (14, 3, 5),
+  (15, 3, 8),
+  (16, 3, 4),
+  (17, 3, 6),
+  (4, 4, 7),
+  (18, 4, 5),
+  (19, 4, 6),
+  (20, 4, 8)
+) AS v(jugador_id, equipo_id, puntos)
+CROSS JOIN (SELECT id FROM partidos WHERE grupo_id = 2 ORDER BY fecha DESC LIMIT 1) AS p;
+
 -- Campeón de prueba de la 23/24: un jugador cualquiera del seed (el de menor id).
-INSERT INTO campeones_historicos (temporada_id, jugador_id)
-SELECT t.id, j.id
+INSERT INTO campeones_historicos (temporada_id, jugador_id, grupo_id)
+SELECT t.id, j.id, t.grupo_id
 FROM temporadas t
 CROSS JOIN LATERAL (
   SELECT id FROM jugadores ORDER BY id LIMIT 1

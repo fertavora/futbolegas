@@ -1,5 +1,5 @@
-import supabase from '@/lib/supabaseDBClient';
 import { requireAdmin } from '@/lib/authSession';
+import { requireMiembroGrupo } from '@/lib/grupoServidor';
 import { createClient } from '@/lib/supabaseAuthServer';
 import { parseJugadorAdmin } from '@/lib/playerOptions';
 import { nivelVisiblePara } from '@/lib/visibilidadNivel';
@@ -12,21 +12,35 @@ import { NextResponse, NextRequest } from 'next/server';
 // leyéndola en la RPC (el rol anon no puede seleccionarla).
 const COLUMNAS_FICHA = 'id, nombre, dorsal, avatar_image, posicion_principal, posicion_alternativa';
 
-export async function GET(_request: NextRequest, { params }: { params: Promise<{ jugadorId: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ jugadorId: string }> }) {
+  const ctx = await requireMiembroGrupo(request);
+  if (!ctx.ok) return ctx.response;
   const { jugadorId } = (await params);
   const auth = await createClient();
   const { data: { user } } = await auth.auth.getUser();
   const tieneSesion = nivelVisiblePara(Boolean(user));
 
+  const miembro = await ctx.supabase
+    .from('grupo_miembros')
+    .select('dorsal, nivel')
+    .eq('grupo_id', ctx.grupo.id)
+    .eq('jugador_id', jugadorId)
+    .eq('activo', true)
+    .maybeSingle();
+  if (!miembro.data && !ctx.superadmin) {
+    return NextResponse.json({ error: 'Jugador no encontrado' }, { status: 404 });
+  }
+
   const [jugadorData, titulosData] = await Promise.all([
-    supabase
+    ctx.supabase
       .from('jugadores')
       .select(COLUMNAS_FICHA)
       .eq('id', jugadorId),
-    supabase
+    ctx.supabase
       .from('campeones_historicos')
       .select('temporada_id, temporadas!inner(nombre, fecha_inicio, fecha_fin)')
-      .eq('jugador_id', jugadorId),
+      .eq('jugador_id', jugadorId)
+      .eq('grupo_id', ctx.grupo.id),
   ]);
 
   if (jugadorData.error) {
@@ -37,7 +51,11 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   }
 
   const titulos = titulosDesdeFilas(titulosData.data as FilaTituloCampeon[] | null);
-  let data = (jugadorData.data ?? []).map((fila) => ({ ...fila, titulos }));
+  let data = (jugadorData.data ?? []).map((fila) => ({
+    ...fila,
+    dorsal: miembro.data?.dorsal ?? fila.dorsal,
+    titulos,
+  }));
   if (tieneSesion && data.length > 0) {
     const nivel = await auth.rpc('nivel_ficha_jugador', { p_id: Number(jugadorId) });
     if (nivel.error) {

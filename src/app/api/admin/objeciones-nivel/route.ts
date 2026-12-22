@@ -1,5 +1,5 @@
-import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/authSession';
+import { NextResponse, type NextRequest } from 'next/server';
+import { requireAdminGrupo } from '@/lib/grupoServidor';
 import { esNivel, type Nivel } from '@/lib/objecionesNivel';
 import { respuestaErrorSupabase } from '@/lib/supabaseApiError';
 
@@ -10,8 +10,8 @@ function uno<T>(value: T | T[] | null | undefined): T | null {
   return value ?? null;
 }
 
-export async function GET() {
-  const session = await requireAdmin();
+export async function GET(request: NextRequest) {
+  const session = await requireAdminGrupo(request);
   if (!session.ok) return session.response;
 
   const { data, error } = await session.supabase
@@ -26,6 +26,7 @@ export async function GET() {
       objetor:jugadores!objeciones_nivel_jugador_objetor_id_fkey ( id, nombre )
     `)
     .eq('estado', 'pendiente')
+    .eq('grupo_id', session.grupo.id)
     .order('created_at', { ascending: true });
 
   if (error) return respuestaErrorSupabase('objeciones admin', error);

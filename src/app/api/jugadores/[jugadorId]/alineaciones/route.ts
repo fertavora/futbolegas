@@ -1,11 +1,13 @@
-import supabase from '@/lib/supabaseDBClient';
+import { requireMiembroGrupo } from '@/lib/grupoServidor';
 import { respuestaErrorSupabase } from '@/lib/supabaseApiError';
 import { NextResponse, NextRequest } from 'next/server';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ jugadorId: string }> }) {
+  const ctx = await requireMiembroGrupo(request);
+  if (!ctx.ok) return ctx.response;
   const { jugadorId } = (await params);
 
-  const response = await supabase
+  const response = await ctx.supabase
     .from('alineaciones')
     .select(`
       id,

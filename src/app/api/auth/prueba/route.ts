@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabaseAuthServer';
 import { COOKIE_INVITACION, tokenInvitacionValido } from '@/lib/invitacion';
 import { resolverVinculo } from '@/lib/resolverVinculo';
 import { cookies } from 'next/headers';
+import { mensajeErrorAuth } from '@/lib/mensajeErrorAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error || !data.user) {
-    return NextResponse.json({ error: 'Credenciales no válidas' }, { status: 401 });
+    return NextResponse.json({ error: mensajeErrorAuth(error ?? 'Invalid login credentials') }, { status: 401 });
   }
   const user = data.user;
 

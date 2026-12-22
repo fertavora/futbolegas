@@ -216,6 +216,10 @@ supabase migration repair --status applied --yes --remote="$SUPABASE_PROJECT_REF
   20261214190840 \
   20261215190209 \
   20261218153000
+  20261222120000
+  20261222180000
+  20261222190000
+  20261222200000
 ```
 
 <!-- /repair-set:all -->
@@ -256,6 +260,10 @@ supabase migration repair --status applied --yes --remote="$SUPABASE_PROJECT_REF
   20261214190840 \
   20261215190209 \
   20261218153000
+  20261222120000
+  20261222180000
+  20261222190000
+  20261222200000
 ```
 
 <!-- /repair-set:without-objeciones -->
@@ -264,7 +272,7 @@ supabase migration repair --status applied --yes --remote="$SUPABASE_PROJECT_REF
 
 Estas dos listas tienen que coincidir con `supabase/migrations/`. `.github/scripts/prod-migration-lib.test.sh` lo comprueba. Al añadir un archivo, actualiza la lista de este documento y no marques esa versión en producción salvo que ya se haya aplicado a mano.
 
-`20261209180000` (`avisos_equipos_armados`), `20261209190000` (`equipos.color` y `equipos.camiseta`), `20261212200000` (`jugadores.es_admin`), `20261213120000` (`agregar_jugador_partido`), `20261213130000` (`pendiente_confirmacion`), `20261214180000` (`avatares`), `20261214190840` (`campeones_historicos`), `20261215190209` (`color` de Naranja y Blanco) y `20261218153000` (`ON DELETE CASCADE` en `alineaciones_partido_id_fkey`) no están aplicadas en producción. Quítalas del repair hasta que el workflow de producción las ejecute. `color` nace en `#6b7280` y `camiseta` en NULL. El UPDATE de `20261209190000` pone el PNG y el hex solo en los ids 3 (Rosa) y 4 (Amarillo). `20261215190209` pone el id 1 en `#FFFFFF` y el id 2 en `#F97316` solo si el nombre normalizado es blanco o naranja. Si no coincide, no actualiza. No toca Rosa ni Amarillo. `20261218153000` no borra ni reescribe filas: solo deja la clave ajena de `alineaciones.partido_id` hacia `partidos.id` en `ON DELETE CASCADE`, también si en producción esa clave está en `NO ACTION` o `RESTRICT` o se llama de otra forma. Vale con `integer` y con `bigint`.
+`20261209180000` (`avisos_equipos_armados`), `20261209190000` (`equipos.color` y `equipos.camiseta`), `20261212200000` (`jugadores.es_admin`), `20261213120000` (`agregar_jugador_partido`), `20261213130000` (`pendiente_confirmacion`), `20261214180000` (`avatares`), `20261214190840` (`campeones_historicos`), `20261215190209` (`color` de Naranja y Blanco) y `20261218153000` (`ON DELETE CASCADE` en `alineaciones_partido_id_fkey`), `20261222120000` (logo de avatar), `20261222180000` (multi-grupo) y `20261222190000` (seed de `es_admin`) y `20261222200000` (sin lectura anon) no están aplicadas en producción. Quítalas del repair hasta que el workflow de producción las ejecute. `color` nace en `#6b7280` y `camiseta` en NULL. El UPDATE de `20261209190000` pone el PNG y el hex solo en los ids 3 (Rosa) y 4 (Amarillo). `20261215190209` pone el id 1 en `#FFFFFF` y el id 2 en `#F97316` solo si el nombre normalizado es blanco o naranja. Si no coincide, no actualiza. No toca Rosa ni Amarillo. `20261218153000` no borra ni reescribe filas: solo deja la clave ajena de `alineaciones.partido_id` hacia `partidos.id` en `ON DELETE CASCADE`, también si en producción esa clave está en `NO ACTION` o `RESTRICT` o se llama de otra forma. Vale con `integer` y con `bigint`.
 
 ### Comprobar
 

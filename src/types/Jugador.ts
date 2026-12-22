@@ -15,4 +15,5 @@ export type Jugador = {
 
 export type JugadorPerfil = Jugador & {
   es_admin?: boolean;
+  en_grupo?: { slug: string; dorsal: number | null; nivel: string | null; rol: string } | null;
 };

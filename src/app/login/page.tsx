@@ -6,6 +6,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { createClient } from '@/lib/supabaseAuthClient';
 import { esAdmin } from '@/lib/roles';
 import { destinoTrasLogin, esPrimerAcceso, faltaPosicionPrincipal, nextPidePerfil } from '@/lib/destinoLogin';
+import { mensajeErrorAuth } from '@/lib/mensajeErrorAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -36,7 +37,7 @@ export default function Login() {
     });
 
     if (error) {
-      setError(error.message);
+      setError(mensajeErrorAuth(error));
       return;
     }
 

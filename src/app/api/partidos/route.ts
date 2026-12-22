@@ -1,6 +1,5 @@
-import supabase from '@/lib/supabaseDBClient';
-import { getTemporadaActualId } from '@/lib/supabaseDBClient';
 import { requireAdmin } from '@/lib/authSession';
+import { requireMiembroGrupo, getTemporadaActualIdGrupo } from '@/lib/grupoServidor';
 import { nowInLeagueTimezone } from '@/lib/dateUtils';
 import { elegirProximoPartido } from '@/lib/proximoPartido';
 import { partidoResultadoPendiente, ultimosPartidos } from '@/lib/resumenEscritorio';
@@ -33,6 +32,10 @@ export async function GET(request: NextRequest) {
 }
 
 async function leerPartidos(request: NextRequest) {
+  const ctx = await requireMiembroGrupo(request);
+  if (!ctx.ok) return ctx.response;
+  const supabase = ctx.supabase;
+
   // `fecha` is stored as wall-clock time in the league's timezone (Europe/Madrid),
   // so "now" must be computed in that same timezone rather than the host process's
   // own (e.g. UTC on Vercel) — otherwise a match happening today can be excluded
@@ -43,7 +46,7 @@ async function leerPartidos(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const temporadaIdParam = searchParams.get('temporadaId');
   const parsed = temporadaIdParam ? parseInt(temporadaIdParam, 10) : NaN;
-  const temporadaActualId = !isNaN(parsed) ? parsed : await getTemporadaActualId();
+  const temporadaActualId = !isNaN(parsed) ? parsed : await getTemporadaActualIdGrupo(supabase, ctx.grupo.id);
 
   if (temporadaActualId === null) {
     return NextResponse.json(
@@ -74,6 +77,7 @@ async function leerPartidos(request: NextRequest) {
       .select(partidosQuery)
       .gt('fecha', nowLocalISO)
       .eq('temporada_id', temporadaActualId)
+      .eq('grupo_id', ctx.grupo.id)
       .or('equipo1_goles.is.null,equipo2_goles.is.null');
 
       if (partidosData.error) {
@@ -88,6 +92,7 @@ async function leerPartidos(request: NextRequest) {
       const partidosData = await supabase
       .from('partidos')
       .select(partidosQuery)
+      .eq('grupo_id', ctx.grupo.id)
       .lt('fecha', nowLocalISO)
       .order('fecha', {ascending: false})
       .limit(1);
@@ -104,6 +109,7 @@ async function leerPartidos(request: NextRequest) {
       const partidosData = await supabase
         .from('partidos')
         .select(partidosQuery)
+        .eq('grupo_id', ctx.grupo.id)
         .lt('fecha', nowLocalISO)
         .order('fecha', { ascending: false });
 
@@ -124,6 +130,7 @@ async function leerPartidos(request: NextRequest) {
       .from('partidos')
       .select(partidosQuery)
       .eq('temporada_id', temporadaActualId)
+      .eq('grupo_id', ctx.grupo.id)
       .order('fecha', {ascending: false});
 
     if (partidosData.error) {
@@ -138,10 +145,12 @@ async function leerPartidos(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const session = await requireAdmin();
   if (!session.ok) return session.response;
+  const ctx = await requireMiembroGrupo(request);
+  if (!ctx.ok) return ctx.response;
 
   let temporadaId: number | null;
   try {
-    temporadaId = await getTemporadaActualId();
+    temporadaId = await getTemporadaActualIdGrupo(session.supabase, ctx.grupo.id);
   } catch (error) {
     return respuestaExcepcionSupabase(error);
   }
@@ -159,6 +168,7 @@ export async function POST(request: NextRequest) {
       {
         fecha: body.date,
         temporada_id: temporadaId,
+        grupo_id: ctx.grupo.id,
         // 3 y 4 son Rosa y Amarillo en producción y en el seed local.
         // La propuesta, el guardado y el campo usan estos mismos ids del partido.
         equipo1_id: 3,
@@ -199,6 +209,8 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const session = await requireAdmin();
   if (!session.ok) return session.response;
+  const ctx = await requireMiembroGrupo(request);
+  if (!ctx.ok) return ctx.response;
 
   const body = await request.json();
   const { id, date } = body;
@@ -215,12 +227,14 @@ export async function PATCH(request: NextRequest) {
     .from('partidos')
     .select('fecha')
     .eq('id', id)
+    .eq('grupo_id', ctx.grupo.id)
     .maybeSingle();
 
   const updatedPartido = await session.supabase
     .from('partidos')
     .update({ fecha: date })
     .eq('id', id)
+    .eq('grupo_id', ctx.grupo.id)
     .select();
 
   if (updatedPartido.error) {

@@ -1,27 +1,43 @@
-import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/authSession';
+import { NextResponse, type NextRequest } from 'next/server';
+import { requireAdminGrupo } from '@/lib/grupoServidor';
 import { ordenarFichasPorNombre } from '@/lib/ordenarFichasPorNombre';
 
-export async function GET() {
-  const session = await requireAdmin();
+export async function GET(request: NextRequest) {
+  const session = await requireAdminGrupo(request);
   if (!session.ok) return session.response;
 
-  const { data: rows, error } = await session.supabase
-    .from('jugadores')
-    .select('id, nombre, dorsal, user_id, posicion_principal, posicion_alternativa, nivel, es_admin');
+  const miembros = await session.supabase
+    .from('grupo_miembros')
+    .select('jugador_id, rol, dorsal, nivel, jugadores!inner(id, nombre, user_id, posicion_principal, posicion_alternativa)')
+    .eq('grupo_id', session.grupo.id)
+    .eq('activo', true);
 
-  if (error) {
-    console.error(error.message);
+  if (miembros.error) {
+    console.error(miembros.error.message);
     return NextResponse.json({ error: 'No se pudo cargar la plantilla' }, { status: 500 });
   }
 
-  // localeCompare con sensitivity 'base' no se puede expresar con la collation
-  // de Postgres, así que el orden se aplica aquí y no en la consulta.
-  const data = ordenarFichasPorNombre((rows ?? []).map(({ user_id, es_admin, ...ficha }) => ({
-    ...ficha,
-    vinculado: Boolean(user_id),
-    es_admin: es_admin === true,
-  })));
+  const data = ordenarFichasPorNombre((miembros.data ?? []).flatMap((fila) => {
+    const jugador = Array.isArray(fila.jugadores) ? fila.jugadores[0] : fila.jugadores;
+    if (!jugador || typeof jugador !== 'object') return [];
+    const ficha = jugador as {
+      id: number;
+      nombre: string;
+      user_id: string | null;
+      posicion_principal: string | null;
+      posicion_alternativa: string | null;
+    };
+    return [{
+      id: ficha.id,
+      nombre: ficha.nombre,
+      dorsal: fila.dorsal,
+      posicion_principal: ficha.posicion_principal,
+      posicion_alternativa: ficha.posicion_alternativa,
+      nivel: fila.nivel,
+      vinculado: Boolean(ficha.user_id),
+      es_admin: fila.rol === 'admin',
+    }];
+  }));
 
   return NextResponse.json({ data });
 }

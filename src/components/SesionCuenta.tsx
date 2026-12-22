@@ -56,6 +56,7 @@ export default function SesionCuentaProvider({ children }: { children: ReactNode
   const [perfilListo, setPerfilListo] = useState(false);
   const [usuario, setUsuario] = useState<User | null>(null);
   const [rolListo, setRolListo] = useState(false);
+  const [superadminDb, setSuperadminDb] = useState(false);
 
   useEffect(() => {
     let activo = true;
@@ -95,7 +96,7 @@ export default function SesionCuentaProvider({ children }: { children: ReactNode
   sessionRef.current = session;
   // La cookie a veces trae el usuario sin app_metadata. El JWT y getUser() sí.
   const adminEnCookie = esAdmin(session?.user, accessToken);
-  const isSuperAdmin = adminEnCookie || esAdmin(usuario, accessToken);
+  const isSuperAdmin = adminEnCookie || esAdmin(usuario, accessToken) || superadminDb;
   const rolResuelto = !session || adminEnCookie || rolListo;
   const permisos = permisosDeCuenta({
     superAdmin: isSuperAdmin,
@@ -218,8 +219,16 @@ export default function SesionCuentaProvider({ children }: { children: ReactNode
       perfilCargadoPara.current = null;
       setPerfil(null);
       setPerfilListo(true);
+      setSuperadminDb(false);
       return;
     }
+
+    void fetch('/api/grupos', { cache: 'no-store' })
+      .then(async (response) => (response.ok ? response.json() : null))
+      .then((payload: { superadmin?: boolean } | null) => {
+        setSuperadminDb(payload?.superadmin === true);
+      })
+      .catch(() => setSuperadminDb(false));
 
     // Cambiar de cuenta no puede seguir mostrando la ficha anterior.
     // El mismo usuario se refresca sin ocultar el header: listo a false

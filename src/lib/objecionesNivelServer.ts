@@ -1,6 +1,5 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
-import supabase from '@/lib/supabaseDBClient';
 import { usuarioEsAdmin, type SessionOk } from '@/lib/authSession';
 import { esNivel, rechazoEnCooldown, type EstadoObjecion, type Nivel } from '@/lib/objecionesNivel';
 import { respuestaErrorSupabase } from '@/lib/supabaseApiError';
@@ -24,7 +23,7 @@ export async function cargarContextoObjecion(
 
   const [yo, objetivo, nivel] = await Promise.all([
     session.supabase.from('jugadores').select('id').eq('user_id', session.user.id).maybeSingle(),
-    supabase.from('jugadores').select('id, nombre').eq('id', jugadorId).maybeSingle(),
+    session.supabase.from('jugadores').select('id, nombre').eq('id', jugadorId).maybeSingle(),
     session.supabase.rpc('nivel_ficha_jugador', { p_id: jugadorId }),
   ]);
 
