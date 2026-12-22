@@ -14,7 +14,10 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useSesionCuenta } from '@/components/SesionCuenta';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import SelectorGrupo from '@/components/SelectorGrupo';
 import { EVENTO_PENDIENTES } from '@/lib/invitacionesAdmin';
+import { hrefGrupo, rutaSinGrupo } from '@/lib/grupo';
 import { cn } from '@/lib/utils';
 
 type Enlace = {
@@ -47,8 +50,10 @@ function esPendientes(value: unknown): value is Pendientes {
 }
 
 function activoEn(pathname: string, href: string) {
-  if (href === '/') return pathname === '/';
-  return pathname === href || pathname.startsWith(`${href}/`);
+  const actual = rutaSinGrupo(pathname);
+  const destino = rutaSinGrupo(href);
+  if (destino === '/') return actual === '/';
+  return actual === destino || actual.startsWith(`${destino}/`);
 }
 
 function etiquetaPendientes(nombre: string, cantidad: number | null) {
@@ -95,10 +100,16 @@ function EnlaceMenu({
 export default function MenuLateral() {
   const pathname = usePathname();
   const { listo, isAdmin } = useSesionCuenta();
+  const grupoCtx = useGrupoOpcional();
+  const slug = grupoCtx?.grupo?.slug ?? null;
   const [pendientes, setPendientes] = useState<Pendientes | null>(null);
+  const enlaces = ENLACES.map((enlace) => ({
+    ...enlace,
+    href: slug ? hrefGrupo(slug, enlace.href) : enlace.href,
+  }));
 
   useEffect(() => {
-    if (!listo || !isAdmin) {
+    if (!listo || !(grupoCtx?.adminGrupo ?? isAdmin)) {
       setPendientes(null);
       return;
     }
@@ -120,9 +131,11 @@ export default function MenuLateral() {
       controlador.abort();
       window.removeEventListener(EVENTO_PENDIENTES, cargar);
     };
-  }, [listo, isAdmin, pathname]);
+  }, [listo, isAdmin, grupoCtx?.adminGrupo, pathname]);
 
-  const mostrarAdmin = listo && isAdmin;
+  const mostrarAdmin = listo && (grupoCtx?.adminGrupo ?? isAdmin);
+  const hrefObjeciones = slug ? hrefGrupo(slug, '/administracion/objeciones') : '/administracion/objeciones';
+  const hrefInvitaciones = slug ? hrefGrupo(slug, '/administracion/invitaciones') : '/administracion/invitaciones';
 
   return (
     <aside
@@ -130,8 +143,9 @@ export default function MenuLateral() {
       aria-label="Menú"
       className="sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col overflow-y-auto border-r border-border bg-card lg:flex"
     >
+      <SelectorGrupo variante="escritorio" />
       <nav aria-label="Principal" className="flex flex-col gap-1 px-3 py-4">
-        {ENLACES.map((enlace) => (
+        {enlaces.map((enlace) => (
           <EnlaceMenu
             key={enlace.href}
             {...enlace}
@@ -153,20 +167,20 @@ export default function MenuLateral() {
             Administración
           </h2>
           <EnlaceMenu
-            href="/administracion/objeciones"
+            href={hrefObjeciones}
             label="Objeciones"
             icon={Scale}
             testId="linkObjeciones"
-            activo={activoEn(pathname, '/administracion/objeciones')}
+            activo={activoEn(pathname, hrefObjeciones)}
             cantidad={pendientes?.objeciones ?? null}
             contadorTestId="contadorObjeciones"
           />
           <EnlaceMenu
-            href="/administracion/invitaciones"
+            href={hrefInvitaciones}
             label="Invitaciones"
             icon={Mail}
             testId="linkInvitaciones"
-            activo={activoEn(pathname, '/administracion/invitaciones')}
+            activo={activoEn(pathname, hrefInvitaciones)}
             cantidad={pendientes?.invitaciones ?? null}
             contadorTestId="contadorInvitaciones"
           />

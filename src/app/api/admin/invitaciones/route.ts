@@ -1,19 +1,20 @@
 import { createHash, randomBytes } from 'crypto';
-import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/authSession';
+import { NextResponse, type NextRequest } from 'next/server';
+import { requireAdminGrupo } from '@/lib/grupoServidor';
 import { INVITACION_DIAS } from '@/lib/invitacion';
 import { normalizarInvitacionPendiente } from '@/lib/invitacionesAdmin';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  const session = await requireAdmin();
+export async function GET(request: NextRequest) {
+  const session = await requireAdminGrupo(request);
   if (!session.ok) return session.response;
 
   const ahora = new Date().toISOString();
   const { data, error } = await session.supabase
     .from('invitaciones')
     .select('id, expires_at, jugador:jugadores!invitaciones_jugador_id_fkey(id, nombre)')
+    .eq('grupo_id', session.grupo.id)
     .is('used_at', null)
     .gt('expires_at', ahora)
     .order('expires_at', { ascending: true });
@@ -31,8 +32,8 @@ export async function GET() {
   return NextResponse.json({ data: filas });
 }
 
-export async function POST(request: Request) {
-  const session = await requireAdmin();
+export async function POST(request: NextRequest) {
+  const session = await requireAdminGrupo(request);
   if (!session.ok) return session.response;
 
   let body: unknown;
@@ -73,6 +74,7 @@ export async function POST(request: Request) {
       .from('invitaciones')
       .delete()
       .eq('jugador_id', jugadorId)
+      .eq('grupo_id', session.grupo.id)
       .is('used_at', null);
   }
 
@@ -85,6 +87,7 @@ export async function POST(request: Request) {
     jugador_id: jugadorId,
     expires_at: expiresAt,
     created_by: session.user.id,
+    grupo_id: session.grupo.id,
   }).select('id').single();
 
   if (creada.error || !creada.data) {

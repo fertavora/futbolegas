@@ -26,7 +26,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 const selectClassName = 'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
 function sigueEnPerfil() {
-  return window.location.pathname === '/mi-perfil';
+  const path = window.location.pathname;
+  return path === '/mi-perfil' || path.endsWith('/mi-perfil');
 }
 
 export default function MiPerfil() {
@@ -42,6 +43,7 @@ export default function MiPerfil() {
   const [posicionAlternativa, setPosicionAlternativa] = useState<Posicion | ''>('');
   const [nivel, setNivel] = useState<Nivel | ''>('');
   const [nombre, setNombre] = useState('');
+  const [enGrupo, setEnGrupo] = useState<{ dorsal: number | null; nivel: string | null; rol: string } | null>(null);
 
   const aplicarPerfil = useCallback((data: JugadorPerfil) => {
     setPerfil(data);
@@ -106,6 +108,7 @@ export default function MiPerfil() {
       if (!activo || !sigueEnPerfil()) return;
       setSinJugador(false);
       aplicarPerfil(payload.data);
+      setEnGrupo(payload.data?.en_grupo ?? null);
       setLoading(false);
     };
 
@@ -152,6 +155,7 @@ export default function MiPerfil() {
           <CardTitle data-testid="tituloMiPerfil" className="font-poppins text-lg">Mi perfil</CardTitle>
         </CardHeader>
         <CardContent>
+          <h2 data-testid="tituloTuCuenta" className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Tu cuenta</h2>
           {loading ? (
             <Skeleton className="h-40 w-full" />
           ) : sinJugador ? (
@@ -188,10 +192,6 @@ export default function MiPerfil() {
                 />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Dorsal</p>
-                <p data-testid="perfilDorsal" className="font-medium text-foreground">{perfil?.dorsal}</p>
-              </div>
-              <div>
                 <Label htmlFor="posicionPrincipal" className="mb-2 block text-foreground">Posición principal</Label>
                 <select
                   id="posicionPrincipal"
@@ -221,31 +221,6 @@ export default function MiPerfil() {
                   ))}
                 </select>
               </div>
-              {perfil?.nivel ? (
-                <div>
-                  <p className="mb-2 text-sm font-medium text-foreground">Nivel</p>
-                  <Badge variant="secondary" data-testid="nivelSoloLectura">{NIVEL_LABEL[perfil.nivel]}</Badge>
-                  <p data-testid="notaNivelAdmin" className="mt-2 text-xs text-muted-foreground">
-                    El nivel lo ajusta el administrador.
-                  </p>
-                </div>
-              ) : (
-                <div>
-                  <Label htmlFor="nivel" className="mb-2 block text-foreground">Nivel</Label>
-                  <select
-                    id="nivel"
-                    data-testid="selectNivel"
-                    className={selectClassName}
-                    value={nivel}
-                    onChange={(event) => setNivel(event.target.value as Nivel | '')}
-                  >
-                    <option value="">Sin indicar</option>
-                    {NIVELES.map((value) => (
-                      <option key={value} value={value}>{NIVEL_LABEL[value]}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
               <Button data-testid="buttonGuardarPerfil" type="submit" className="w-full" disabled={guardando}>
                 Guardar perfil
               </Button>
@@ -254,6 +229,48 @@ export default function MiPerfil() {
           )}
         </CardContent>
       </Card>
+      {!loading && !sinJugador ? (
+        <Card>
+          <CardHeader>
+            <CardTitle data-testid="tituloEnEsteGrupo" className="font-poppins text-base">En este grupo</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <p className="text-xs text-muted-foreground">Dorsal</p>
+              <p data-testid="perfilDorsal" className="font-medium text-foreground">{enGrupo?.dorsal ?? perfil?.dorsal}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Rol</p>
+              <p data-testid="perfilRolGrupo" className="font-medium text-foreground">{enGrupo?.rol === 'admin' ? 'Administrador' : 'Jugador'}</p>
+            </div>
+            {(enGrupo?.nivel || perfil?.nivel) ? (
+              <div>
+                <p className="mb-2 text-sm font-medium text-foreground">Nivel</p>
+                <Badge variant="secondary" data-testid="nivelSoloLectura">{NIVEL_LABEL[(enGrupo?.nivel ?? perfil?.nivel) as Nivel]}</Badge>
+                <p data-testid="notaNivelAdmin" className="mt-2 text-xs text-muted-foreground">
+                  El nivel lo ajusta el administrador.
+                </p>
+              </div>
+            ) : (
+              <div>
+                <Label htmlFor="nivel" className="mb-2 block text-foreground">Nivel</Label>
+                <select
+                  id="nivel"
+                  data-testid="selectNivel"
+                  className={selectClassName}
+                  value={nivel}
+                  onChange={(event) => setNivel(event.target.value as Nivel | '')}
+                >
+                  <option value="">Sin indicar</option>
+                  {NIVELES.map((value) => (
+                    <option key={value} value={value}>{NIVEL_LABEL[value]}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
     </main>
   );
 }

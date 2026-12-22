@@ -1,5 +1,5 @@
-import supabase from '@/lib/supabaseDBClient';
 import { requireAdmin } from '@/lib/authSession';
+import { requireMiembroGrupo } from '@/lib/grupoServidor';
 import { nowInLeagueTimezone } from '@/lib/dateUtils';
 import { enviarPushDeEvento, programarPush } from '@/lib/pushEnvio';
 import {
@@ -16,9 +16,11 @@ import { Partido } from '@/types/Partido';
 import { NextResponse, NextRequest } from 'next/server';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ partidoId: string }> }) {
+  const ctx = await requireMiembroGrupo(request);
+  if (!ctx.ok) return ctx.response;
   const { partidoId } = (await params);
 
-  const partidosData = await supabase
+  const partidosData = await ctx.supabase
     .from('partidos')
     .select(`
       id,
@@ -29,7 +31,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       equipo2:equipos!partidos_equipo2_id_fkey(id, nombre, color, camiseta),
       temporada:temporadas!partidos_temporada_id_fkey (nombre)
     `)
-    .eq('id', partidoId);
+    .eq('id', partidoId)
+    .eq('grupo_id', ctx.grupo.id);
 
   if (partidosData.error) {
     return respuestaErrorSupabase('partidos select', partidosData.error);

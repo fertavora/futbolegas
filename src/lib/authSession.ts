@@ -1,8 +1,10 @@
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import type { User } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabaseAuthServer';
 import { respuestaErrorSupabase } from '@/lib/supabaseApiError';
 import { isSupabaseConnectionError } from '@/lib/supabaseLog';
+import { COOKIE_GRUPO_ACTIVO, slugGrupoValido } from '@/lib/grupo';
 import { esAdmin, isAdminUser } from '@/lib/roles';
 
 type SessionClient = Awaited<ReturnType<typeof createClient>>;
@@ -35,25 +37,61 @@ export async function requireUser(): Promise<SessionOk | SessionNo> {
 export async function usuarioEsSuperAdmin(supabase: SessionClient, user: User): Promise<boolean> {
   if (isAdminUser(user)) return true;
   const { data } = await supabase.auth.getSession();
-  return esAdmin(user, data.session?.access_token);
+  if (esAdmin(user, data.session?.access_token)) return true;
+  const fila = await supabase.from('superadmins').select('user_id').eq('user_id', user.id).maybeSingle();
+  return Boolean(fila.data?.user_id);
+}
+
+async function grupoIdActivo(supabase: SessionClient): Promise<number | null> {
+  const jar = await cookies();
+  const slug = jar.get(COOKIE_GRUPO_ACTIVO)?.value ?? null;
+  if (!slugGrupoValido(slug)) return null;
+  const grupo = await supabase.from('grupos').select('id').eq('slug', slug).maybeSingle();
+  if (grupo.error || !grupo.data) return null;
+  return Number(grupo.data.id);
+}
+
+async function esAdminDelGrupo(supabase: SessionClient, user: User, grupoId: number): Promise<boolean> {
+  const rpc = await supabase.rpc('es_admin_grupo', { p_grupo_id: grupoId });
+  if (!rpc.error && rpc.data === true) return true;
+  const ficha = await supabase.from('jugadores').select('id').eq('user_id', user.id).maybeSingle();
+  if (!ficha.data) return false;
+  const miembro = await supabase
+    .from('grupo_miembros')
+    .select('rol, activo')
+    .eq('grupo_id', grupoId)
+    .eq('jugador_id', ficha.data.id)
+    .maybeSingle();
+  return miembro.data?.activo === true && miembro.data?.rol === 'admin';
 }
 
 /**
- * Admin efectivo: superadmin o jugador con `es_admin`. La ficha se lee en cada
- * petición, así que conceder o quitar el permiso no espera a que caduque el JWT.
+ * Admin efectivo: superadmin o admin del grupo activo (cookie).
+ * Sin cookie, vale ser admin de algún grupo para no romper el primer acceso.
  */
 export async function usuarioEsAdmin(supabase: SessionClient, user: User): Promise<boolean> {
   if (await usuarioEsSuperAdmin(supabase, user)) return true;
+  const grupoId = await grupoIdActivo(supabase);
+  if (grupoId != null) return esAdminDelGrupo(supabase, user, grupoId);
   const ficha = await supabase
     .from('jugadores')
-    .select('es_admin')
+    .select('id, es_admin')
     .eq('user_id', user.id)
     .maybeSingle();
   if (ficha.error) {
     console.error(ficha.error.message);
     return false;
   }
-  return ficha.data?.es_admin === true;
+  if (ficha.data?.es_admin === true) return true;
+  if (!ficha.data) return false;
+  const admin = await supabase
+    .from('grupo_miembros')
+    .select('id')
+    .eq('jugador_id', ficha.data.id)
+    .eq('rol', 'admin')
+    .eq('activo', true)
+    .limit(1);
+  return Boolean(admin.data && admin.data.length > 0);
 }
 
 export async function requireAdmin(): Promise<SessionOk | SessionNo> {

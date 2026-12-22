@@ -1,11 +1,11 @@
-import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/authSession';
+import { NextResponse, type NextRequest } from 'next/server';
+import { requireAdminGrupo } from '@/lib/grupoServidor';
 import { respuestaErrorSupabase } from '@/lib/supabaseApiError';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  const session = await requireAdmin();
+export async function GET(request: NextRequest) {
+  const session = await requireAdminGrupo(request);
   if (!session.ok) return session.response;
 
   const ahora = new Date().toISOString();
@@ -13,10 +13,12 @@ export async function GET() {
     session.supabase
       .from('objeciones_nivel')
       .select('id', { count: 'exact', head: true })
-      .eq('estado', 'pendiente'),
+      .eq('estado', 'pendiente')
+      .eq('grupo_id', session.grupo.id),
     session.supabase
       .from('invitaciones')
       .select('id', { count: 'exact', head: true })
+      .eq('grupo_id', session.grupo.id)
       .is('used_at', null)
       .gt('expires_at', ahora),
   ]);

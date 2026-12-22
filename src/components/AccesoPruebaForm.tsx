@@ -5,10 +5,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-const CUENTAS_JUGADOR_SEED = Array.from({ length: 20 }, (_, indice) => {
-  const n = indice + 1;
-  return `jugador${n}@futbolegas.com`;
-});
+const CUENTAS_JUGADOR_SEED = [
+  'superadmin@futbolegas.com',
+  ...Array.from({ length: 20 }, (_, indice) => {
+    const n = indice + 1;
+    return `jugador${n}@futbolegas.com`;
+  }),
+];
 const PASSWORD_PRUEBA = 'password123';
 
 export function AccesoPruebaForm({ token, next }: { token?: string; next?: string | null }) {
@@ -68,7 +71,7 @@ export function AccesoPruebaForm({ token, next }: { token?: string; next?: strin
           value={CUENTAS_JUGADOR_SEED.includes(email) ? email : ''}
           onChange={(event) => elegirCuenta(event.target.value)}
         >
-          <option value="">Elegir jugador1 … jugador20</option>
+          <option value="">Elegir superadmin o jugador1 … jugador20</option>
           {CUENTAS_JUGADOR_SEED.map((cuenta) => (
             <option key={cuenta} value={cuenta}>{cuenta}</option>
           ))}

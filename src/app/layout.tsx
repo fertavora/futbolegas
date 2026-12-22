@@ -5,6 +5,7 @@ import BottomNav from "@/components/BottomNav";
 import MenuLateral from "@/components/MenuLateral";
 import ThemeProvider from "@/components/ThemeProvider";
 import SesionCuentaProvider from "@/components/SesionCuenta";
+import GrupoProvider from "@/components/GrupoContexto";
 import RegistroServiceWorker from "@/components/RegistroServiceWorker";
 import { Analytics } from "@vercel/analytics/react"
 import { Toaster } from "sonner"
@@ -96,6 +97,7 @@ export default function RootLayout({
         <RegistroServiceWorker />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <SesionCuentaProvider>
+            <GrupoProvider>
             <div className="flex min-h-screen justify-center bg-background lg:justify-start">
               <MenuLateral />
               <div className="flex min-h-screen w-full max-w-md flex-col bg-background lg:w-auto lg:max-w-none lg:min-w-0 lg:flex-1">
@@ -104,6 +106,7 @@ export default function RootLayout({
                 <BottomNav />
               </div>
             </div>
+            </GrupoProvider>
           </SesionCuentaProvider>
           <Analytics />
           <Toaster

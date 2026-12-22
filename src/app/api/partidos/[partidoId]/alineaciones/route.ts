@@ -1,5 +1,5 @@
-import supabase from '@/lib/supabaseDBClient';
 import { requireAdmin } from '@/lib/authSession';
+import { requireMiembroGrupo } from '@/lib/grupoServidor';
 import { parseCuerpoAlineaciones } from '@/lib/cuerpoAlineaciones';
 import { registrarAvisosEquiposArmados } from '@/lib/registrarAvisosEquipos';
 import { respuestaCeroFilas, respuestaErrorSupabase, respuestaExcepcionSupabase } from '@/lib/supabaseApiError';
@@ -7,9 +7,11 @@ import { escrituraSinFilas } from '@/lib/supabaseLog';
 import { NextResponse, NextRequest } from 'next/server';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ partidoId: string }> }) {
+  const ctx = await requireMiembroGrupo(request);
+  if (!ctx.ok) return ctx.response;
   const { partidoId } = (await params);
 
-  const partidoData = await supabase
+  const partidoData = await ctx.supabase
     .from('partidos')
     .select(`
       id,
@@ -20,9 +22,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       equipo1:equipos!partidos_equipo1_id_fkey(id, nombre, color, camiseta),
       equipo2:equipos!partidos_equipo2_id_fkey(id, nombre, color, camiseta)  
     `)
-    .eq('id', partidoId); 
+    .eq('id', partidoId)
+    .eq('grupo_id', ctx.grupo.id); 
   
-    const alineacionesData = await supabase
+    const alineacionesData = await ctx.supabase
     .from('alineaciones')
     .select(`
       id,
