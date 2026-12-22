@@ -12,6 +12,24 @@ import {
   slugDesdeRuta,
   slugGrupoValido,
 } from '@/lib/grupo'
+import {
+  destinoLoginSinSesion,
+  esApiProtegida,
+  esRutaPublicaSinSesion,
+  respuestaApiSinSesion,
+} from '@/lib/privacidad'
+
+function rechazarSinSesion(request: NextRequest) {
+  const pathname = request.nextUrl.pathname
+  if (esRutaPublicaSinSesion(pathname)) {
+    return NextResponse.next({ request })
+  }
+  if (esApiProtegida(pathname)) {
+    return NextResponse.json(respuestaApiSinSesion(), { status: 401 })
+  }
+  const search = request.nextUrl.search.replace(/^\?/, '')
+  return NextResponse.redirect(new URL(destinoLoginSinSesion(pathname, search), request.url))
+}
 
 const ADMIN_PAGES = ['/administracion', '/armarEquipos']
 
@@ -38,21 +56,10 @@ export async function updateSession(request: NextRequest) {
   const adminPage = isAdminPage(pathname)
   const superadminPage = isSuperadminPage(pathname)
 
-  // Sin cookie no hay sesión que refrescar. Las páginas públicas no llaman a Auth.
+  // Sin cookie no hay sesión. Solo el acceso, la invitación y los assets
+  // estáticos (fuera del matcher) quedan abiertos.
   if (!hasSessionCookie(request)) {
-    if (esRutaLegadoGrupo(pathname) || pathname.startsWith('/g/') || pathname === '/mis-grupos') {
-      const url = request.nextUrl.clone()
-      url.pathname = '/acceso-jugadores'
-      url.search = `?next=${encodeURIComponent(pathname)}`
-      return NextResponse.redirect(url)
-    }
-    if (!adminPage && !superadminPage) {
-      return NextResponse.next({ request })
-    }
-    const url = request.nextUrl.clone()
-    url.pathname = '/login'
-    url.search = ''
-    return NextResponse.redirect(url)
+    return rechazarSinSesion(request)
   }
 
   let supabaseResponse = NextResponse.next({
@@ -93,6 +100,10 @@ export async function updateSession(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser()
+
+  if (!user) {
+    return rechazarSinSesion(request)
+  }
 
   let accessToken: string | null = null
   if (user) {
