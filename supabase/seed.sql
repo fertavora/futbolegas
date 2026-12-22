@@ -509,6 +509,9 @@ BEGIN
 END $$;
 
 -- es_admin exige cuenta vinculada. jugador1 y jugador2 administran un grupo cada uno.
+-- El trigger solo bloquea authenticated/anon; el flag cubre un reset que aún
+-- no haya aplicado 20261222190000 en un checkout a medias.
+SELECT set_config('app.trusted_jugador_admin', 'on', true);
 UPDATE public.jugadores SET es_admin = true WHERE id IN (1, 2);
 
 -- El admin, el usuario sin rol y la cuenta sin ficha los crea
