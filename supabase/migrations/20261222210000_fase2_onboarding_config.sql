@@ -468,10 +468,10 @@ BEGIN
   RETURNING id INTO v_temp;
 
   INSERT INTO public.equipos (nombre, color, camiseta)
-  VALUES (btrim(p_camiseta1_nombre) || ' · ' || v_slug, lower(p_camiseta1_color), NULL)
+  VALUES (btrim(p_camiseta1_nombre), lower(p_camiseta1_color), NULL)
   RETURNING id INTO v_eq1;
   INSERT INTO public.equipos (nombre, color, camiseta)
-  VALUES (btrim(p_camiseta2_nombre) || ' · ' || v_slug, lower(p_camiseta2_color), NULL)
+  VALUES (btrim(p_camiseta2_nombre), lower(p_camiseta2_color), NULL)
   RETURNING id INTO v_eq2;
 
   INSERT INTO public.camisetas_grupo (grupo_id, equipo_id, nombre, color, orden)

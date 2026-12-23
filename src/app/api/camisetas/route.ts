@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
 
   const equipo = await ctx.supabase
     .from('equipos')
-    .insert({ nombre: `${nombre} · ${ctx.grupo.slug} · ${orden}`, color: fila.color, camiseta: null })
+    .insert({ nombre, color: fila.color, camiseta: null })
     .select('id')
     .single();
   if (equipo.error || !equipo.data) {
@@ -98,7 +98,7 @@ export async function PATCH(request: NextRequest) {
   if (error) return NextResponse.json({ error: 'No se pudo guardar la camiseta' }, { status: 500 });
 
   const equipoPatch: { nombre?: string; color?: string } = {};
-  if (parsed.value.nombre) equipoPatch.nombre = `${parsed.value.nombre} · ${ctx.grupo.slug}`;
+  if (parsed.value.nombre) equipoPatch.nombre = parsed.value.nombre;
   if (parsed.value.color) equipoPatch.color = parsed.value.color;
   if (Object.keys(equipoPatch).length > 0) {
     await ctx.supabase.from('equipos').update(equipoPatch).eq('id', actual.data.equipo_id);

@@ -113,7 +113,34 @@ test('un usuario nuevo se registra, crea un grupo y obtiene el enlace /unirme', 
     await expect(page.getByTestId(`misGrupos-${slug}`), 'El grupo nuevo aparece en Mis grupos sin recargar').toBeVisible();
     await expect(page.getByTestId(`misGrupos-${slug}`), 'La lista enseña el nombre creado en el test').toContainText(nombreGrupo);
 
+    await test.step('el partido usa solo el nombre de la camiseta', async () => {
+      await page.goto(`/g/${slug}`);
+      const camisetas = await page.request.get('/api/camisetas');
+      expect(camisetas.ok(), 'Lee las camisetas del grupo creado').toBeTruthy();
+      const kits = (await camisetas.json() as { data?: { nombre: string; orden: number }[] }).data ?? [];
+      expect(kits.length, 'El grupo nace con dos camisetas').toBeGreaterThanOrEqual(2);
+      const creado = await page.request.post('/api/partidos', {
+        data: { date: '2026-12-22T19:00:00' },
+      });
+      expect(creado.ok(), 'El admin del grupo nuevo puede crear un partido').toBeTruthy();
+      const partidos = await page.request.get('/api/partidos?filter=last');
+      expect(partidos.ok(), 'Lee el último partido del grupo').toBeTruthy();
+      const ultimo = (await partidos.json() as { data?: { equipo1?: { nombre?: string }; equipo2?: { nombre?: string } }[] }).data?.[0];
+      const nombresKit = kits.slice().sort((a, b) => a.orden - b.orden).map((kit) => kit.nombre);
+      expect(ultimo?.equipo1?.nombre, 'El primer equipo usa el nombre de su camiseta').toBe(nombresKit[0]);
+      expect(ultimo?.equipo2?.nombre, 'El segundo equipo usa el nombre de su camiseta').toBe(nombresKit[1]);
+      expect(ultimo?.equipo1?.nombre ?? '', 'El nombre no lleva el slug del grupo').not.toContain(slug);
+      expect(ultimo?.equipo2?.nombre ?? '', 'El nombre no lleva el slug del grupo').not.toContain(slug);
+      await page.goto(`/g/${slug}`);
+      const ultimoCard = page.getByTestId('ultimoPartidoDiv');
+      await expect(ultimoCard, 'La portada enseña el último partido').toBeVisible({ timeout: 20000 });
+      await expect(ultimoCard, 'La portada muestra el nombre de la primera camiseta').toContainText(nombresKit[0]);
+      await expect(ultimoCard, 'La portada muestra el nombre de la segunda camiseta').toContainText(nombresKit[1]);
+      await expect(ultimoCard, 'La portada no añade el slug al nombre del equipo').not.toContainText(slug);
+    });
+
     const token = enlace.split('/unirme/')[1];
+    await page.goto('about:blank');
     await page.context().clearCookies();
     await page.goto(`/unirme/${token}`);
     await expect(page.getByTestId('tituloUnirme'), 'El enlace abre la tarjeta del grupo creado').toHaveText(nombreGrupo);
