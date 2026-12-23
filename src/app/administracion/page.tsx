@@ -35,6 +35,8 @@ import { toast } from 'sonner';
 import { BannerObjeciones, ListaObjeciones, type ObjecionAdmin } from '@/components/ObjecionesNivelAdmin';
 import { EnlaceGrupoAdmin } from '@/components/EnlaceGrupoAdmin';
 import { etiquetaNivel } from '@/lib/objecionesNivel';
+import SelectorCampoPartido from '@/components/SelectorCampoPartido';
+import FilaCampoPartido from '@/components/FilaCampoPartido';
 
 type FichaAdmin = {
   id: number;
@@ -101,6 +103,8 @@ export default function Administracion() {
   const [guardandoPartido, setGuardandoPartido] = useState(false);
   const [cambiandoFecha, setCambiandoFecha] = useState(false);
   const [confirmandoCancelacion, setConfirmandoCancelacion] = useState(false);
+  const [campoId, setCampoId] = useState<number | null>(null);
+  const [campoListo, setCampoListo] = useState(false);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [loadingRequest, setLoadingRequest] = useState<boolean>(true);
@@ -176,7 +180,10 @@ export default function Administracion() {
       const response = await fetch('/api/partidos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: toLocalISOString(date) }),
+        body: JSON.stringify({
+          date: toLocalISOString(date),
+          ...(campoListo ? { campo_id: campoId } : {}),
+        }),
       });
       if (response.ok) {
         toast.success('Partido creado correctamente.');
@@ -203,7 +210,7 @@ export default function Administracion() {
       const response = await fetch('/api/partidos', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: partidoId, date: toLocalISOString(date) }),
+        body: JSON.stringify({ id: partidoId, date: toLocalISOString(date), campo_id: campoId }),
       });
       if (response.ok) {
         toast.success('Fecha actualizada.');
@@ -572,9 +579,16 @@ export default function Administracion() {
                   <p className="text-center text-sm font-medium text-foreground" data-testid="proximoPartidoHora">
                     {dayjs.utc(nextGameResponse.data[0].fecha).format('H:mm')} hrs.
                   </p>
+                  <FilaCampoPartido campo={nextGameResponse.data[0].campo} />
                   {cambiandoFecha && (
                     <div className="space-y-2">
                       {selectorFecha}
+                      <SelectorCampoPartido
+                        value={campoId}
+                        onChange={setCampoId}
+                        testId="admin-editar-campo"
+                        preseleccionarDefecto={false}
+                      />
                       {date && (
                         <Button data-testid="guardarCambioFecha" className="w-full" disabled={guardandoPartido} onClick={() => void guardarNuevaFecha()}>
                           Guardar fecha
@@ -592,6 +606,8 @@ export default function Administracion() {
                         onClick={() => {
                           setCambiandoFecha((abierto) => !abierto);
                           setConfirmandoCancelacion(false);
+                          const actual = nextGameResponse.data[0]?.campo_id;
+                          setCampoId(actual != null ? Number(actual) : null);
                         }}
                       >
                         Cambiar fecha
@@ -627,6 +643,7 @@ export default function Administracion() {
                     No hay ningún partido programado
                   </p>
                   {selectorFecha}
+                  <SelectorCampoPartido value={campoId} onChange={setCampoId} onListo={() => setCampoListo(true)} testId="admin-crear-campo" />
                   {date ? (
                     <Button
                       data-testid="agregarPartido"

@@ -18,6 +18,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import FormularioCampo, { valoresCampoVacios, type FormularioCampoValores } from '@/components/FormularioCampo';
+import type { CampoGrupo } from '@/types/Campo';
 
 const selectClassName = 'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
@@ -55,6 +57,10 @@ export default function ConfiguracionGrupo() {
   const [nuevaCamiseta, setNuevaCamiseta] = useState('Nueva');
   const [modoColores, setModoColores] = useState<'con' | 'sin'>('con');
   const [camisetasPrevias, setCamisetasPrevias] = useState<CamisetaGrupo[] | null>(null);
+  const [campos, setCampos] = useState<CampoGrupo[]>([]);
+  const [campoDefectoId, setCampoDefectoId] = useState<number | null>(null);
+  const [nuevoCampo, setNuevoCampo] = useState<FormularioCampoValores>(valoresCampoVacios);
+  const [guardandoCampo, setGuardandoCampo] = useState(false);
 
   const cargar = useCallback(async () => {
     const response = await fetch('/api/grupos/configuracion', { cache: 'no-store' });
@@ -87,6 +93,8 @@ export default function ConfiguracionGrupo() {
     setCamisetasPrevias(null);
     setMiembros(Array.isArray(payload.miembros) ? payload.miembros : []);
     setTemporadas(Array.isArray(payload.temporadas) ? payload.temporadas : []);
+    setCampos(Array.isArray(payload.campos) ? payload.campos as CampoGrupo[] : []);
+    setCampoDefectoId(g.campo_defecto_id != null ? Number(g.campo_defecto_id) : null);
     setCargando(false);
   }, [router]);
 
@@ -266,6 +274,86 @@ export default function ConfiguracionGrupo() {
             </div>
             <Button type="submit" className="w-full" data-testid="guardarConfigGeneral">Guardar</Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle data-testid="tituloConfigCampo" className="text-base">Campo habitual</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div>
+            <Label htmlFor="configCampoDefecto">Campo por defecto</Label>
+            <select
+              id="configCampoDefecto"
+              data-testid="configCampoDefecto"
+              className={selectClassName}
+              value={campoDefectoId ?? ''}
+              onChange={(event) => setCampoDefectoId(event.target.value ? Number(event.target.value) : null)}
+            >
+              <option value="">Sin campo habitual</option>
+              {campos.map((campo) => (
+                <option key={campo.id} value={campo.id}>{campo.nombre}</option>
+              ))}
+            </select>
+          </div>
+          <Button
+            type="button"
+            className="w-full"
+            data-testid="guardarCampoDefecto"
+            onClick={() => {
+              void fetch('/api/grupos/configuracion', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ seccion: 'campo', campo_defecto_id: campoDefectoId }),
+              }).then(async (response) => {
+                if (!response.ok) {
+                  const payload = await response.json().catch(() => ({}));
+                  setError(typeof payload.error === 'string' ? payload.error : 'No se pudo guardar el campo habitual');
+                  return;
+                }
+                await recargar();
+              });
+            }}
+          >
+            Guardar campo habitual
+          </Button>
+          {campos.length > 0 ? (
+            <ul className="space-y-2" data-testid="listaCamposConfig">
+              {campos.map((campo) => (
+                <li key={campo.id} className="text-sm" data-testid={`campoConfig-${campo.id}`}>
+                  {campo.nombre}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p data-testid="configSinCampos" className="text-sm text-muted-foreground">Todavía no hay campos en este grupo.</p>
+          )}
+          <FormularioCampo
+            valores={nuevoCampo}
+            onChange={setNuevoCampo}
+            enviando={guardandoCampo}
+            textoEnviar="Añadir campo"
+            testIdPrefijo="configNuevoCampo"
+            onSubmit={() => {
+              setGuardandoCampo(true);
+              void fetch('/api/campos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(nuevoCampo),
+              }).then(async (response) => {
+                const payload = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                  setError(typeof payload.error === 'string' ? payload.error : 'No se pudo crear el campo');
+                  setGuardandoCampo(false);
+                  return;
+                }
+                setNuevoCampo(valoresCampoVacios());
+                setGuardandoCampo(false);
+                await cargar();
+              });
+            }}
+          />
         </CardContent>
       </Card>
 

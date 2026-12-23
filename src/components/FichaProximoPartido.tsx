@@ -27,6 +27,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { toast } from "sonner";
+import FilaCampoPartido from '@/components/FilaCampoPartido';
+import SelectorCampoPartido from '@/components/SelectorCampoPartido';
 
 export default function FichaProximoPartido({ cromo = 'pagina' }: { cromo?: 'pagina' | 'columna' }) {
   const router = useRouter();
@@ -73,6 +75,7 @@ export default function FichaProximoPartido({ cromo = 'pagina' }: { cromo?: 'pag
   const [editTime, setEditTime] = useState<string>("20:00");
   const [isEditingDate, setIsEditingDate] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editCampoId, setEditCampoId] = useState<number | null>(null);
 
   const handleEditDate = () => {
     if (apiResponse?.data.partido.fecha) {
@@ -85,6 +88,8 @@ export default function FichaProximoPartido({ cromo = 'pagina' }: { cromo?: 'pag
         `${String(u.hour()).padStart(2, "0")}:${String(u.minute()).padStart(2, "0")}`
       );
     }
+    const campoActual = apiResponse?.data.partido.campo_id;
+    setEditCampoId(campoActual != null ? Number(campoActual) : null);
     setIsEditingDate(true);
   };
 
@@ -98,6 +103,7 @@ export default function FichaProximoPartido({ cromo = 'pagina' }: { cromo?: 'pag
         body: JSON.stringify({
           id: apiResponse.data.partido.id,
           date: toLocalISOString(editDate),
+          campo_id: editCampoId,
         }),
       });
       if (!res.ok) throw new Error(await res.text());
@@ -158,7 +164,8 @@ export default function FichaProximoPartido({ cromo = 'pagina' }: { cromo?: 'pag
       { loading ? ( <SkeletonProximoPartidoCompleto/> )
           : apiResponse ? (
             <Card data-testid="proximo-partido-ficha" data-partido-id={apiResponse.data.partido.id}>
-              <CardContent className="pt-6">
+              <CardContent className="space-y-3 pt-6">
+                <FilaCampoPartido campo={apiResponse.data.partido.campo} />
                 <InscripcionPartido
                   partidoId={apiResponse.data.partido.id}
                   fecha={apiResponse.data.partido.fecha}
@@ -194,6 +201,14 @@ export default function FichaProximoPartido({ cromo = 'pagina' }: { cromo?: 'pag
                               locale={es}
                               initialFocus
                             />
+                            <div className="border-t p-3">
+                              <SelectorCampoPartido
+                                value={editCampoId}
+                                onChange={setEditCampoId}
+                                testId="editar-partido-campo"
+                                preseleccionarDefecto={false}
+                              />
+                            </div>
                             <div className="border-t p-3 flex items-center gap-2">
                               <label htmlFor="editPartidoHora" className="text-sm font-medium">Hora</label>
                               <Input
