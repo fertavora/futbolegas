@@ -20,6 +20,7 @@ import {
 } from '@/lib/crearGrupo';
 import { slugCandidatoDesdeNombre } from '@/lib/onboarding';
 import { textoCompartirGrupo } from '@/lib/enlaceGrupo';
+import { copiarEnlace } from '@/lib/copiarEnlace';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -165,7 +166,7 @@ export default function CrearGrupo() {
           if (causa instanceof DOMException && causa.name === 'AbortError') return;
         }
       }
-      await navigator.clipboard.writeText(url);
+      await copiarEnlace(url);
     };
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 overflow-y-auto p-4" data-testid="paginaGrupoCreado">
@@ -192,7 +193,7 @@ export default function CrearGrupo() {
                 variant="outline"
                 data-testid="botonCopiarInvitacionGrupo"
                 className="flex-1"
-                onClick={() => void navigator.clipboard.writeText(url)}
+                onClick={() => void copiarEnlace(url)}
               >
                 Copiar enlace
               </Button>

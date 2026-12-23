@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { copiarEnlace } from '@/lib/copiarEnlace';
 import {
   TEXTO_CONFIRMAR_CREAR,
   TEXTO_CONFIRMAR_REGENERAR,
@@ -28,15 +29,6 @@ import {
 } from '@/components/ui/dialog';
 
 type EstadoEnlace = 'activo' | 'sin_copia' | 'desactivado';
-
-async function copiarTexto(url: string) {
-  try {
-    await navigator.clipboard.writeText(url);
-    toast.success('Enlace copiado');
-  } catch {
-    toast.error('No se pudo copiar el enlace');
-  }
-}
 
 export function EnlaceGrupoAdmin({ mostrarPendientes = true }: { mostrarPendientes?: boolean }) {
   const [estado, setEstado] = useState<EstadoEnlace | null>(null);
@@ -94,7 +86,7 @@ export function EnlaceGrupoAdmin({ mostrarPendientes = true }: { mostrarPendient
         if (causa instanceof DOMException && causa.name === 'AbortError') return;
       }
     }
-    await copiarTexto(url);
+    await copiarEnlace(url);
   };
 
   const ejecutar = async (accion: 'regenerar' | 'desactivar' | 'crear') => {
@@ -154,7 +146,7 @@ export function EnlaceGrupoAdmin({ mostrarPendientes = true }: { mostrarPendient
                 <Button type="button" className="flex-1" data-testid="compartirEnlaceGrupo" onClick={() => void compartir()}>
                   Compartir enlace
                 </Button>
-                <Button type="button" variant="outline" className="flex-1" data-testid="copiarEnlaceInvitacion" onClick={() => url && void copiarTexto(url)}>
+                <Button type="button" variant="outline" className="flex-1" data-testid="copiarEnlaceInvitacion" onClick={() => url && void copiarEnlace(url)}>
                   Copiar enlace
                 </Button>
               </div>

@@ -106,6 +106,18 @@ test('un usuario nuevo se registra, crea un grupo y obtiene el enlace /unirme', 
     await expect(page.getByTestId('notaEnlacePlantilla'), 'Indica dónde recuperar el enlace').toBeVisible();
     await expect(onboarding.enlaceInvitacion, 'El enlace usa /unirme').toHaveValue(/\/unirme\/[A-Za-z0-9_-]+/);
     const enlace = await onboarding.enlaceInvitacion.inputValue();
+    await page.getByTestId('botonCopiarInvitacionGrupo').click();
+    await expect(page.getByText('Enlace copiado'), 'Copiar enlace avisa que se copió').toBeVisible();
+    const copiado = await page.evaluate(async () => {
+      try {
+        return await navigator.clipboard.readText();
+      } catch {
+        return null;
+      }
+    });
+    if (copiado !== null) {
+      expect(copiado, 'El enlace del grupo queda en el portapapeles').toBe(enlace);
+    }
     await onboarding.irAlGrupo.click();
     await expect(page, 'Entra al grupo creado').toHaveURL(/\/g\//);
     const slug = new URL(page.url()).pathname.split('/')[2];
