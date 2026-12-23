@@ -102,6 +102,8 @@ test('un usuario nuevo se registra, crea un grupo y obtiene el enlace /unirme', 
     await expect(page.getByTestId('parCamisetas-blanco-naranja'), 'Ofrece un par de camisetas').toBeVisible();
     await onboarding.crearGrupo.click();
     await expect(page.getByTestId('tituloGrupoCreado'), 'Confirma el alta').toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId('botonCompartirInvitacionGrupo'), 'El alta ofrece compartir el enlace').toBeVisible();
+    await expect(page.getByTestId('notaEnlacePlantilla'), 'Indica dónde recuperar el enlace').toBeVisible();
     await expect(onboarding.enlaceInvitacion, 'El enlace usa /unirme').toHaveValue(/\/unirme\/[A-Za-z0-9_-]+/);
     const enlace = await onboarding.enlaceInvitacion.inputValue();
     await onboarding.irAlGrupo.click();
@@ -218,6 +220,8 @@ test('un jugador con sesión se une por /unirme y un código pega el mismo enlac
     await test.step('con sesión el enlace une y entra al grupo', async () => {
       await aplicarSesion(page, jugador.email, jugador.password);
       await page.goto(`/unirme/${token}`);
+      await expect(page.getByTestId('botonUnirmeGrupo'), 'Con sesión pide confirmar la unión').toBeVisible();
+      await page.getByTestId('botonUnirmeGrupo').click();
       await expect(page, 'Tras unirse entra al grupo').toHaveURL(new RegExp(`/g/${grupo!.slug}`), { timeout: 20000 });
       await page.getByTestId('selectorGrupoMovil').click();
       await expect(page.getByTestId('hojaGrupos').getByTestId(`opcionGrupo-${grupo!.slug}`), 'El grupo unido aparece en el selector sin recargar').toBeVisible();

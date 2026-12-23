@@ -2,7 +2,6 @@ import { createHash, randomBytes } from 'crypto';
 import { expect, test, type Page } from '@playwright/test';
 import dayjs from '@/lib/dayjsConfig';
 import { nowInLeagueTimezone } from '@/lib/dateUtils';
-import { NOTA_COPIAR_ENLACE } from '@/lib/invitacionesAdmin';
 import { adminRest } from './helpers/adminRest';
 import { cuentaJugadorPrincipal, cuentaJugadorSinAdmin } from './helpers/cuentasJugador';
 import {
@@ -352,7 +351,7 @@ test('objeciones e invitaciones son solo de admin', { tag: '@smoke' }, async ({ 
     expect(invitaciones.status(), 'Un jugador no lee invitaciones').toBe(403);
     await irA(page, '/administracion/invitaciones');
     await expect(page, 'El jugador vuelve a su perfil').toHaveURL(/\/mi-perfil$/);
-    await expect(page.getByTestId('tabla-invitaciones'), 'El jugador no ve la tabla').toHaveCount(0);
+    await expect(page.getByTestId('bloqueInvitacionesGrupo'), 'El jugador no ve el enlace del grupo').toHaveCount(0);
   });
 });
 
@@ -430,53 +429,30 @@ test('el admin genera, copia y revoca una invitación', { tag: '@smoke' }, async
     await invitaciones.goto();
     await invitaciones.isReady();
 
-    await test.step('sin filas de la API la tabla dice que no hay pendientes', async () => {
-      await page.route('**/api/admin/invitaciones', async (route) => {
-        if (route.request().method() !== 'GET') {
-          await route.continue();
-          return;
-        }
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ data: [] }),
-        });
-      });
-      await invitaciones.goto();
-      await expect(invitaciones.vacio, 'El vacío es el texto acordado').toHaveText('No hay invitaciones pendientes');
-      await page.unroute('**/api/admin/invitaciones');
+    await test.step('la página enseña el enlace del grupo y no el selector antiguo', async () => {
+      await expect(invitaciones.selector, 'Ya no se elige Jugador nuevo').toHaveCount(0);
+      await expect(page.getByTestId('textoInvitacionesGrupo'), 'El bloque explica el enlace del grupo').toBeVisible();
     });
 
     let id = '';
-    await test.step('generar para el jugador creado deja la fila y el enlace', async () => {
+    await test.step('invitar a la ficha creada deja la fila pendiente', async () => {
+      const alta = await page.request.post('/api/admin/invitaciones', { data: { jugador_id: jugadorId } });
+      expect(alta.ok(), 'La invitación personal se crea').toBeTruthy();
+      const cuerpo = await alta.json() as { id: string; path: string };
+      expect(cuerpo.path, 'El enlace personal usa /unirme').toMatch(/^\/unirme\//);
+      id = cuerpo.id;
       await invitaciones.goto();
       await invitaciones.isReady();
-      await invitaciones.selector.click();
-      await invitaciones.opcionJugador(jugadorId).click();
-      const espera = page.waitForResponse((respuesta) => (
-        respuesta.url().includes('/api/admin/invitaciones') && respuesta.request().method() === 'POST'
-      ));
-      await invitaciones.generar.click();
-      const respuesta = await espera;
-      expect(respuesta.ok(), 'La invitación se crea').toBeTruthy();
-      const cuerpo = await respuesta.json() as { id: string; path: string };
-      id = cuerpo.id;
-      await expect(invitaciones.enlace, 'El enlace generado se puede leer').toHaveValue(new RegExp(`${cuerpo.path}$`));
       const fila = invitaciones.filaDe(id);
       await expect(fila.getByTestId('invitacion-jugador'), 'La fila nombra al jugador creado').toHaveText(`Invitado ${marca}`);
       await expect(fila.getByTestId('invitacion-estado'), 'La fila está pendiente').toContainText('Pendiente');
-      await expect(page.getByTestId('nota-enlace-invitacion'), 'La nota está sobre la tabla').toHaveText(NOTA_COPIAR_ENLACE);
-      await fila.getByTestId('copiarEnlaceInvitacion').click();
-      await expect.poll(
-        () => page.evaluate(() => navigator.clipboard.readText()),
-        { message: 'Copiar enlace deja la URL en el portapapeles' },
-      ).toContain(cuerpo.path);
+      await expect(page.getByTestId('tituloInvitacionesFichas'), 'Aparece el listado de fichas sin cuenta').toBeVisible();
     });
 
     await test.step('revocar quita la fila', async () => {
       const fila = invitaciones.filaDe(id);
       await fila.getByTestId('revocarInvitacion').click();
-      await expect(fila, 'La invitación revocada sale de la tabla').toHaveCount(0);
+      await expect(fila, 'La invitación revocada sale de la lista').toHaveCount(0);
       id = '';
     });
   } finally {
@@ -509,8 +485,6 @@ test('una invitación antigua solo se puede revocar', { tag: '@smoke' }, async (
     await invitaciones.isReady();
     const fila = invitaciones.filaDe(filaAlta.id);
     await expect(fila.getByTestId('invitacion-jugador'), 'La fila es la del jugador creado').toHaveText(`Antigua ${marca}`);
-    await expect(page.getByTestId('nota-enlace-invitacion'), 'La nota está sobre la tabla').toHaveText(NOTA_COPIAR_ENLACE);
-    await expect(fila.getByTestId('copiarEnlaceInvitacion'), 'Una invitación antigua no ofrece copiar').toHaveCount(0);
     await expect(fila.getByTestId('revocarInvitacion'), 'La invitación antigua se puede revocar').toBeVisible();
   } finally {
     await adminRest(`/rest/v1/invitaciones?id=eq.${filaAlta.id}`, { method: 'DELETE' });

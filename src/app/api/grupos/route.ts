@@ -50,6 +50,7 @@ export async function POST(request: Request) {
     p_camiseta2_nombre: camiseta2.nombre,
     p_camiseta2_color: camiseta2.color,
     p_token_hash: tokenHash,
+    p_token: token,
   });
 
   if (rpc.error) {

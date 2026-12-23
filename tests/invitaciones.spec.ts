@@ -151,7 +151,7 @@ test.describe('aviso en el navegador integrado', () => {
       const invitacion = await page.context().newPage();
       await invitacion.goto(`/invitacion/${token}`);
       await expect(invitacion.getByTestId('avisoWebView'), 'La invitación también avisa del navegador integrado').toBeVisible();
-      await expect(invitacion.getByTestId('tituloInvitacion'), 'Un token desconocido no es válido').toHaveText('Enlace no válido');
+      await expect(invitacion.getByTestId('tituloUnirme'), 'Un token desconocido no es válido').toHaveText('Enlace no válido');
       await invitacion.close();
     });
   });
@@ -162,12 +162,10 @@ test('los estados de la invitación se distinguen antes de abrir Google', async 
     const ficha = await crearFicha(`Invitado ${Date.now()}`);
     const { token, tokenHash } = await guardarInvitacion({ jugadorId: ficha.id, caducaEnMs: 2 * 24 * 60 * 60 * 1000 });
     await page.goto(`/invitacion/${token}`);
-    await expect(page.getByTestId('tituloInvitacion'), 'El título es el de una invitación personalizada').toHaveText('Te han invitado a Futbolegas');
-    await expect(page.getByTestId('fichaInvitacion'), 'La tarjeta nombra al jugador y su dorsal').toContainText(
-      `${ficha.nombre} (dorsal ${ficha.dorsal})`,
-    );
-    await expect(page.getByTestId('avisoNoEres'), 'Avisa si no eres esa persona').toContainText(ficha.nombre);
-    await expect(page.getByTestId('botonContinuarGoogle'), 'Hay botón de Google').toBeVisible();
+    await expect(page, 'La ruta antigua abre /unirme').toHaveURL(new RegExp(`/unirme/${token}`));
+    await expect(page.getByTestId('fichaInvitacionUnirme'), 'La tarjeta nombra la ficha y el grupo').toContainText(ficha.nombre);
+    await expect(page.getByTestId('botonRegistroUnirme'), 'Sin sesión invita a crear cuenta').toBeVisible();
+    await expect(page.getByTestId('botonLoginUnirme'), 'Sin sesión invita a iniciar sesión').toBeVisible();
     expect(await usada(tokenHash), 'Abrir la página no consume el enlace').toBe(false);
     await adminRest(`/rest/v1/jugadores?id=eq.${ficha.id}`, { method: 'DELETE' });
   });
@@ -175,32 +173,31 @@ test('los estados de la invitación se distinguen antes de abrir Google', async 
   await test.step('la genérica válida invita a crear la ficha', async () => {
     const { token } = await guardarInvitacion({ caducaEnMs: 2 * 24 * 60 * 60 * 1000 });
     await page.goto(`/invitacion/${token}`);
-    await expect(page.getByTestId('tituloInvitacion'), 'El título es el de una invitación genérica').toHaveText('Te han invitado a unirte a Futbolegas');
-    await expect(page.getByTestId('textoInvitacion'), 'Explica que se crea la ficha').toContainText('crear tu ficha de jugador');
-    await expect(page.getByTestId('botonContinuarGoogle'), 'Hay botón de Google').toBeVisible();
+    await expect(page, 'La invitación genérica antigua abre /unirme').toHaveURL(new RegExp(`/unirme/${token}`));
+    await expect(page.getByTestId('tituloUnirme'), 'La tarjeta muestra el grupo').toBeVisible();
+    await expect(page.getByTestId('botonRegistroUnirme'), 'Sin sesión invita a crear cuenta').toBeVisible();
   });
 
   await test.step('una caducada ofrece volver al inicio', async () => {
     const { token } = await guardarInvitacion({ caducaEnMs: -60 * 1000 });
     await page.goto(`/invitacion/${token}`);
-    await expect(page.getByTestId('tituloInvitacion'), 'El título dice que caducó').toHaveText('Este enlace ha caducado');
-    await expect(page.getByTestId('botonIrInicio'), 'El botón principal vuelve al inicio').toBeVisible();
-    await expect(page.getByTestId('botonContinuarGoogle'), 'No se puede continuar con Google').toHaveCount(0);
+    await expect(page.getByTestId('tituloUnirme'), 'El título dice que caducó').toHaveText('Este enlace ha caducado');
+    await expect(page.getByTestId('botonIrInicioUnirme'), 'El botón principal vuelve al inicio').toBeVisible();
+    await expect(page.getByTestId('botonRegistroUnirme'), 'No se puede crear cuenta con un enlace caducado').toHaveCount(0);
   });
 
   await test.step('una ya usada ofrece entrar y volver al inicio', async () => {
     const { token } = await guardarInvitacion({ caducaEnMs: 60 * 60 * 1000, usada: true });
     await page.goto(`/invitacion/${token}`);
-    await expect(page.getByTestId('tituloInvitacion'), 'El título dice que ya se usó').toHaveText('Este enlace ya se ha utilizado');
-    await expect(page.getByTestId('botonIrEntrar'), 'El botón principal va a entrar').toHaveAttribute('href', '/acceso-jugadores');
-    await expect(page.getByTestId('botonIrInicio'), 'El botón secundario va al inicio').toBeVisible();
+    await expect(page.getByTestId('tituloUnirme'), 'El título dice que ya se usó').toHaveText('Este enlace ya se ha utilizado');
+    await expect(page.getByTestId('botonIrInicioUnirme'), 'Se puede volver al inicio').toBeVisible();
   });
 
   await test.step('un token desconocido no es válido', async () => {
     const { token } = tokenNuevo();
     await page.goto(`/invitacion/${token}`);
-    await expect(page.getByTestId('tituloInvitacion'), 'El título dice que el enlace no es válido').toHaveText('Enlace no válido');
-    await expect(page.getByTestId('botonIrEntrar'), 'Se puede ir a entrar').toBeVisible();
+    await expect(page.getByTestId('tituloUnirme'), 'El título dice que el enlace no es válido').toHaveText('Enlace no válido');
+    await expect(page.getByTestId('botonIrInicioUnirme'), 'Se puede volver al inicio').toBeVisible();
   });
 });
 
@@ -220,10 +217,8 @@ test('una sesión ya vinculada no consume el enlace', async ({ page }) => {
     const ficha = await adminRest('/rest/v1/jugadores?select=nombre&user_id=not.is.null&order=id.asc&limit=1');
     const filas = await ficha.json() as { nombre: string }[];
     await page.goto(`/invitacion/${token}`);
-    await expect(page.getByTestId('tituloInvitacion'), 'Avisa de la cuenta ya vinculada').toContainText(filas[0].nombre);
-    await expect(page.getByTestId('botonIrInicio'), 'Puede volver al inicio').toBeVisible();
-    await expect(page.getByTestId('botonContinuarGoogle'), 'No vuelve a lanzar Google').toHaveCount(0);
-    expect(await usada(tokenHash), 'El enlace sigue libre').toBe(false);
+    await expect(page.getByTestId('botonUnirmeGrupo').or(page.getByTestId('botonIrAlGrupoUnirme')), 'Con cuenta ofrece unirse o ir al grupo').toBeVisible();
+    expect(await usada(tokenHash), 'Abrir el enlace no lo consume').toBe(false);
   });
 });
 
@@ -266,11 +261,12 @@ test.describe.serial('consumo y rechazo con la cuenta sin ficha', () => {
     await test.step('la cuenta de prueba consume el enlace y conserva el nombre de la ficha', async () => {
       await page.goto(`/invitacion/${token}`);
       await acceso.entrar(cuenta.email, cuenta.password);
-      await page.waitForURL((url) => url.pathname !== `/invitacion/${token}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForURL((url) => url.pathname.startsWith('/unirme/'), { waitUntil: 'domcontentloaded' });
+      await expect(page.getByTestId('botonUnirmeGrupo'), 'Tras entrar pide unirse').toBeVisible();
+      await page.getByTestId('botonUnirmeGrupo').click();
+      await page.waitForURL((url) => url.pathname.startsWith('/g/'), { waitUntil: 'domcontentloaded' });
       await esperarSesionAsentada(page);
-      if (new URL(page.url()).pathname !== '/mi-perfil') {
-        await page.goto('/mi-perfil');
-      }
+      await page.goto('/mi-perfil');
       await expect(page.getByTestId('perfilNombre'), 'Sigue el nombre de la ficha invitada').toHaveValue(ficha.nombre);
       expect(await usada(tokenHash), 'El enlace queda usado').toBe(true);
     });
@@ -290,10 +286,13 @@ test.describe.serial('consumo y rechazo con la cuenta sin ficha', () => {
       const preparada = await page.request.post('/api/auth/invitacion', { data: { token } });
       expect(preparada.ok(), 'El token queda en una cookie').toBeTruthy();
       await page.goto('/auth/callback?prueba=1');
-      await page.waitForURL((url) => url.pathname === '/mi-perfil' || url.pathname.endsWith('/mi-perfil'), { waitUntil: 'domcontentloaded' });
+      await page.waitForURL((url) => url.pathname.startsWith('/unirme/'), { waitUntil: 'domcontentloaded' });
+      await page.getByTestId('botonUnirmeGrupo').click();
+      await page.waitForURL((url) => url.pathname.startsWith('/g/'), { waitUntil: 'domcontentloaded' });
+      expect(await usada(tokenHash), 'El enlace genérico queda usado').toBe(true);
+      await page.goto('/mi-perfil');
       await expect(page.getByTestId('perfilNombre'), 'El nombre sale de la cuenta').toHaveValue(nombreCuentaNueva());
       await expect(page.getByTestId('bannerPosicionPrincipal'), 'Falta la posición principal').toBeVisible();
-      expect(await usada(tokenHash), 'El enlace genérico queda usado').toBe(true);
     });
 
     await test.step('el nombre prellenado se puede editar', async () => {
@@ -318,14 +317,14 @@ test.describe.serial('consumo y rechazo con la cuenta sin ficha', () => {
 
     try {
       await test.step('el canje vincula la ficha creada por el test', async () => {
-        await page.goto(`/invitacion/${token}`);
-        await acceso.entrar(cuenta.email, cuenta.password);
-        await page.waitForURL((url) => url.pathname !== `/invitacion/${token}`, { waitUntil: 'domcontentloaded' });
-        await esperarSesionAsentada(page);
-        if (new URL(page.url()).pathname !== '/mi-perfil') {
-          await page.goto('/mi-perfil');
-        }
-        await expect(page.getByTestId('perfilNombre'), 'El perfil muestra el nombre de la ficha canjeada').toHaveValue(ficha.nombre);
+      await page.goto(`/invitacion/${token}`);
+      await acceso.entrar(cuenta.email, cuenta.password);
+      await page.waitForURL((url) => url.pathname.startsWith('/unirme/'), { waitUntil: 'domcontentloaded' });
+      await page.getByTestId('botonUnirmeGrupo').click();
+      await page.waitForURL((url) => url.pathname.startsWith('/g/'), { waitUntil: 'domcontentloaded' });
+      await esperarSesionAsentada(page);
+      await page.goto('/mi-perfil');
+      await expect(page.getByTestId('perfilNombre'), 'El perfil muestra el nombre de la ficha canjeada').toHaveValue(ficha.nombre);
         expect(await usada(tokenHash), 'El enlace queda usado').toBe(true);
       });
 
@@ -356,9 +355,9 @@ test('el admin genera un enlace genérico y otro de una ficha sin cuenta', async
     await admin.tabPlantilla.click();
   });
 
-  await test.step('el enlace genérico se puede copiar', async () => {
-    await admin.buttonInvitacionGenerica.click();
-    await expect(admin.enlaceInvitacion, 'Aparece el enlace genérico').toHaveValue(/\/invitacion\/.+/);
+  await test.step('plantilla muestra el enlace del grupo y no el genérico antiguo', async () => {
+    await expect(page.getByTestId('generarInvitacionGenerica'), 'Ya no se genera el enlace de un jugador nuevo').toHaveCount(0);
+    await expect(page.getByTestId('bloqueInvitacionesGrupo'), 'El bloque del enlace del grupo está en plantilla').toBeVisible();
   });
 
   await test.step('una ficha sin cuenta recibe su propio enlace', async () => {
@@ -376,7 +375,7 @@ test('el admin genera un enlace genérico y otro de una ficha sin cuenta', async
     await admin.tabPlantilla.click();
     const fila = page.getByTestId('filaJugadorAdmin').filter({ hasText: fichaSinCuenta.nombre }).first();
     await fila.getByTestId('generarInvitacionJugador').click();
-    await expect(admin.enlaceInvitacion, 'El enlace personalizado sustituye al anterior').toHaveValue(/\/invitacion\/.+/);
+    await expect(page.getByTestId('enlaceInvitacionPersonal'), 'El enlace personal usa /unirme').toHaveValue(/\/unirme\/.+/);
     await expect(fila.getByTestId('cuentaVinculada'), 'Generar el enlace no vincula la cuenta').toHaveCount(0);
   });
 });

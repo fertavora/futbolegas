@@ -19,6 +19,7 @@ import {
   parseCupoTitulares,
 } from '@/lib/crearGrupo';
 import { slugCandidatoDesdeNombre } from '@/lib/onboarding';
+import { textoCompartirGrupo } from '@/lib/enlaceGrupo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -154,6 +155,18 @@ export default function CrearGrupo() {
 
   if (listo) {
     const url = typeof window !== 'undefined' ? `${window.location.origin}${listo.invitacion}` : listo.invitacion;
+    const compartir = async () => {
+      const texto = textoCompartirGrupo(nombre.trim() || 'el grupo', url);
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ text: texto });
+          return;
+        } catch (causa) {
+          if (causa instanceof DOMException && causa.name === 'AbortError') return;
+        }
+      }
+      await navigator.clipboard.writeText(url);
+    };
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 overflow-y-auto p-4" data-testid="paginaGrupoCreado">
         <Card>
@@ -161,16 +174,32 @@ export default function CrearGrupo() {
             <CardTitle data-testid="tituloGrupoCreado" className="font-poppins text-lg">Grupo creado</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">Copia este enlace y pégalo en WhatsApp para invitar al grupo.</p>
+            <p data-testid="textoGrupoCreado" className="text-sm text-muted-foreground">
+              Comparte este enlace con quien quieras invitar. Sirve tanto si ya tiene cuenta como si todavía no la tiene.
+            </p>
             <Input data-testid="enlaceInvitacionGrupo" readOnly value={url} />
-            <Button
-              type="button"
-              data-testid="botonCopiarInvitacionGrupo"
-              className="w-full"
-              onClick={() => void navigator.clipboard.writeText(url)}
-            >
-              Copiar enlace
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                data-testid="botonCompartirInvitacionGrupo"
+                className="flex-1"
+                onClick={() => void compartir()}
+              >
+                Compartir enlace
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                data-testid="botonCopiarInvitacionGrupo"
+                className="flex-1"
+                onClick={() => void navigator.clipboard.writeText(url)}
+              >
+                Copiar enlace
+              </Button>
+            </div>
+            <p data-testid="notaEnlacePlantilla" className="text-sm text-muted-foreground">
+              Lo encontrarás siempre en Plantilla, en Invitaciones.
+            </p>
             <Button
               type="button"
               data-testid="botonIrAlGrupo"

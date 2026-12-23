@@ -33,6 +33,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import dayjs from '@/lib/dayjsConfig';
 import { toast } from 'sonner';
 import { BannerObjeciones, ListaObjeciones, type ObjecionAdmin } from '@/components/ObjecionesNivelAdmin';
+import { EnlaceGrupoAdmin } from '@/components/EnlaceGrupoAdmin';
 import { etiquetaNivel } from '@/lib/objecionesNivel';
 
 type FichaAdmin = {
@@ -719,31 +720,16 @@ export default function Administracion() {
               </Button>
             </form>
 
-            <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
-              <h2 data-testid="tituloInvitaciones" className="font-poppins text-base font-bold text-foreground">Invitaciones</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                El enlace es de un solo uso y caduca a los 7 días. Compártelo por el canal que uses con el jugador.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                data-testid="generarInvitacionGenerica"
-                className="mt-3 w-full"
-                disabled={generandoInvitacion !== null}
-                onClick={() => void generarInvitacion(null)}
-              >
-                Generar enlace para un jugador nuevo
-              </Button>
-              {enlaceInvitacion ? (
-                <div className="mt-3 space-y-2">
-                  <Label htmlFor="enlaceInvitacion" className="text-foreground">Enlace</Label>
-                  <Input id="enlaceInvitacion" data-testid="enlaceInvitacion" readOnly value={enlaceInvitacion} />
-                  <Button type="button" data-testid="copiarEnlaceInvitacion" className="w-full" onClick={() => void copiarEnlace()}>
-                    Copiar enlace
-                  </Button>
-                </div>
-              ) : null}
-            </section>
+            <EnlaceGrupoAdmin />
+            {enlaceInvitacion ? (
+              <div className="space-y-2 rounded-xl border border-border bg-card p-4 shadow-sm">
+                <Label htmlFor="enlaceInvitacionPersonal" className="text-foreground">Enlace de la ficha</Label>
+                <Input id="enlaceInvitacionPersonal" data-testid="enlaceInvitacionPersonal" readOnly value={enlaceInvitacion} />
+                <Button type="button" data-testid="copiarEnlaceInvitacionPersonal" className="w-full" onClick={() => void copiarEnlace()}>
+                  Copiar enlace
+                </Button>
+              </div>
+            ) : null}
 
             <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
               <h2 className="font-poppins text-base font-bold text-foreground">Editar jugador</h2>

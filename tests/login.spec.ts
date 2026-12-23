@@ -83,7 +83,7 @@ test('Login válido', async ({ homePage }) => {
     await expect(administracion.inputNuevoJugadorDorsal, 'El campo dorsal de jugador debe ser visible').toBeVisible();
     await expect(homePage.page.getByTestId('nuevoJugadorTelefono'), 'El alta no pide teléfono').toHaveCount(0);
     await expect(administracion.buttonGuardarNuevoJugador, 'El botón añadir jugador debe ser visible').toBeVisible();
-    await expect(administracion.buttonInvitacionGenerica, 'Se puede generar un enlace de invitación').toBeVisible();
+    await expect(homePage.page.getByTestId('bloqueInvitacionesGrupo'), 'Plantilla muestra el enlace del grupo').toBeVisible();
     await expect(administracion.inputBuscarJugador, 'La búsqueda de jugadores debe ser visible').toBeVisible();
   });
 

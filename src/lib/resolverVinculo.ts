@@ -1,6 +1,5 @@
 import type { User } from '@supabase/supabase-js';
 import { destinoTrasLogin, esPrimerAcceso, faltaPosicionPrincipal, META_YA_ACCEDIO } from '@/lib/destinoLogin';
-import { leerConsumoInvitacion } from '@/lib/invitacion';
 import { usuarioEsSuperAdmin, type SessionOk } from '@/lib/authSession';
 import { destinoTrasFicha } from '@/lib/onboarding';
 
@@ -73,38 +72,18 @@ export async function resolverVinculo(
     };
   }
 
-  if (propio.data) {
-    if (next && next.startsWith('/unirme/')) {
-      return { accion: 'redirigir', ruta: next };
-    }
-    return { accion: 'redirigir', ruta: await destinoJugador(supabase, user, propio.data.posicion_principal, next) };
+  const destinoUnirme = next && next.startsWith('/unirme/')
+    ? next
+    : token
+      ? `/unirme/${token}`
+      : null;
+
+  if (destinoUnirme) {
+    return { accion: 'redirigir', ruta: destinoUnirme };
   }
 
-  if (token) {
-    const { data, error } = await supabase.rpc('consumir_invitacion', { p_token: token });
-    if (error) {
-      console.error(error.message);
-    }
-    const consumo = leerConsumoInvitacion(data);
-    if (consumo?.ok && consumo.codigo === 'generica') {
-      await marcarAcceso(supabase);
-      return { accion: 'redirigir', ruta: '/mi-perfil' };
-    }
-    if (consumo?.ok) {
-      const fresco = await fichaPropia(supabase, user.id);
-      return {
-        accion: 'redirigir',
-        ruta: await destinoJugador(supabase, user, fresco.data?.posicion_principal, next),
-      };
-    }
-
-    const despues = await fichaPropia(supabase, user.id);
-    if (despues.data) {
-      return {
-        accion: 'redirigir',
-        ruta: await destinoJugador(supabase, user, despues.data.posicion_principal, next),
-      };
-    }
+  if (propio.data) {
+    return { accion: 'redirigir', ruta: await destinoJugador(supabase, user, propio.data.posicion_principal, next) };
   }
 
   const unirme = next && next.startsWith('/unirme/') ? next.slice('/unirme/'.length) : null;
