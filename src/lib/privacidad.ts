@@ -11,6 +11,7 @@ export function esRutaPublicaSinSesion(pathname: string): boolean {
   }
   if (pathname === '/auth' || pathname.startsWith('/auth/')) return true;
   if (pathname === '/api/auth' || pathname.startsWith('/api/auth/')) return true;
+  if (pathname === '/demo' || pathname.startsWith('/demo/')) return true;
   if (pathname.startsWith('/invitacion/')) return true;
   if (pathname === '/api/dev/log-error') return true;
   return false;

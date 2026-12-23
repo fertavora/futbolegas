@@ -16,6 +16,7 @@ tests
 supabase
 docs
 scripts
+web
 *.md
 .env
 .env.*

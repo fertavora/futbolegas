@@ -13,6 +13,16 @@ yarn dev
 
 `yarn dev` ejecuta `next dev -p 6300`. La app queda en http://localhost:6300.
 
+La web comercial vive en `web/` y es un Next.js aparte, sin claves de Supabase:
+
+```bash
+cd web
+yarn install
+yarn dev
+```
+
+Queda en http://localhost:6301. `Ver la demo` abre `/demo` en la web, y esa ruta redirige a `DEMO_URL` (por defecto `http://localhost:6300/demo`). `Empezar` usa `APP_INICIO_URL` (por defecto `http://localhost:6300/acceso-jugadores`). En la app, `/demo` entra con la cuenta de demostración del seed y muestra un grupo de ejemplo.
+
 ## Base de datos local y usuarios de prueba
 
 El stack local usa `project_id = "futbolegas"` y puertos **55421–55429**, distintos de otra instancia de Supabase en la misma máquina. Kong escucha en **55421**. Studio, tras `yarn supabase:studio`, queda en http://localhost:55423.

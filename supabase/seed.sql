@@ -360,10 +360,12 @@ WHERE user_id IN (
   SELECT id FROM auth.users
   WHERE email ~ '^jugador([1-9]|1[0-9]|20)@futbolegas\.com$'
      OR email = 'superadmin@futbolegas.com'
+     OR email = 'demo@futbolegas.com'
 );
 DELETE FROM auth.users
 WHERE email ~ '^jugador([1-9]|1[0-9]|20)@futbolegas\.com$'
-   OR email = 'superadmin@futbolegas.com';
+   OR email = 'superadmin@futbolegas.com'
+   OR email = 'demo@futbolegas.com';
 
 DO $$
 DECLARE
@@ -506,6 +508,84 @@ BEGIN
 
   INSERT INTO public.superadmins (user_id) VALUES (uid)
   ON CONFLICT (user_id) DO NOTHING;
+
+  -- Cuenta de demostración: solo el grupo de ejemplo Ex-compis Uni.
+  -- No es superadmin y no entra en Compis Trabajo ni en grupos reales.
+  uid := 'f0000000-0000-4000-8000-000000000021'::uuid;
+  correo := 'demo@futbolegas.com';
+
+  INSERT INTO public.jugadores (nombre, dorsal, avatar_image, posicion_principal, posicion_alternativa, nivel)
+  VALUES ('Cuenta Demo', 21, NULL, 'mediocampista', NULL, 'federado');
+
+  INSERT INTO auth.users (
+    instance_id,
+    id,
+    aud,
+    role,
+    email,
+    encrypted_password,
+    email_confirmed_at,
+    raw_app_meta_data,
+    raw_user_meta_data,
+    created_at,
+    updated_at,
+    confirmation_token,
+    email_change,
+    email_change_token_new,
+    recovery_token
+  ) VALUES (
+    '00000000-0000-0000-0000-000000000000',
+    uid,
+    'authenticated',
+    'authenticated',
+    correo,
+    extensions.crypt('password123', extensions.gen_salt('bf')),
+    NOW(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    jsonb_build_object('email_verified', true, 'ya_accedio', true),
+    NOW(),
+    NOW(),
+    '',
+    '',
+    '',
+    ''
+  );
+
+  INSERT INTO auth.identities (
+    id,
+    user_id,
+    identity_data,
+    provider,
+    provider_id,
+    last_sign_in_at,
+    created_at,
+    updated_at
+  ) VALUES (
+    uid,
+    uid,
+    jsonb_build_object(
+      'sub', uid::text,
+      'email', correo,
+      'email_verified', true,
+      'phone_verified', false
+    ),
+    'email',
+    uid::text,
+    NOW(),
+    NOW(),
+    NOW()
+  );
+
+  UPDATE public.jugadores
+  SET user_id = uid
+  WHERE nombre = 'Cuenta Demo' AND dorsal = 21;
+
+  INSERT INTO public.grupo_miembros (grupo_id, jugador_id, rol, dorsal, nivel, activo)
+  SELECT g.id, j.id, 'jugador', 21, 'federado', true
+  FROM public.grupos g
+  CROSS JOIN public.jugadores j
+  WHERE g.slug = 'ex-compis-uni'
+    AND j.user_id = uid;
 END $$;
 
 -- es_admin exige cuenta vinculada. jugador1 y jugador2 administran un grupo cada uno.
