@@ -128,7 +128,7 @@ test('el admin crea un campo, lo asigna a un partido y abre el mapa', { tag: '@s
       const href = await campo.comoLlegar.getAttribute('href');
       expect(href, 'Cómo llegar abre indicaciones de Google Maps').toMatch(/^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=/);
       await campo.copiar.click();
-      await expect(page.getByText('Enlace copiado'), 'Copiar dirección usa el toast de copiar enlace').toBeVisible();
+      await expect(page.getByText('Dirección copiada'), 'Copiar dirección avisa que se copió').toBeVisible();
       await expect(campo.notas, 'Las notas prácticas se muestran').toHaveText('Césped artificial');
     });
   } finally {

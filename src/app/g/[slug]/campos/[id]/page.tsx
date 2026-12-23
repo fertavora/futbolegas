@@ -2,7 +2,7 @@
 
 import { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { copiarEnlace } from '@/lib/copiarEnlace';
+import { copiarDireccion } from '@/lib/copiarEnlace';
 import { urlComoLlegar, urlMapaEmbebido } from '@/lib/camposGrupo';
 import { hrefGrupo } from '@/lib/grupo';
 import { useGrupo } from '@/components/GrupoContexto';
@@ -104,7 +104,7 @@ export default function CampoDetallePage({ params }: { params: Promise<{ slug: s
               variant="outline"
               className="w-full"
               data-testid="copiarDireccionCampo"
-              onClick={() => void copiarEnlace(campo.direccion ?? '')}
+              onClick={() => void copiarDireccion(campo.direccion ?? '')}
             >
               Copiar dirección
             </Button>
