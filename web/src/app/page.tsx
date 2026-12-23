@@ -1,29 +1,28 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { Acciones } from '@/components/Acciones';
-import { Captura } from '@/components/Captura';
-import { urlInicioApp } from '@/lib/urls';
+import { BotonCrearGrupo, BotonVerDemo } from '@/components/Botones';
+import { Movil } from '@/components/Movil';
 
 const FUNCIONES = [
   {
     titulo: 'Crea el grupo',
     texto: 'Configura el día, la hora y las camisetas. El grupo queda listo para convocar.',
-    captura: '/capturas/crear-grupo.svg',
+    captura: '/capturas/crear-grupo.png',
     alt: 'Pantalla para crear un grupo y configurar día, hora y camisetas',
     testId: 'capturaCrearGrupo',
   },
   {
-    titulo: 'Invita jugadores',
-    texto: 'Comparte el enlace del grupo. Cada persona entra con su cuenta y se une.',
+    titulo: 'Invita a tus jugadores',
+    texto: 'Comparte el enlace reutilizable del grupo. Cada persona entra con su cuenta y se une.',
     captura: '/capturas/invitar.png',
-    alt: 'Pantalla para invitar jugadores al grupo',
+    alt: 'Pantalla con el enlace reutilizable para invitar jugadores',
     testId: 'capturaInvitar',
   },
   {
     titulo: 'Partidos y equipos',
     texto: 'Los jugadores se apuntan y el grupo arma los equipos del próximo partido.',
     captura: '/capturas/proximo-partido.png',
-    alt: 'Pantalla del próximo partido con inscripción y equipos',
+    alt: 'Pantalla del próximo partido con jugadores apuntados',
     testId: 'capturaPartidos',
   },
   {
@@ -65,137 +64,154 @@ const PREGUNTAS = [
 ] as const;
 
 export default function InicioComercial() {
-  const inicio = urlInicioApp();
-
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <div className="min-h-screen bg-fondo text-tinta">
+      <header className="sticky top-0 z-20 bg-verde-oscuro text-white">
+        <div className="mx-auto flex h-[72px] max-w-sitio items-center justify-between gap-4 px-4">
           <a href="#inicio" data-testid="logoWeb" className="flex min-w-0 items-center gap-2">
             <Image src="/futbolegas-logo.png" alt="Futbolegas" width={36} height={36} className="rounded-full" priority />
             <span className="truncate font-poppins text-sm font-bold uppercase tracking-wide">Futbolegas</span>
           </a>
-          <nav className="flex flex-wrap items-center gap-3 text-sm" aria-label="Secciones">
-            <a href="#funciones" data-testid="enlaceFunciones" className="text-muted-foreground hover:text-foreground">Funciones</a>
-            <a href="#como-funciona" data-testid="enlaceComoFunciona" className="text-muted-foreground hover:text-foreground">Cómo funciona</a>
-            <a href="#preguntas" data-testid="enlacePreguntas" className="text-muted-foreground hover:text-foreground">Preguntas</a>
+          <nav className="hidden items-center gap-6 text-sm md:flex" aria-label="Secciones">
+            <a href="#funciones" data-testid="enlaceFunciones" className="text-white/80 hover:text-white">Funciones</a>
+            <a href="#como-funciona" data-testid="enlaceComoFunciona" className="text-white/80 hover:text-white">Cómo funciona</a>
+            <a href="#preguntas" data-testid="enlacePreguntas" className="text-white/80 hover:text-white">Preguntas</a>
           </nav>
-          <Acciones compacta />
+          <div className="flex items-center gap-2">
+            <BotonVerDemo testId="botonVerDemoCabecera" className="hidden md:inline-flex" />
+            <BotonCrearGrupo testId="botonCrearGrupoCabecera" />
+          </div>
         </div>
       </header>
 
       <main>
-        <section id="inicio" data-testid="seccionPortada" className="mx-auto grid max-w-5xl gap-8 px-4 py-10 md:grid-cols-2 md:items-center">
-          <div className="flex flex-col gap-5">
-            <h1 data-testid="tituloPortada" className="text-3xl leading-tight md:text-5xl">
-              Organiza tu grupo de fútbol
-            </h1>
-            <p data-testid="subtituloPortada" className="text-base text-muted-foreground md:text-lg">
-              Partidos, inscripciones, equipos y clasificación en un solo sitio.
-            </p>
-            <Acciones />
+        <section id="inicio" data-testid="seccionPortada" className="bg-verde-oscuro text-white">
+          <div className="mx-auto grid max-w-sitio gap-10 px-4 py-12 md:grid-cols-2 md:items-center md:py-16">
+            <div className="flex flex-col gap-5">
+              <p data-testid="etiquetaPortada" className="w-fit rounded-full bg-white/10 px-3 py-1 text-sm text-dorado">
+                Para grupos de fútbol
+              </p>
+              <h1 data-testid="tituloPortada" className="text-4xl leading-tight md:text-5xl">
+                Organiza tu grupo de fútbol
+              </h1>
+              <p data-testid="subtituloPortada" className="max-w-xl text-base text-white/80 md:text-lg">
+                Partidos, inscripciones, equipos y clasificación en un solo sitio. Desde el móvil, sin instalar nada.
+              </p>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <BotonVerDemo testId="botonVerDemo" />
+                <BotonCrearGrupo testId="botonCrearGrupo" />
+              </div>
+              <p data-testid="notaDemoPortada" className="text-sm text-white/70">
+                La demo abre un grupo de ejemplo. No hace falta cuenta.
+              </p>
+            </div>
+            <div className="relative mx-auto hidden h-[540px] w-full max-w-[460px] md:block" data-testid="portadaMoviles">
+              <Movil
+                src="/capturas/proximo-partido.png"
+                alt="Captura del próximo partido en el móvil"
+                testId="capturaPortada"
+                className="absolute left-0 top-10"
+              />
+              <Movil
+                src="/capturas/clasificacion.png"
+                alt="Captura de la clasificación en el móvil"
+                testId="capturaPortadaClasificacion"
+                className="absolute right-0 top-0"
+              />
+            </div>
+            <div className="md:hidden">
+              <Movil
+                src="/capturas/proximo-partido.png"
+                alt="Captura del próximo partido en el móvil"
+                testId="capturaPortadaMovil"
+              />
+            </div>
           </div>
-          <Captura
-            src="/capturas/proximo-partido.png"
-            alt="Captura del próximo partido en el móvil"
-            testId="capturaPortada"
-          />
         </section>
 
-        <section id="funciones" data-testid="seccionFunciones" className="border-t border-border bg-muted/40">
-          <div className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-12">
-            <h2 className="text-2xl">Funciones</h2>
-            <div className="grid gap-8 md:grid-cols-2">
-              {FUNCIONES.map((funcion) => (
-                <article key={funcion.titulo} className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4">
-                  <h3 className="text-lg">{funcion.titulo}</h3>
-                  <p className="text-sm text-muted-foreground">{funcion.texto}</p>
-                  <Captura src={funcion.captura} alt={funcion.alt} testId={funcion.testId} />
+        <section id="funciones" data-testid="seccionFunciones" className="bg-white">
+          <div className="mx-auto flex max-w-sitio flex-col gap-12 px-4 py-16">
+            <h2 className="text-3xl">Todo el grupo, en el mismo sitio</h2>
+            {FUNCIONES.map((funcion, indice) => {
+              const invertida = indice % 2 === 1;
+              return (
+                <article
+                  key={funcion.titulo}
+                  className={`grid items-center gap-8 md:grid-cols-2 ${invertida ? 'md:[&>*:first-child]:order-2' : ''}`}
+                >
+                  <div className="flex flex-col gap-3">
+                    <h3 className="text-2xl">{funcion.titulo}</h3>
+                    <p className="text-secundario">{funcion.texto}</p>
+                  </div>
+                  <div className="rounded-[24px] bg-panel px-6 py-8">
+                    <Movil src={funcion.captura} alt={funcion.alt} testId={funcion.testId} />
+                  </div>
                 </article>
+              );
+            })}
+          </div>
+        </section>
+
+        <section id="como-funciona" data-testid="seccionComoFunciona" className="bg-fondo">
+          <div className="mx-auto max-w-sitio px-4 py-16">
+            <h2 className="text-3xl">En tres pasos estáis jugando</h2>
+            <ol className="mt-8 grid gap-4 md:grid-cols-3">
+              {PASOS.map((paso, indice) => (
+                <li key={paso.titulo} className="rounded-[16px] bg-white p-6 shadow-sm">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-verde text-sm font-bold text-white">
+                    {indice + 1}
+                  </span>
+                  <h3 className="mt-4 text-xl">{paso.titulo}</h3>
+                  <p className="mt-2 text-sm text-secundario">{paso.texto}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section id="demo" data-testid="seccionDemo" className="bg-verde-oscuro text-white">
+          <div className="mx-auto flex max-w-sitio flex-col items-start gap-5 px-4 py-16">
+            <h2 className="text-3xl">Míralo antes de crear tu grupo</h2>
+            <p className="max-w-2xl text-white/80">
+              Entra en un grupo de ejemplo y recorre partidos, plantilla y clasificación.
+            </p>
+            <BotonVerDemo testId="botonVerDemoSeccion" />
+          </div>
+        </section>
+
+        <section id="preguntas" data-testid="seccionPreguntas" className="bg-white">
+          <div className="mx-auto max-w-sitio px-4 py-16">
+            <h2 className="text-3xl">Antes de empezar</h2>
+            <div className="mt-8 flex flex-col gap-3">
+              {PREGUNTAS.map((item) => (
+                <details key={item.pregunta} className="rounded-[12px] border border-[#E4E4E7] bg-fondo p-4">
+                  <summary className="cursor-pointer font-medium">{item.pregunta}</summary>
+                  <p className="mt-2 text-sm text-secundario">{item.respuesta}</p>
+                </details>
               ))}
             </div>
           </div>
         </section>
 
-        <section id="como-funciona" data-testid="seccionComoFunciona" className="mx-auto max-w-5xl px-4 py-12">
-          <h2 className="text-2xl">Cómo funciona</h2>
-          <ol className="mt-6 grid gap-4 md:grid-cols-3">
-            {PASOS.map((paso, indice) => (
-              <li key={paso.titulo} className="rounded-lg border border-border p-4">
-                <p className="text-sm font-medium text-muted-foreground">Paso {indice + 1}</p>
-                <h3 className="mt-1 text-lg">{paso.titulo}</h3>
-                <p className="mt-2 text-sm text-muted-foreground">{paso.texto}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section id="demo" data-testid="seccionDemo" className="border-t border-border bg-muted/40">
-          <div className="mx-auto grid max-w-5xl gap-8 px-4 py-12 md:grid-cols-2 md:items-center">
-            <div className="flex flex-col gap-4">
-              <h2 className="text-2xl">Demo</h2>
-              <p className="text-sm text-muted-foreground">
-                Entra en un grupo de ejemplo y recorre partidos, plantilla y clasificación. Los datos son de prueba.
-              </p>
-              <a
-                href="/demo"
-                data-testid="botonVerDemoSeccion"
-                className="inline-flex min-h-12 w-fit items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
-              >
-                Ver la demo
-              </a>
-            </div>
-            <Captura
-              src="/capturas/proximo-partido.png"
-              alt="Vista previa de la demo en el móvil"
-              testId="capturaDemo"
-            />
-          </div>
-        </section>
-
-        <section id="preguntas" data-testid="seccionPreguntas" className="mx-auto max-w-5xl px-4 py-12">
-          <h2 className="text-2xl">Preguntas</h2>
-          <div className="mt-6 flex flex-col gap-3">
-            {PREGUNTAS.map((item) => (
-              <details key={item.pregunta} className="rounded-lg border border-border p-4">
-                <summary className="cursor-pointer font-medium">{item.pregunta}</summary>
-                <p className="mt-2 text-sm text-muted-foreground">{item.respuesta}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-
-        <section data-testid="seccionCierre" className="border-t border-border bg-primary px-4 py-12 text-primary-foreground">
-          <div className="mx-auto flex max-w-5xl flex-col gap-5">
-            <h2 className="text-2xl">Empieza con tu grupo</h2>
-            <p className="text-sm text-primary-foreground/80">Crea el grupo o mira primero la demo.</p>
-            <div className="flex w-full flex-col gap-3 sm:flex-row">
-              <a
-                href="/demo"
-                data-testid="botonVerDemoCierre"
-                className="inline-flex min-h-12 items-center justify-center rounded-lg border border-primary-foreground/30 px-4 text-sm font-medium"
-              >
-                Ver la demo
-              </a>
-              <a
-                href={inicio}
-                data-testid="botonEmpezarCierre"
-                className="inline-flex min-h-12 items-center justify-center rounded-lg bg-primary-foreground px-4 text-sm font-medium text-primary"
-              >
-                Empezar
-              </a>
+        <section data-testid="seccionCierre" className="bg-verde px-4 py-16 text-white">
+          <div className="mx-auto flex max-w-sitio flex-col gap-5">
+            <h2 className="text-3xl">Empieza con tu grupo</h2>
+            <p className="text-white/80">Crea el grupo o mira primero la demo.</p>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <BotonVerDemo testId="botonVerDemoCierre" />
+              <BotonCrearGrupo testId="botonCrearGrupoCierre" />
             </div>
           </div>
         </section>
       </main>
 
-      <footer data-testid="pieWeb" className="border-t border-border px-4 py-6">
-        <div className="mx-auto flex max-w-5xl flex-col gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+      <footer data-testid="pieWeb" className="bg-verde-oscuro px-4 py-8 text-white">
+        <div className="mx-auto flex max-w-sitio flex-col gap-3 text-sm text-white/80 sm:flex-row sm:items-center sm:justify-between">
           <p>Futbolegas</p>
           <nav className="flex flex-wrap gap-4" aria-label="Legal">
-            <Link href="/aviso-legal" data-testid="enlaceAvisoLegal">Aviso legal</Link>
-            <Link href="/privacidad" data-testid="enlacePrivacidad">Privacidad</Link>
-            <Link href="/cookies" data-testid="enlaceCookies">Cookies</Link>
+            <Link href="/aviso-legal" data-testid="enlaceAvisoLegal" className="hover:text-white">Aviso legal</Link>
+            <Link href="/privacidad" data-testid="enlacePrivacidad" className="hover:text-white">Privacidad</Link>
+            <Link href="/cookies" data-testid="enlaceCookies" className="hover:text-white">Cookies</Link>
           </nav>
         </div>
       </footer>

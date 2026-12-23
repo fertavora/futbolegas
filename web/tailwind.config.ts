@@ -5,24 +5,18 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: 'hsl(var(--background))',
-        foreground: 'hsl(var(--foreground))',
-        card: {
-          DEFAULT: 'hsl(var(--card))',
-          foreground: 'hsl(var(--card-foreground))',
+        fondo: '#F6F5F1',
+        verde: {
+          oscuro: '#0A2E1C',
+          DEFAULT: '#125C30',
         },
-        primary: {
-          DEFAULT: 'hsl(var(--primary))',
-          foreground: 'hsl(var(--primary-foreground))',
-        },
-        muted: {
-          DEFAULT: 'hsl(var(--muted))',
-          foreground: 'hsl(var(--muted-foreground))',
-        },
-        border: 'hsl(var(--border))',
+        dorado: '#E8C44A',
+        tinta: '#18181B',
+        secundario: '#52525B',
+        panel: '#E7EFE8',
       },
-      borderRadius: {
-        lg: 'var(--radius)',
+      maxWidth: {
+        sitio: '1120px',
       },
       fontFamily: {
         sans: ['var(--font-inter)', 'system-ui', 'sans-serif'],

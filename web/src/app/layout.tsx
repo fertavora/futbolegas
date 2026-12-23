@@ -18,7 +18,7 @@ const poppins = Poppins({
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#0b1d36',
+  themeColor: '#0A2E1C',
 };
 
 export const metadata: Metadata = {
