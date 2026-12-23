@@ -16,6 +16,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       partido:partidos!alineaciones_partido_id_fkey(
         id,
         fecha,
+        grupo_id,
         equipo1_goles,
         equipo2_goles,
         equipo1:equipos!partidos_equipo1_id_fkey(id, nombre, color, camiseta),
@@ -32,5 +33,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return respuestaErrorSupabase('alineaciones select', response.error);
   }
 
-  return NextResponse.json(response);
+  const data = (response.data ?? []).filter((fila) => {
+    const partido = fila.partido as { grupo_id?: number } | { grupo_id?: number }[] | null;
+    const grupoId = Array.isArray(partido) ? partido[0]?.grupo_id : partido?.grupo_id;
+    return Number(grupoId) === ctx.grupo.id;
+  });
+
+  return NextResponse.json({ ...response, data });
 }
