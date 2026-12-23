@@ -3,8 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CamisetaEquipo from '@/components/CamisetaEquipo';
+import { ControlModoCamisetas } from '@/components/ControlModoCamisetas';
 import { useGrupo } from '@/components/GrupoContexto';
-import { PALETA_CAMISETAS, type CamisetaGrupo } from '@/lib/camisetasGrupo';
+import {
+  CAMISETAS_SIN_COLORES,
+  PALETA_CAMISETAS,
+  esSinColores,
+  type CamisetaGrupo,
+} from '@/lib/camisetasGrupo';
 import { DIAS_SEMANA, PRESETS_CUPO, parseCupoTitulares } from '@/lib/crearGrupo';
 import { ejemploSistemaPuntos, type SistemaPuntos } from '@/lib/sistemaPuntos';
 import { Button } from '@/components/ui/button';
@@ -47,6 +53,8 @@ export default function ConfiguracionGrupo() {
   const [nombreTemporada, setNombreTemporada] = useState('');
   const [confirmarArchivo, setConfirmarArchivo] = useState('');
   const [nuevaCamiseta, setNuevaCamiseta] = useState('Nueva');
+  const [modoColores, setModoColores] = useState<'con' | 'sin'>('con');
+  const [camisetasPrevias, setCamisetasPrevias] = useState<CamisetaGrupo[] | null>(null);
 
   const cargar = useCallback(async () => {
     const response = await fetch('/api/grupos/configuracion', { cache: 'no-store' });
@@ -73,7 +81,10 @@ export default function ConfiguracionGrupo() {
       puntos_empate: Number(g.puntos_empate ?? 1),
       puntos_derrota: Number(g.puntos_derrota ?? 0),
     });
-    setCamisetas(Array.isArray(payload.camisetas) ? payload.camisetas : []);
+    const camisetasCargadas = Array.isArray(payload.camisetas) ? payload.camisetas as CamisetaGrupo[] : [];
+    setCamisetas(camisetasCargadas);
+    setModoColores(esSinColores(camisetasCargadas) ? 'sin' : 'con');
+    setCamisetasPrevias(null);
     setMiembros(Array.isArray(payload.miembros) ? payload.miembros : []);
     setTemporadas(Array.isArray(payload.temporadas) ? payload.temporadas : []);
     setCargando(false);
@@ -147,6 +158,38 @@ export default function ConfiguracionGrupo() {
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}));
       setError(typeof payload.error === 'string' ? payload.error : 'No se pudo guardar la camiseta');
+      return false;
+    }
+    return true;
+  };
+
+  const cambiarModoCamisetas = async (siguiente: 'con' | 'sin') => {
+    if (siguiente === modoColores) return;
+    setError(null);
+    if (siguiente === 'sin') {
+      setCamisetasPrevias(camisetas);
+      const siguientes = camisetas.map((fila, indice) => (
+        indice < 2
+          ? { ...fila, nombre: CAMISETAS_SIN_COLORES[indice].nombre, color: CAMISETAS_SIN_COLORES[indice].color }
+          : fila
+      ));
+      setCamisetas(siguientes);
+      setModoColores('sin');
+      for (const camiseta of siguientes.slice(0, 2)) {
+        const ok = await guardarCamiseta(camiseta);
+        if (!ok) return;
+      }
+      return;
+    }
+    const restaurar = camisetasPrevias ?? camisetas;
+    setCamisetas(restaurar);
+    setCamisetasPrevias(null);
+    setModoColores('con');
+    if (camisetasPrevias) {
+      for (const camiseta of camisetasPrevias.slice(0, 2)) {
+        const ok = await guardarCamiseta(camiseta);
+        if (!ok) return;
+      }
     }
   };
 
@@ -231,10 +274,16 @@ export default function ConfiguracionGrupo() {
           <CardTitle data-testid="tituloConfigCamisetas" className="text-base">Camisetas del grupo</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <ControlModoCamisetas modo={modoColores} onChange={(siguiente) => void cambiarModoCamisetas(siguiente)} />
+          {modoColores === 'sin' ? (
+            <p data-testid="notaSinColoresConfig" className="text-sm text-muted-foreground">
+              Sin colores se usan negro y blanco.
+            </p>
+          ) : null}
           {camisetas.map((camiseta, indice) => (
             <div key={camiseta.id} className="space-y-2 rounded-lg border border-border p-3" data-testid={`camisetaGrupo-${camiseta.id}`}>
               <div className="flex items-center gap-3">
-                <CamisetaEquipo nombre={camiseta.nombre} color={camiseta.color} camiseta={camiseta.camiseta} size={36} />
+                <CamisetaEquipo nombre={camiseta.nombre} color={camiseta.color} camiseta={modoColores === 'sin' ? null : camiseta.camiseta} size={36} />
                 <Input
                   data-testid={`camisetaNombre-${camiseta.id}`}
                   value={camiseta.nombre}
@@ -244,29 +293,33 @@ export default function ConfiguracionGrupo() {
                   }}
                 />
               </div>
-              <div className="flex flex-wrap gap-2">
-                {PALETA_CAMISETAS.map((color) => (
-                  <button
-                    key={color.color}
-                    type="button"
-                    data-testid={`paleta-${camiseta.id}-${color.nombre}`}
-                    aria-label={color.nombre}
-                    className="size-7 rounded-full border border-border"
-                    style={{ backgroundColor: color.color }}
-                    onClick={() => {
-                      setCamisetas((actual) => actual.map((fila, i) => i === indice ? { ...fila, color: color.color } : fila));
+              {modoColores === 'con' ? (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    {PALETA_CAMISETAS.map((color) => (
+                      <button
+                        key={color.color}
+                        type="button"
+                        data-testid={`paleta-${camiseta.id}-${color.nombre}`}
+                        aria-label={color.nombre}
+                        className="size-7 rounded-full border border-border"
+                        style={{ backgroundColor: color.color }}
+                        onClick={() => {
+                          setCamisetas((actual) => actual.map((fila, i) => i === indice ? { ...fila, color: color.color } : fila));
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <Input
+                    data-testid={`camisetaHex-${camiseta.id}`}
+                    value={camiseta.color}
+                    onChange={(event) => {
+                      const color = event.target.value;
+                      setCamisetas((actual) => actual.map((fila, i) => i === indice ? { ...fila, color } : fila));
                     }}
                   />
-                ))}
-              </div>
-              <Input
-                data-testid={`camisetaHex-${camiseta.id}`}
-                value={camiseta.color}
-                onChange={(event) => {
-                  const color = event.target.value;
-                  setCamisetas((actual) => actual.map((fila, i) => i === indice ? { ...fila, color } : fila));
-                }}
-              />
+                </>
+              ) : null}
               <Button type="button" variant="outline" className="w-full" data-testid={`guardarCamiseta-${camiseta.id}`} onClick={() => void guardarCamiseta(camiseta)}>
                 Guardar camiseta
               </Button>

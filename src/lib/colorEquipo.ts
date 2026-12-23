@@ -63,9 +63,14 @@ export function oscurecerColor(valor: unknown, negro = 0.35): string {
 /** El blanco no se oscurece: su contorno es un gris que se ve en claro y en oscuro. */
 export const BORDE_CAMISETA_BLANCO = '#9CA3AF';
 
+/** El negro y los colores muy oscuros llevan un borde claro para no perderse en modo oscuro. */
+export const BORDE_CAMISETA_OSCURO = '#D4D4D8';
+
 export function bordeCamiseta(valor: unknown): string {
   const relleno = colorEquipo(valor);
-  if (relleno === '#ffffff' || luminancia(relleno) >= 0.8) return BORDE_CAMISETA_BLANCO;
+  const luz = luminancia(relleno);
+  if (relleno === '#ffffff' || luz >= 0.8) return BORDE_CAMISETA_BLANCO;
+  if (luz <= 0.08) return BORDE_CAMISETA_OSCURO;
   return oscurecerColor(relleno, 0.35);
 }
 

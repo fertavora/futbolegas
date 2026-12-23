@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { BORDE_CAMISETA_BLANCO, bordeCamiseta, colorEquipo, colorTexto, colorTextoSobre, contrasteSobreBlanco, ordenarEquiposPorId, oscurecerColor, rutaCamiseta } from '../../src/lib/colorEquipo.ts';
+import { BORDE_CAMISETA_BLANCO, BORDE_CAMISETA_OSCURO, bordeCamiseta, colorEquipo, colorTexto, colorTextoSobre, contrasteSobreBlanco, ordenarEquiposPorId, oscurecerColor, rutaCamiseta } from '../../src/lib/colorEquipo.ts';
 
 describe('color de equipo', () => {
   it('acepta un hex y cae en el gris neutro si no lo es', () => {
@@ -22,6 +22,8 @@ describe('color de equipo', () => {
     assert.equal(bordeCamiseta('#F97316'), '#a24b0e');
     assert.equal(bordeCamiseta('#FFFFFF'), BORDE_CAMISETA_BLANCO);
     assert.equal(bordeCamiseta('#ffffff'), '#9CA3AF');
+    assert.equal(bordeCamiseta('#18181B'), BORDE_CAMISETA_OSCURO);
+    assert.equal(bordeCamiseta('#000000'), BORDE_CAMISETA_OSCURO);
     assert.equal(bordeCamiseta(''), oscurecerColor('#6b7280', 0.35));
     assert.equal(bordeCamiseta(null), '#464a53');
     assert.equal(bordeCamiseta('naranja'), '#464a53');

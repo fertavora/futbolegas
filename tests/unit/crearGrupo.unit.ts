@@ -13,6 +13,7 @@ import {
 
 describe('creación de grupo', () => {
   it('acepta presets y un cupo par entre 4 y 22', () => {
+    assert.equal(PARES_CAMISETAS[0].id, 'negro-blanco');
     assert.equal(PRESETS_CUPO.find((item) => item.id === '8')?.cupo, 16);
     assert.equal(cupoTitularesValido(10), true);
     assert.equal(cupoTitularesValido(15), false);

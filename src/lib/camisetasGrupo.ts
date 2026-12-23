@@ -48,3 +48,35 @@ export function parseCamisetaUpdate(body: unknown):
 export function minimoCamisetas(cantidad: number): boolean {
   return cantidad >= 2;
 }
+
+export const COLOR_NEGRO = '#18181B';
+export const COLOR_BLANCO = '#FFFFFF';
+
+export const CAMISETAS_SIN_COLORES = [
+  { nombre: 'Negro', color: COLOR_NEGRO },
+  { nombre: 'Blanco', color: COLOR_BLANCO },
+] as const;
+
+export function hexCamiseta(color: string): string {
+  return color.trim().toUpperCase();
+}
+
+export function nombreDePaleta(color: string): string | null {
+  const hex = hexCamiseta(color);
+  return PALETA_CAMISETAS.find((item) => hexCamiseta(item.color) === hex)?.nombre ?? null;
+}
+
+export function esSinColores(camisetas: readonly { color: string }[]): boolean {
+  if (camisetas.length < 2) return false;
+  const colores = new Set(camisetas.slice(0, 2).map((item) => hexCamiseta(item.color)));
+  return colores.has(COLOR_NEGRO) && colores.has(COLOR_BLANCO);
+}
+
+export function mismosColoresCamiseta(
+  a: readonly { color: string }[],
+  b: readonly { color: string }[],
+): boolean {
+  if (a.length < 2 || b.length < 2) return false;
+  return hexCamiseta(a[0].color) === hexCamiseta(b[0].color)
+    && hexCamiseta(a[1].color) === hexCamiseta(b[1].color);
+}

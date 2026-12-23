@@ -11,6 +11,14 @@ export const PRESETS_CUPO = [
 
 export const PARES_CAMISETAS = [
   {
+    id: 'negro-blanco',
+    etiqueta: 'Negro / Blanco',
+    camisetas: [
+      { nombre: 'Negro', color: '#18181B' },
+      { nombre: 'Blanco', color: '#FFFFFF' },
+    ],
+  },
+  {
     id: 'blanco-naranja',
     etiqueta: 'Blanco / Naranja',
     camisetas: [

@@ -96,6 +96,9 @@ test('un usuario nuevo se registra, crea un grupo y obtiene el enlace /unirme', 
     await onboarding.pasoSiguiente.click();
     await expect(page.getByTestId('diaGrupo'), 'Pide el día habitual').toBeVisible();
     await onboarding.pasoSiguiente.click();
+    await expect(page.getByTestId('controlModoCamisetas'), 'Ofrece con o sin colores').toBeVisible();
+    await expect(page.getByTestId('modoCamisetasConColores'), 'Con colores viene marcado').toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('parCamisetas-negro-blanco'), 'El par inicial es negro y blanco').toBeVisible();
     await expect(page.getByTestId('parCamisetas-blanco-naranja'), 'Ofrece un par de camisetas').toBeVisible();
     await onboarding.crearGrupo.click();
     await expect(page.getByTestId('tituloGrupoCreado'), 'Confirma el alta').toBeVisible({ timeout: 20000 });
@@ -103,6 +106,12 @@ test('un usuario nuevo se registra, crea un grupo y obtiene el enlace /unirme', 
     const enlace = await onboarding.enlaceInvitacion.inputValue();
     await onboarding.irAlGrupo.click();
     await expect(page, 'Entra al grupo creado').toHaveURL(/\/g\//);
+    const slug = new URL(page.url()).pathname.split('/')[2];
+    await page.getByTestId('selectorGrupoMovil').click();
+    await expect(page.getByTestId('hojaGrupos').getByTestId(`opcionGrupo-${slug}`), 'El grupo nuevo aparece en el selector sin recargar').toBeVisible();
+    await page.getByTestId('hojaGrupos').getByTestId('linkMisGrupos').click();
+    await expect(page.getByTestId(`misGrupos-${slug}`), 'El grupo nuevo aparece en Mis grupos sin recargar').toBeVisible();
+    await expect(page.getByTestId(`misGrupos-${slug}`), 'La lista enseña el nombre creado en el test').toContainText(nombreGrupo);
 
     const token = enlace.split('/unirme/')[1];
     await page.context().clearCookies();
@@ -183,6 +192,8 @@ test('un jugador con sesión se une por /unirme y un código pega el mismo enlac
       await aplicarSesion(page, jugador.email, jugador.password);
       await page.goto(`/unirme/${token}`);
       await expect(page, 'Tras unirse entra al grupo').toHaveURL(new RegExp(`/g/${grupo!.slug}`), { timeout: 20000 });
+      await page.getByTestId('selectorGrupoMovil').click();
+      await expect(page.getByTestId('hojaGrupos').getByTestId(`opcionGrupo-${grupo!.slug}`), 'El grupo unido aparece en el selector sin recargar').toBeVisible();
     });
 
     await test.step('mis grupos acepta el enlace pegado', async () => {
@@ -205,4 +216,54 @@ test('un jugador con sesión se une por /unirme y un código pega el mismo enlac
       });
     }
   }
+});
+
+test('sin colores deja las camisetas en negro y blanco', async ({ page }) => {
+  const sufijo = Date.now().toString(36);
+  const email = `fase2-sc-${sufijo}@futbolegas.test`;
+  const nombreGrupo = `SinColor ${sufijo}`;
+  const onboarding = new OnboardingPage(page);
+
+  await test.step('llega al paso de camisetas', async () => {
+    await onboarding.gotoRegistro();
+    await expect(page.getByTestId('registroForm'), 'El formulario espera a hidratar').toHaveAttribute('data-hydrated', 'true');
+    await onboarding.registroEmail.fill(email);
+    await onboarding.registroPassword.fill('password123');
+    await onboarding.botonRegistrarse.click();
+    await expect(onboarding.tituloCompletar, 'Pide completar el perfil').toBeVisible({ timeout: 20000 });
+    await onboarding.completarNombre.fill(`Jugador ${sufijo}`);
+    await onboarding.botonGuardarFicha.click();
+    await expect(onboarding.crearGrupoVacio, 'Puede crear un grupo').toBeVisible({ timeout: 20000 });
+    await onboarding.crearGrupoVacio.click();
+    await onboarding.nombreGrupo.fill(nombreGrupo);
+    await onboarding.pasoSiguiente.click();
+    await onboarding.pasoSiguiente.click();
+    await expect(page.getByTestId('controlModoCamisetas'), 'El paso 3 ofrece el modo de colores').toBeVisible();
+  });
+
+  await test.step('sin colores oculta pares y paleta y deja negro y blanco', async () => {
+    await page.getByTestId('parCamisetas-azul-rojo').click();
+    await page.getByTestId('modoCamisetasSinColores').click();
+    await expect(page.getByTestId('modoCamisetasSinColores'), 'Sin colores queda marcado').toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('parCamisetas-negro-blanco'), 'Los pares se ocultan').toHaveCount(0);
+    await expect(page.getByTestId('paletaCamisetasAlta'), 'La paleta se oculta').toHaveCount(0);
+    await expect(page.getByTestId('notaSinColores'), 'Aclara que se usan negro y blanco').toBeVisible();
+    const colores = page.getByTestId('camisetasSinColores').getByTestId('camiseta-equipo');
+    await expect(colores, 'Hay dos camisetas').toHaveCount(2);
+    await expect(colores.nth(0), 'La primera es negra').toHaveAttribute('data-color', '#18181b');
+    await expect(colores.nth(1), 'La segunda es blanca').toHaveAttribute('data-color', '#ffffff');
+    await expect(colores.nth(0), 'La negra lleva borde claro').toHaveAttribute('data-borde', '#D4D4D8');
+  });
+
+  await test.step('el grupo se guarda con negro y blanco', async () => {
+    await onboarding.crearGrupo.click();
+    await expect(page.getByTestId('tituloGrupoCreado'), 'Confirma el alta').toBeVisible({ timeout: 20000 });
+    await onboarding.irAlGrupo.click();
+    await expect(page, 'Entra al grupo creado').toHaveURL(/\/g\//);
+    const camisetas = await page.request.get('/api/camisetas');
+    expect(camisetas.ok(), 'Lee las camisetas del grupo creado').toBeTruthy();
+    const payload = await camisetas.json() as { data?: { color: string }[] };
+    const colores = (payload.data ?? []).map((fila) => fila.color.toUpperCase()).sort();
+    expect(colores, 'Guarda negro y blanco').toEqual(['#18181B', '#FFFFFF']);
+  });
 });

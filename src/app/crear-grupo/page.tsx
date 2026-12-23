@@ -3,6 +3,15 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CamisetaEquipo from '@/components/CamisetaEquipo';
+import { ControlModoCamisetas } from '@/components/ControlModoCamisetas';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import {
+  CAMISETAS_SIN_COLORES,
+  PALETA_CAMISETAS,
+  hexCamiseta,
+  mismosColoresCamiseta,
+  nombreDePaleta,
+} from '@/lib/camisetasGrupo';
 import {
   DIAS_SEMANA,
   PARES_CAMISETAS,
@@ -17,8 +26,34 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 const selectClassName = 'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
+type CamisetaDraft = { nombre: string; color: string; nombreManual: boolean };
+
+const PASOS = {
+  1: {
+    subtitulo: 'Ponle nombre a tu grupo.',
+    leyenda: 'Así lo reconocerás entre tus grupos. El escudo es opcional y puedes añadirlo más tarde.',
+  },
+  2: {
+    subtitulo: 'Cuándo jugáis.',
+    leyenda: 'El día, la hora y el cupo de titulares se usarán al crear cada partido. Podrás cambiarlos después en la configuración del grupo.',
+  },
+  3: {
+    subtitulo: 'Camisetas del grupo.',
+    leyenda: 'Son las camisetas con las que se distinguen los dos equipos en cada partido. Elige unos colores o sigue sin colores. Podrás cambiarlas cuando quieras.',
+  },
+} as const;
+
+function desdePar(par: (typeof PARES_CAMISETAS)[number]): CamisetaDraft[] {
+  return par.camisetas.map((camiseta) => ({
+    nombre: camiseta.nombre,
+    color: camiseta.color,
+    nombreManual: false,
+  }));
+}
+
 export default function CrearGrupo() {
   const router = useRouter();
+  const grupoCtx = useGrupoOpcional();
   const [paso, setPaso] = useState(1);
   const [nombre, setNombre] = useState('');
   const [escudo, setEscudo] = useState('');
@@ -26,7 +61,10 @@ export default function CrearGrupo() {
   const [hora, setHora] = useState('21:30');
   const [preset, setPreset] = useState<(typeof PRESETS_CUPO)[number]['id'] | 'custom'>('8');
   const [cupoCustom, setCupoCustom] = useState('16');
-  const [par, setPar] = useState<(typeof PARES_CAMISETAS)[number]['id']>('blanco-naranja');
+  const [modoColores, setModoColores] = useState<'con' | 'sin'>('con');
+  const [camisetas, setCamisetas] = useState<CamisetaDraft[]>(() => desdePar(PARES_CAMISETAS[0]));
+  const [camisetasPrevias, setCamisetasPrevias] = useState<CamisetaDraft[] | null>(null);
+  const [editando, setEditando] = useState<0 | 1>(0);
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [listo, setListo] = useState<{ slug: string; invitacion: string } | null>(null);
@@ -35,12 +73,53 @@ export default function CrearGrupo() {
   const cupo = preset === 'custom'
     ? parseCupoTitulares(Number(cupoCustom))
     : PRESETS_CUPO.find((item) => item.id === preset)?.cupo ?? 16;
-  const camisetas = PARES_CAMISETAS.find((item) => item.id === par)?.camisetas ?? PARES_CAMISETAS[0].camisetas;
+  const textos = PASOS[paso as 1 | 2 | 3];
+  const parMarcado = PARES_CAMISETAS.find((item) => mismosColoresCamiseta(camisetas, item.camisetas));
+  const camisetasAlta = (modoColores === 'sin' ? CAMISETAS_SIN_COLORES : camisetas).map((item) => ({
+    nombre: item.nombre,
+    color: item.color,
+  }));
+
+  const cambiarModo = (siguiente: 'con' | 'sin') => {
+    if (siguiente === modoColores) return;
+    if (siguiente === 'sin') {
+      setCamisetasPrevias(camisetas);
+      setCamisetas(CAMISETAS_SIN_COLORES.map((item) => ({ ...item, nombreManual: false })));
+      setModoColores('sin');
+      return;
+    }
+    if (camisetasPrevias) setCamisetas(camisetasPrevias);
+    setCamisetasPrevias(null);
+    setModoColores('con');
+  };
+
+  const elegirPar = (par: (typeof PARES_CAMISETAS)[number]) => {
+    setCamisetas(desdePar(par));
+    setEditando(0);
+  };
+
+  const elegirColor = (color: string) => {
+    const otra = camisetas[editando === 0 ? 1 : 0];
+    if (hexCamiseta(otra.color) === hexCamiseta(color)) return;
+    setCamisetas((actual) => actual.map((fila, indice) => {
+      if (indice !== editando) return fila;
+      const nombrePaleta = nombreDePaleta(color);
+      return {
+        ...fila,
+        color,
+        nombre: fila.nombreManual || !nombrePaleta ? fila.nombre : nombrePaleta,
+      };
+    }));
+  };
 
   const crear = async () => {
     setError(null);
     if (!cupo) {
       setError('El cupo de titulares tiene que ser un número par entre 4 y 22');
+      return;
+    }
+    if (camisetasAlta.some((item) => !item.nombre.trim())) {
+      setError('Cada camiseta necesita un nombre');
       return;
     }
     setEnviando(true);
@@ -55,7 +134,7 @@ export default function CrearGrupo() {
           dia_semana: dia,
           hora_habitual: hora,
           cupo_titulares: cupo,
-          camisetas,
+          camisetas: camisetasAlta,
         }),
       });
       const payload = await response.json().catch(() => ({}));
@@ -64,6 +143,7 @@ export default function CrearGrupo() {
         setEnviando(false);
         return;
       }
+      await grupoCtx?.recargar();
       setListo({ slug: payload.slug, invitacion: payload.invitacion });
     } catch {
       setError('No se pudo crear el grupo');
@@ -112,6 +192,8 @@ export default function CrearGrupo() {
         <CardHeader>
           <CardTitle data-testid="tituloCrearGrupo" className="font-poppins text-lg">Crear un grupo</CardTitle>
           <p data-testid="pasoCrearGrupo" className="text-sm text-muted-foreground">Paso {paso} de 3</p>
+          <p data-testid="subtituloPasoCrearGrupo" className="text-sm font-medium">{textos.subtitulo}</p>
+          <p data-testid="leyendaPasoCrearGrupo" className="text-sm text-muted-foreground">{textos.leyenda}</p>
         </CardHeader>
         <CardContent className="space-y-4">
           {paso === 1 ? (
@@ -141,6 +223,9 @@ export default function CrearGrupo() {
               </div>
               <div>
                 <Label className="mb-2 block">Cupo de titulares</Label>
+                <p data-testid="notaCupoTitulares" className="mb-2 text-xs text-muted-foreground">
+                  Cuenta a los titulares de los dos equipos juntos.
+                </p>
                 <div className="grid grid-cols-2 gap-2">
                   {PRESETS_CUPO.map((item) => (
                     <Button
@@ -165,22 +250,90 @@ export default function CrearGrupo() {
           ) : null}
           {paso === 3 ? (
             <div className="space-y-3">
-              {PARES_CAMISETAS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-testid={`parCamisetas-${item.id}`}
-                  className={`flex w-full items-center justify-between rounded-lg border px-3 py-3 ${par === item.id ? 'border-primary' : 'border-border'}`}
-                  onClick={() => setPar(item.id)}
-                >
-                  <span>{item.etiqueta}</span>
-                  <span className="flex gap-2">
-                    {item.camisetas.map((camiseta) => (
-                      <CamisetaEquipo key={camiseta.nombre} nombre={camiseta.nombre} color={camiseta.color} size={28} />
+              <ControlModoCamisetas modo={modoColores} onChange={cambiarModo} />
+              {modoColores === 'sin' ? (
+                <div className="space-y-3" data-testid="camisetasSinColores">
+                  <p data-testid="notaSinColores" className="text-sm text-muted-foreground">
+                    Sin colores se usan negro y blanco.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {CAMISETAS_SIN_COLORES.map((camiseta) => (
+                      <div key={camiseta.nombre} className="flex flex-col items-center gap-2 rounded-lg border border-border p-3">
+                        <CamisetaEquipo nombre={camiseta.nombre} color={camiseta.color} size={36} />
+                        <span className="text-sm">{camiseta.nombre}</span>
+                      </div>
                     ))}
-                  </span>
-                </button>
-              ))}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {PARES_CAMISETAS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-testid={`parCamisetas-${item.id}`}
+                      aria-pressed={parMarcado?.id === item.id}
+                      className={`flex w-full items-center justify-between rounded-lg border px-3 py-3 ${parMarcado?.id === item.id ? 'border-primary' : 'border-border'}`}
+                      onClick={() => elegirPar(item)}
+                    >
+                      <span>{item.etiqueta}</span>
+                      <span className="flex gap-2">
+                        {item.camisetas.map((camiseta) => (
+                          <CamisetaEquipo key={camiseta.nombre} nombre={camiseta.nombre} color={camiseta.color} size={28} />
+                        ))}
+                      </span>
+                    </button>
+                  ))}
+                  {!parMarcado ? (
+                    <p data-testid="camisetasPersonalizadas" className="text-sm text-muted-foreground">Personalizado</p>
+                  ) : null}
+                  <div className="grid grid-cols-2 gap-2" data-testid="camisetasPersonalizar">
+                    {camisetas.map((camiseta, indice) => (
+                      <button
+                        key={indice}
+                        type="button"
+                        data-testid={`camisetaEditable-${indice}`}
+                        aria-pressed={editando === indice}
+                        className={`flex flex-col items-center gap-2 rounded-lg border p-3 ${editando === indice ? 'border-primary' : 'border-border'}`}
+                        onClick={() => setEditando(indice as 0 | 1)}
+                      >
+                        <CamisetaEquipo nombre={camiseta.nombre} color={camiseta.color} size={36} />
+                        <Input
+                          data-testid={`camisetaNombreAlta-${indice}`}
+                          value={camiseta.nombre}
+                          aria-label={`Nombre de la camiseta ${indice + 1}`}
+                          onClick={(event) => event.stopPropagation()}
+                          onChange={(event) => {
+                            const nombreNuevo = event.target.value;
+                            setCamisetas((actual) => actual.map((fila, i) => (
+                              i === indice ? { ...fila, nombre: nombreNuevo, nombreManual: true } : fila
+                            )));
+                          }}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-2" data-testid="paletaCamisetasAlta">
+                    {PALETA_CAMISETAS.map((color) => {
+                      const usadaPorOtra = hexCamiseta(camisetas[editando === 0 ? 1 : 0].color) === hexCamiseta(color.color);
+                      const elegida = hexCamiseta(camisetas[editando].color) === hexCamiseta(color.color);
+                      return (
+                        <button
+                          key={color.color}
+                          type="button"
+                          data-testid={`paletaAlta-${color.nombre}`}
+                          aria-label={color.nombre}
+                          aria-pressed={elegida}
+                          disabled={usadaPorOtra}
+                          className={`size-7 rounded-full border ${elegida ? 'border-primary ring-2 ring-primary' : 'border-border'} disabled:opacity-30`}
+                          style={{ backgroundColor: color.color }}
+                          onClick={() => elegirColor(color.color)}
+                        />
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </div>
           ) : null}
           {error ? <p data-testid="crearGrupoError" className="text-sm text-destructive">{error}</p> : null}

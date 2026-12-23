@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { horarioGrupoTexto } from '@/lib/onboarding';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -26,6 +27,9 @@ export function UnirmeClient({
   tieneFicha: boolean;
 }) {
   const router = useRouter();
+  const grupoCtx = useGrupoOpcional();
+  const recargarGrupos = useRef(grupoCtx?.recargar);
+  recargarGrupos.current = grupoCtx?.recargar;
   const [error, setError] = useState<string | null>(null);
   const horario = horarioGrupoTexto(vista.dia_semana, vista.hora_habitual);
   const valida = vista.estado === 'valida';
@@ -38,6 +42,8 @@ export function UnirmeClient({
         const payload = await response.json().catch(() => ({}));
         if (!activo) return;
         if (response.ok && typeof payload.slug === 'string') {
+          await recargarGrupos.current?.();
+          if (!activo) return;
           router.replace(`/g/${payload.slug}`);
           return;
         }
