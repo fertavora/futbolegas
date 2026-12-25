@@ -21,7 +21,7 @@ yarn install
 yarn dev
 ```
 
-Queda en http://localhost:6301. `Ver la demo` abre `/demo` en la web, y esa ruta redirige a `DEMO_URL` (por defecto `http://localhost:6300/demo`). `Empezar` usa `APP_INICIO_URL` (por defecto `http://localhost:6300/acceso-jugadores`). En la app, `/demo` entra con la cuenta de demostración del seed y muestra un grupo de ejemplo.
+Queda en http://localhost:6301. `Ver la demo` usa `NEXT_PUBLIC_DEMO_URL` (por defecto `http://localhost:6300/demo`). `Crear mi grupo` usa `NEXT_PUBLIC_APP_URL` (por defecto `http://localhost:6300`). En la app, `/demo` entra con la cuenta de demostración del seed, que administra el grupo de ejemplo. El despliegue `demo.futbolegas.app` usa `NEXT_PUBLIC_DEMO_MODE=true`.
 
 ## Base de datos local y usuarios de prueba
 

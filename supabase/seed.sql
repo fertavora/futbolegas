@@ -509,7 +509,7 @@ BEGIN
   INSERT INTO public.superadmins (user_id) VALUES (uid)
   ON CONFLICT (user_id) DO NOTHING;
 
-  -- Cuenta de demostración: solo el grupo de ejemplo Ex-compis Uni.
+  -- Cuenta única de demostración: administra solo el grupo de ejemplo Ex-compis Uni.
   -- No es superadmin y no entra en Compis Trabajo ni en grupos reales.
   uid := 'f0000000-0000-4000-8000-000000000021'::uuid;
   correo := 'demo@futbolegas.com';
@@ -581,11 +581,16 @@ BEGIN
   WHERE nombre = 'Cuenta Demo' AND dorsal = 21;
 
   INSERT INTO public.grupo_miembros (grupo_id, jugador_id, rol, dorsal, nivel, activo)
-  SELECT g.id, j.id, 'jugador', 21, 'federado', true
+  SELECT g.id, j.id, 'admin', 21, 'federado', true
   FROM public.grupos g
   CROSS JOIN public.jugadores j
   WHERE g.slug = 'ex-compis-uni'
     AND j.user_id = uid;
+
+  PERFORM set_config('app.trusted_jugador_admin', 'on', true);
+  UPDATE public.jugadores
+  SET es_admin = true
+  WHERE user_id = uid;
 END $$;
 
 -- es_admin exige cuenta vinculada. jugador1 y jugador2 administran un grupo cada uno.

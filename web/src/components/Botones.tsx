@@ -1,4 +1,4 @@
-import { urlInicioApp } from '@/lib/urls';
+import { urlApp, urlDemoApp } from '@/lib/urls';
 
 const BASE =
   'inline-flex h-12 items-center justify-center rounded-[12px] px-5 text-sm font-medium transition-colors';
@@ -12,7 +12,7 @@ export function BotonCrearGrupo({
 }) {
   return (
     <a
-      href={urlInicioApp()}
+      href={urlApp()}
       data-testid={testId}
       className={`${BASE} bg-dorado text-verde-oscuro hover:bg-[#f0d36a] ${className}`}
     >
@@ -36,7 +36,7 @@ export function BotonVerDemo({
       : 'border border-verde-oscuro/20 bg-white text-tinta hover:bg-fondo';
 
   return (
-    <a href="/demo" data-testid={testId} className={`${BASE} ${estilo} ${className}`}>
+    <a href={urlDemoApp()} data-testid={testId} className={`${BASE} ${estilo} ${className}`}>
       Ver la demo
     </a>
   );

@@ -1,11 +1,12 @@
 'use client';
 
 import { useSesionCuenta } from '@/components/SesionCuenta';
-import { esCuentaDemo } from '@/lib/demo';
+import { esCuentaDemo, modoDemoActivo, urlAppReal } from '@/lib/demo';
 
 export default function FranjaDemo() {
   const { listo, session } = useSesionCuenta();
-  if (!listo || !esCuentaDemo(session?.user?.email)) return null;
+  const modoDemo = modoDemoActivo();
+  if (!modoDemo && (!listo || !esCuentaDemo(session?.user?.email))) return null;
 
   return (
     <div
@@ -14,14 +15,16 @@ export default function FranjaDemo() {
     >
       <div className="mx-auto flex max-w-md flex-col gap-2 sm:flex-row sm:items-center sm:justify-between lg:max-w-none">
         <p data-testid="franjaDemoTexto" className="text-sm font-medium">
-          Estás viendo una demo. Los datos son de ejemplo.
+          {modoDemo
+            ? 'Modo demo · Los datos se reinician cada 24 h'
+            : 'Estás viendo una demo. Los datos son de ejemplo.'}
         </p>
         <a
-          href="/demo/salir"
+          href={modoDemo ? urlAppReal() : '/demo/salir'}
           data-testid="botonCrearMiGrupo"
           className="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground"
         >
-          Crear mi grupo
+          {modoDemo ? 'Crear mi grupo real' : 'Crear mi grupo'}
         </a>
       </div>
     </div>

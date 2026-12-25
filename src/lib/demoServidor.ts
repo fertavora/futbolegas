@@ -11,6 +11,9 @@ function leerEnv(nombre: string): string | undefined {
  * y DEMO_PASSWORD. En local y QA queda disponible para el esqueleto.
  */
 export function demoHabilitado(): boolean {
+  if (leerEnv('NEXT_PUBLIC_DEMO_MODE') === 'true') {
+    return Boolean(passwordCuentaDemo());
+  }
   if (leerEnv('VERCEL_ENV') === 'production') {
     return leerEnv('DEMO_AUTH') === '1' && Boolean(passwordCuentaDemo());
   }
@@ -19,9 +22,9 @@ export function demoHabilitado(): boolean {
 }
 
 export function passwordCuentaDemo(): string {
-  const desdeEnv = leerEnv('DEMO_PASSWORD')?.trim() ?? '';
+  const desdeEnv = leerEnv('DEMO_PASSWORD')?.trim() || leerEnv('NEXT_PUBLIC_DEMO_PASSWORD')?.trim() || '';
   if (desdeEnv) return desdeEnv;
-  if (leerEnv('VERCEL_ENV') === 'production') return '';
+  if (leerEnv('VERCEL_ENV') === 'production' && leerEnv('NEXT_PUBLIC_DEMO_MODE') !== 'true') return '';
   return 'password123';
 }
 

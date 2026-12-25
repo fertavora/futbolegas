@@ -9,10 +9,12 @@ import { createClient } from '@/lib/supabaseAuthClient';
 import { esAdmin } from '@/lib/roles';
 import { destinoTrasLogin, esPrimerAcceso, faltaPosicionPrincipal, META_YA_ACCEDIO, nextPidePerfil } from '@/lib/destinoLogin';
 import { continuarConGoogle } from '@/lib/continuarConGoogle';
+import { AccesoDemo } from '@/components/AccesoDemo';
 import { AccesoPruebaForm } from '@/components/AccesoPruebaForm';
 import { AvisoWebView } from '@/components/AvisoWebView';
 import { BotonGoogle } from '@/components/BotonGoogle';
 import { Card, CardContent } from '@/components/ui/card';
+import { modoDemoActivo } from '@/lib/demo';
 
 function correoVisible(valor: string | null): string | null {
   if (!valor) return null;
@@ -80,6 +82,7 @@ export function AccesoJugadoresClient({
   const [error, setError] = useState<string | null>(null);
   const rechazo = estado === 'sin-vinculo';
   const correo = correoVisible(email);
+  const modoDemo = modoDemoActivo();
 
   useEffect(() => {
     setHydrated(true);
@@ -144,12 +147,14 @@ export function AccesoJugadoresClient({
                   <>Esta cuenta de Google no pertenece a ningún jugador registrado todavía. Para entrar por primera vez, pide un enlace de invitación al administrador del equipo</>
                 )}
               </p>
-              <BotonGoogle
-                testId="botonOtraCuentaGoogle"
-                etiqueta="Probar con otra cuenta de Google"
-                disabled={enviando}
-                onClick={() => void google('select_account')}
-              />
+              {modoDemo ? null : (
+                <BotonGoogle
+                  testId="botonOtraCuentaGoogle"
+                  etiqueta="Probar con otra cuenta de Google"
+                  disabled={enviando}
+                  onClick={() => void google('select_account')}
+                />
+              )}
               <Link href="/" data-testid="linkVolverInicio" className="text-sm text-muted-foreground underline">
                 Volver al inicio
               </Link>
@@ -165,18 +170,26 @@ export function AccesoJugadoresClient({
                   Entrar a Futbolegas
                 </h1>
                 <p data-testid="subtituloAccesoJugadores" className="text-sm text-muted-foreground">
-                  Usa tu cuenta de Google para apuntarte a los partidos y gestionar tu perfil
+                  {modoDemo
+                    ? 'Entra con la cuenta de administrador de la demo.'
+                    : 'Usa tu cuenta de Google para apuntarte a los partidos y gestionar tu perfil'}
                 </p>
               </div>
-              <BotonGoogle
-                testId="botonContinuarGoogle"
-                etiqueta="Continuar con Google"
-                disabled={enviando}
-                onClick={() => void google()}
-              />
-              <p data-testid="notaInvitacion" className="text-sm text-muted-foreground">
-                ¿Es tu primera vez? Necesitas un enlace de invitación del administrador del equipo.
-              </p>
+              {modoDemo ? (
+                <AccesoDemo />
+              ) : (
+                <>
+                  <BotonGoogle
+                    testId="botonContinuarGoogle"
+                    etiqueta="Continuar con Google"
+                    disabled={enviando}
+                    onClick={() => void google()}
+                  />
+                  <p data-testid="notaInvitacion" className="text-sm text-muted-foreground">
+                    ¿Es tu primera vez? Necesitas un enlace de invitación del administrador del equipo.
+                  </p>
+                </>
+              )}
               {estado === 'error' ? (
                 <p data-testid="accesoError" className="text-sm text-destructive">
                   No se pudo completar el acceso con Google. Inténtalo de nuevo.
@@ -189,7 +202,7 @@ export function AccesoJugadoresClient({
           ) : null}
         </CardContent>
       </Card>
-      {accesoPrueba && !rechazo ? <AccesoPruebaForm /> : null}
+      {accesoPrueba && !rechazo && !modoDemo ? <AccesoPruebaForm /> : null}
       <p className="text-center text-sm text-muted-foreground">
         <Link href="/login" data-testid="linkAccesoAdmin" className="underline">
           Acceso administración
