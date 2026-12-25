@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { mergeDateAndTime, toLocalISOString } from '@/lib/dateUtils';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
 import { horaParaInput, proximaFechaHabitual } from '@/lib/crearGrupo';
+import SelectorCampoPartido from '@/components/SelectorCampoPartido';
 
 export default function CrearPartidoButton({ onCreado }: { onCreado: () => void }) {
   const grupo = useGrupoOpcional()?.grupo ?? null;
@@ -19,6 +20,8 @@ export default function CrearPartidoButton({ onCreado }: { onCreado: () => void 
   const [fecha, setFecha] = useState<Date | null>(null);
   const [hora, setHora] = useState(horaHabitual);
   const [guardando, setGuardando] = useState(false);
+  const [campoId, setCampoId] = useState<number | null>(null);
+  const [campoListo, setCampoListo] = useState(false);
 
   useEffect(() => {
     setHora(horaHabitual);
@@ -37,7 +40,10 @@ export default function CrearPartidoButton({ onCreado }: { onCreado: () => void 
       const response = await fetch('/api/partidos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: toLocalISOString(fecha) }),
+        body: JSON.stringify({
+          date: toLocalISOString(fecha),
+          ...(campoListo ? { campo_id: campoId } : {}),
+        }),
       });
       if (response.ok) {
         toast.success('Partido creado correctamente.');
@@ -86,7 +92,8 @@ export default function CrearPartidoButton({ onCreado }: { onCreado: () => void 
             className="w-32"
           />
         </div>
-        <div className="px-3 pb-3">
+        <div className="space-y-3 px-3 pb-3">
+          <SelectorCampoPartido value={campoId} onChange={setCampoId} onListo={() => setCampoListo(true)} testId="crear-partido-campo" />
           <Button
             type="button"
             data-testid="programar-partido-resumen"

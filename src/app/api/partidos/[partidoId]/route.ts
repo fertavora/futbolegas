@@ -27,6 +27,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       fecha,
       equipo1_goles,
       equipo2_goles,
+      campo_id,
+      campo:campos!partidos_campo_id_fkey(id, grupo_id, nombre, direccion, lat, lng, google_maps_url),
       equipo1:equipos!partidos_equipo1_id_fkey(id, nombre, color, camiseta),
       equipo2:equipos!partidos_equipo2_id_fkey(id, nombre, color, camiseta),
       temporada:temporadas!partidos_temporada_id_fkey (nombre)

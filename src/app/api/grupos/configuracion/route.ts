@@ -3,6 +3,7 @@ import { requireAdminGrupo, requireMiembroGrupo } from '@/lib/grupoServidor';
 import { parseCupoTitulares } from '@/lib/crearGrupo';
 import { parseSistemaPuntos, sistemaPuntosCambio } from '@/lib/sistemaPuntos';
 import { confirmacionEliminarGrupo } from '@/lib/grupo';
+import { parseCampoId } from '@/lib/camposGrupo';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
 
   const grupo = await ctx.supabase
     .from('grupos')
-    .select('id, slug, nombre, escudo_url, dia_semana, hora_habitual, cupo_titulares, puntos_victoria, puntos_empate, puntos_derrota, archivado_at')
+    .select('id, slug, nombre, escudo_url, dia_semana, hora_habitual, cupo_titulares, puntos_victoria, puntos_empate, puntos_derrota, archivado_at, campo_defecto_id')
     .eq('id', ctx.grupo.id)
     .maybeSingle();
   if (!grupo.data) {
@@ -41,11 +42,18 @@ export async function GET(request: NextRequest) {
     .eq('grupo_id', ctx.grupo.id)
     .order('fecha_inicio', { ascending: false });
 
+  const campos = await ctx.supabase
+    .from('campos')
+    .select('id, grupo_id, nombre, direccion, lat, lng, google_maps_url, notas')
+    .eq('grupo_id', ctx.grupo.id)
+    .order('nombre');
+
   return NextResponse.json({
     grupo: grupo.data,
     camisetas: camisetas.data ?? [],
     miembros: miembros.data ?? [],
     temporadas: temporadas.data ?? [],
+    campos: campos.data ?? [],
   });
 }
 
@@ -85,6 +93,30 @@ export async function PATCH(request: NextRequest) {
       })
       .eq('id', ctx.grupo.id);
     if (error) return NextResponse.json({ error: 'No se pudo guardar la configuración' }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (fila.seccion === 'campo') {
+    const campoId = parseCampoId(fila.campo_defecto_id);
+    if (campoId === undefined) {
+      return NextResponse.json({ error: 'El campo habitual no es válido' }, { status: 400 });
+    }
+    if (campoId != null) {
+      const campo = await ctx.supabase
+        .from('campos')
+        .select('id')
+        .eq('id', campoId)
+        .eq('grupo_id', ctx.grupo.id)
+        .maybeSingle();
+      if (!campo.data) {
+        return NextResponse.json({ error: 'Ese campo no pertenece a este grupo' }, { status: 400 });
+      }
+    }
+    const { error } = await ctx.supabase
+      .from('grupos')
+      .update({ campo_defecto_id: campoId })
+      .eq('id', ctx.grupo.id);
+    if (error) return NextResponse.json({ error: 'No se pudo guardar el campo habitual' }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
 

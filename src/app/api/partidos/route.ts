@@ -9,6 +9,9 @@ import { fechaTexto, mensajeCambioHora, mensajePartidoCreado } from '@/lib/pushM
 import { respuestaErrorSupabase, respuestaExcepcionSupabase, respuestaSiCeroFilas } from '@/lib/supabaseApiError';
 import { isSupabaseConnectionError, logSupabaseQueryError } from '@/lib/supabaseLog';
 import { after, NextResponse, NextRequest } from 'next/server';
+import { parseCampoId } from '@/lib/camposGrupo';
+
+const SELECT_CAMPO_PARTIDO = 'campo_id, campo:campos!partidos_campo_id_fkey(id, grupo_id, nombre, direccion, lat, lng, google_maps_url)';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -60,6 +63,7 @@ async function leerPartidos(request: NextRequest) {
     fecha,
     equipo1_goles,
     equipo2_goles,
+    ${SELECT_CAMPO_PARTIDO},
     equipo1:equipos!partidos_equipo1_id_fkey(id, nombre, color, camiseta),
     equipo2:equipos!partidos_equipo2_id_fkey(id, nombre, color, camiseta),
     temporada:temporadas!partidos_temporada_id_fkey (nombre)
@@ -162,6 +166,31 @@ export async function POST(request: NextRequest) {
   }
   const body = await request.json();
 
+  const campoPedido = parseCampoId(body.campo_id);
+  if (body.campo_id !== undefined && body.campo_id !== null && body.campo_id !== '' && campoPedido === undefined) {
+    return NextResponse.json({ error: 'El campo no es válido' }, { status: 400 });
+  }
+  let campoId: number | null = campoPedido === undefined ? null : campoPedido;
+  if (campoPedido === undefined) {
+    const grupoCampo = await session.supabase
+      .from('grupos')
+      .select('campo_defecto_id')
+      .eq('id', ctx.grupo.id)
+      .maybeSingle();
+    campoId = grupoCampo.data?.campo_defecto_id != null ? Number(grupoCampo.data.campo_defecto_id) : null;
+  }
+  if (campoId != null) {
+    const campo = await session.supabase
+      .from('campos')
+      .select('id')
+      .eq('id', campoId)
+      .eq('grupo_id', ctx.grupo.id)
+      .maybeSingle();
+    if (!campo.data) {
+      return NextResponse.json({ error: 'Ese campo no pertenece a este grupo' }, { status: 400 });
+    }
+  }
+
   const camisetas = await session.supabase
     .from('camisetas_grupo')
     .select('equipo_id, orden')
@@ -184,6 +213,7 @@ export async function POST(request: NextRequest) {
         // inicial dejaba DEFAULT 0 y la ficha lo daba por jugado.
         equipo1_goles: null,
         equipo2_goles: null,
+        campo_id: campoId,
       }
     ])
     .select();
@@ -221,13 +251,30 @@ export async function PATCH(request: NextRequest) {
 
   const body = await request.json();
   const { id, date } = body;
+  const campoPedido = parseCampoId(body.campo_id);
+  const cambiaCampo = body.campo_id !== undefined;
 
-  if (!id || !date) {
+  if (!id || (!date && !cambiaCampo)) {
     return NextResponse.json({ error: 'Missing id or date' }, { status: 400 });
   }
 
-  if (isNaN(Date.parse(date))) {
+  if (date && isNaN(Date.parse(date))) {
     return NextResponse.json({ error: 'Invalid date format' }, { status: 400 });
+  }
+
+  if (cambiaCampo && body.campo_id !== null && body.campo_id !== '' && campoPedido === undefined) {
+    return NextResponse.json({ error: 'El campo no es válido' }, { status: 400 });
+  }
+  if (cambiaCampo && campoPedido != null) {
+    const campo = await session.supabase
+      .from('campos')
+      .select('id')
+      .eq('id', campoPedido)
+      .eq('grupo_id', ctx.grupo.id)
+      .maybeSingle();
+    if (!campo.data) {
+      return NextResponse.json({ error: 'Ese campo no pertenece a este grupo' }, { status: 400 });
+    }
   }
 
   const anterior = await session.supabase
@@ -237,9 +284,13 @@ export async function PATCH(request: NextRequest) {
     .eq('grupo_id', ctx.grupo.id)
     .maybeSingle();
 
+  const cambios: { fecha?: string; campo_id?: number | null } = {};
+  if (date) cambios.fecha = date;
+  if (cambiaCampo) cambios.campo_id = campoPedido ?? null;
+
   const updatedPartido = await session.supabase
     .from('partidos')
-    .update({ fecha: date })
+    .update(cambios)
     .eq('id', id)
     .eq('grupo_id', ctx.grupo.id)
     .select();
@@ -257,7 +308,8 @@ export async function PATCH(request: NextRequest) {
   const fechaAnterior = fechaTexto(anterior.data?.fecha);
   const partidoId = Number(id);
   if (
-    fechaAnterior
+    date
+    && fechaAnterior
     && !mismaHoraLiga(fechaAnterior, date)
     && Number.isInteger(partidoId)
   ) {

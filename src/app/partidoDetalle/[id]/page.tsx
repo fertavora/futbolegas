@@ -17,6 +17,7 @@ import DialogGuardarResultado from "@/components/DialogGuardarResultado";
 import InscripcionPartido from "@/components/InscripcionPartido";
 import { useRouter } from 'next/navigation';
 import { useSesionCuenta } from '@/components/SesionCuenta';
+import FilaCampoPartido from '@/components/FilaCampoPartido';
 
 dayjs.locale(es);
 
@@ -105,6 +106,9 @@ export default function PartidoDetalle({ params }: {params: Promise<{ id: string
           goles1={apiResponse.data.partido.equipo1_goles}
           goles2={apiResponse.data.partido.equipo2_goles}
         />
+      ) : null}
+      { !loading && apiResponse ? (
+        <FilaCampoPartido campo={apiResponse.data.partido.campo} />
       ) : null}
       { !loading && apiResponse && !jugado && !tieneEquipos ? (
         <InscripcionPartido
