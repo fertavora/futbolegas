@@ -16,6 +16,9 @@
 # next.js
 /.next/
 /out/
+/web/node_modules/
+/web/.next/
+/web/out/
 
 # production
 /build

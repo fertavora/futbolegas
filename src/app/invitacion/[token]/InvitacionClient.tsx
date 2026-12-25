@@ -8,6 +8,7 @@ import type { EstadoInvitacion } from '@/lib/invitacion';
 import { AccesoPruebaForm } from '@/components/AccesoPruebaForm';
 import { AvisoWebView } from '@/components/AvisoWebView';
 import { BotonGoogle } from '@/components/BotonGoogle';
+import { modoDemoActivo } from '@/lib/demo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -65,7 +66,13 @@ export function InvitacionClient({
               <p data-testid="fichaInvitacion" className="rounded-lg bg-muted px-3 py-3 text-sm text-foreground">
                 Vas a vincular tu cuenta de Google con la ficha de <strong>{estado.jugador.nombre} (dorsal {estado.jugador.dorsal})</strong> para conservar tu historial y estadísticas
               </p>
-              <BotonGoogle testId="botonContinuarGoogle" etiqueta="Continuar con Google" disabled={enviando} onClick={() => void google()} />
+              {modoDemoActivo() ? (
+                <p data-testid="avisoDemoSinRegistro" className="text-sm text-muted-foreground">
+                  En modo demo no se pueden crear cuentas nuevas. Entra con la cuenta de administrador de ejemplo.
+                </p>
+              ) : (
+                <BotonGoogle testId="botonContinuarGoogle" etiqueta="Continuar con Google" disabled={enviando} onClick={() => void google()} />
+              )}
               <p data-testid="avisoNoEres" className="text-sm text-muted-foreground">
                 Si no eres {estado.jugador.nombre}, no continúes y avisa al administrador
               </p>
@@ -80,7 +87,13 @@ export function InvitacionClient({
               <p data-testid="textoInvitacion" className="text-sm text-muted-foreground">
                 Inicia sesión con Google para crear tu ficha de jugador y apuntarte a los partidos
               </p>
-              <BotonGoogle testId="botonContinuarGoogle" etiqueta="Continuar con Google" disabled={enviando} onClick={() => void google()} />
+              {modoDemoActivo() ? (
+                <p data-testid="avisoDemoSinRegistro" className="text-sm text-muted-foreground">
+                  En modo demo no se pueden crear cuentas nuevas. Entra con la cuenta de administrador de ejemplo.
+                </p>
+              ) : (
+                <BotonGoogle testId="botonContinuarGoogle" etiqueta="Continuar con Google" disabled={enviando} onClick={() => void google()} />
+              )}
             </>
           ) : null}
 
@@ -122,7 +135,7 @@ export function InvitacionClient({
           ) : null}
         </CardContent>
       </Card>
-      {accesoPrueba && valida ? <AccesoPruebaForm token={token} /> : null}
+      {accesoPrueba && valida && !modoDemoActivo() ? <AccesoPruebaForm token={token} /> : null}
     </main>
   );
 }

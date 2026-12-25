@@ -15,6 +15,8 @@ describe('privacidad sin sesión', () => {
     assert.equal(esRutaPublicaSinSesion('/auth/callback'), true);
     assert.equal(esRutaPublicaSinSesion('/api/auth/prueba'), true);
     assert.equal(esRutaPublicaSinSesion('/invitacion/abc'), true);
+    assert.equal(esRutaPublicaSinSesion('/demo'), true);
+    assert.equal(esRutaPublicaSinSesion('/demo/salir'), true);
     assert.equal(esRutaPublicaSinSesion('/'), false);
     assert.equal(esRutaPublicaSinSesion('/clasificacion'), false);
     assert.equal(esRutaPublicaSinSesion('/g/ex-compis-uni/partidos'), false);
