@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: #F6F5F1;
+    color: #18181B;
+    font-family: var(--font-inter), system-ui, sans-serif;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-poppins), system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  section[id] {
+    scroll-margin-top: 80px;
+  }
+
+  :focus-visible {
+    outline: 3px solid #E8C44A;
+    outline-offset: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

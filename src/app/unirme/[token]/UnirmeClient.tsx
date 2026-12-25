@@ -9,6 +9,7 @@ import { TEXTO_ENLACE_REVOCADO } from '@/lib/enlaceGrupo';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
 import { AvisoWebView } from '@/components/AvisoWebView';
 import { AccesoPruebaForm } from '@/components/AccesoPruebaForm';
+import { modoDemoActivo } from '@/lib/demo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -49,6 +50,7 @@ export function UnirmeClient({
   const horario = horarioGrupoTexto(vista.dia_semana, vista.hora_habitual);
   const valida = vista.estado === 'valida';
   const personal = vista.tipo === 'personal';
+  const modoDemo = modoDemoActivo();
 
   const unirse = async () => {
     setError(null);
@@ -118,11 +120,17 @@ export function UnirmeClient({
                 </Button>
               ) : !sesion ? (
                 <>
-                  <Button asChild className="w-full">
-                    <Link href={`/registro?next=${encodeURIComponent(`/unirme/${token}`)}`} data-testid="botonRegistroUnirme">
-                      Crear cuenta
-                    </Link>
-                  </Button>
+                  {modoDemo ? (
+                    <p data-testid="avisoDemoSinRegistro" className="text-sm text-muted-foreground">
+                      En modo demo no se pueden crear cuentas nuevas. Entra con la cuenta de administrador de ejemplo.
+                    </p>
+                  ) : (
+                    <Button asChild className="w-full">
+                      <Link href={`/registro?next=${encodeURIComponent(`/unirme/${token}`)}`} data-testid="botonRegistroUnirme">
+                        Crear cuenta
+                      </Link>
+                    </Button>
+                  )}
                   <Button asChild variant="outline" className="w-full">
                     <Link href={`/acceso-jugadores?next=${encodeURIComponent(`/unirme/${token}`)}`} data-testid="botonLoginUnirme">
                       Iniciar sesión
@@ -160,7 +168,7 @@ export function UnirmeClient({
           {error ? <p data-testid="unirmeError" className="text-sm text-destructive">{error}</p> : null}
         </CardContent>
       </Card>
-      {accesoPrueba && valida && !sesion ? <AccesoPruebaForm token={token} next={`/unirme/${token}`} /> : null}
+      {accesoPrueba && valida && !sesion && !modoDemo ? <AccesoPruebaForm token={token} next={`/unirme/${token}`} /> : null}
     </main>
   );
 }

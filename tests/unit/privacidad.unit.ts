@@ -20,6 +20,8 @@ describe('privacidad sin sesión', () => {
     assert.equal(esRutaPublicaSinSesion('/api/unirme/abc'), true);
     assert.equal(esRutaPublicaSinSesion('/crear-grupo'), false);
     assert.equal(esRutaPublicaSinSesion('/g/ex-compis-uni/configuracion'), false);
+    assert.equal(esRutaPublicaSinSesion('/demo'), true);
+    assert.equal(esRutaPublicaSinSesion('/demo/salir'), true);
     assert.equal(esRutaPublicaSinSesion('/'), false);
     assert.equal(esRutaPublicaSinSesion('/clasificacion'), false);
     assert.equal(esRutaPublicaSinSesion('/g/ex-compis-uni/partidos'), false);

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Header from "@/components/Header";
+import FranjaDemo from "@/components/FranjaDemo";
 import BottomNav from "@/components/BottomNav";
 import MenuLateral from "@/components/MenuLateral";
 import ThemeProvider from "@/components/ThemeProvider";
@@ -101,7 +102,10 @@ export default function RootLayout({
             <div className="flex min-h-screen justify-center bg-background lg:justify-start">
               <MenuLateral />
               <div className="flex min-h-screen w-full max-w-md flex-col bg-background lg:w-auto lg:max-w-none lg:min-w-0 lg:flex-1">
-                <Header />
+                <div className="sticky top-0 z-30">
+                  <FranjaDemo />
+                  <Header />
+                </div>
                 {children}
                 <BottomNav />
               </div>

@@ -16,7 +16,7 @@ export default function Header() {
     return (
       <header
         data-testid="cabeceraSuperadmin"
-        className="sticky top-0 left-0 z-20 w-full border-b border-indigo-300/40 bg-slate-800 shadow-sm"
+        className="w-full border-b border-indigo-300/40 bg-slate-800 shadow-sm"
       >
         <div className="mx-auto flex max-w-md items-center gap-2 px-4 py-1.5 lg:max-w-none">
           <Link href="/superadmin" data-testid="logoLink" className="flex min-w-0 items-center gap-2">
@@ -37,7 +37,7 @@ export default function Header() {
   }
 
   return (
-    <header className="sticky top-0 left-0 z-20 w-full border-b border-primary/20 bg-primary shadow-sm">
+    <header className="w-full border-b border-primary/20 bg-primary shadow-sm">
       <div className="mx-auto flex max-w-md items-center gap-2 px-4 py-1.5 lg:max-w-none">
         <div className="min-w-0 lg:hidden">
           {grupo?.grupos.length ? (
