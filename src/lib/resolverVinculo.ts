@@ -1,7 +1,7 @@
 import type { User } from '@supabase/supabase-js';
 import { destinoTrasLogin, esPrimerAcceso, faltaPosicionPrincipal, META_YA_ACCEDIO } from '@/lib/destinoLogin';
-import { leerConsumoInvitacion } from '@/lib/invitacion';
 import { usuarioEsSuperAdmin, type SessionOk } from '@/lib/authSession';
+import { destinoTrasFicha } from '@/lib/onboarding';
 
 type Cliente = SessionOk['supabase'];
 
@@ -43,7 +43,7 @@ async function fichaPropia(supabase: Cliente, userId: string) {
  * Decide a dónde va una sesión ya abierta.
  * Admin o ficha ya vinculada: no toca la invitación.
  * Sin ficha y con token válido: la consume y vincula o crea la ficha.
- * Sin ficha y sin token válido: hay que cerrar la sesión.
+ * Sin ficha y sin token: registro abierto, completa el perfil.
  */
 export async function resolverVinculo(
   supabase: Cliente,
@@ -72,36 +72,23 @@ export async function resolverVinculo(
     };
   }
 
+  const destinoUnirme = next && next.startsWith('/unirme/')
+    ? next
+    : token
+      ? `/unirme/${token}`
+      : null;
+
+  if (destinoUnirme) {
+    return { accion: 'redirigir', ruta: destinoUnirme };
+  }
+
   if (propio.data) {
     return { accion: 'redirigir', ruta: await destinoJugador(supabase, user, propio.data.posicion_principal, next) };
   }
 
-  if (token) {
-    const { data, error } = await supabase.rpc('consumir_invitacion', { p_token: token });
-    if (error) {
-      console.error(error.message);
-    }
-    const consumo = leerConsumoInvitacion(data);
-    if (consumo?.ok && consumo.codigo === 'generica') {
-      await marcarAcceso(supabase);
-      return { accion: 'redirigir', ruta: '/mi-perfil' };
-    }
-    if (consumo?.ok) {
-      const fresco = await fichaPropia(supabase, user.id);
-      return {
-        accion: 'redirigir',
-        ruta: await destinoJugador(supabase, user, fresco.data?.posicion_principal, next),
-      };
-    }
-
-    const despues = await fichaPropia(supabase, user.id);
-    if (despues.data) {
-      return {
-        accion: 'redirigir',
-        ruta: await destinoJugador(supabase, user, despues.data.posicion_principal, next),
-      };
-    }
-  }
-
-  return { accion: 'rechazar', email: typeof user.email === 'string' ? user.email : '' };
+  const unirme = next && next.startsWith('/unirme/') ? next.slice('/unirme/'.length) : null;
+  return {
+    accion: 'redirigir',
+    ruta: `/completar-perfil?next=${encodeURIComponent(destinoTrasFicha({ next, unirme }))}`,
+  };
 }

@@ -31,7 +31,7 @@ function rechazarSinSesion(request: NextRequest) {
   return NextResponse.redirect(new URL(destinoLoginSinSesion(pathname, search), request.url))
 }
 
-const ADMIN_PAGES = ['/administracion', '/armarEquipos']
+const ADMIN_PAGES = ['/administracion', '/armarEquipos', '/configuracion']
 
 function isAdminPage(pathname: string) {
   if (ADMIN_PAGES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
@@ -162,7 +162,8 @@ export async function updateSession(request: NextRequest) {
         admin = rpc.data === true
       }
     }
-    if (!admin) {
+    const esConfiguracion = pathname.includes('/configuracion')
+    if (!admin && !esConfiguracion) {
       const ficha = await supabase
         .from('jugadores')
         .select('id, es_admin')

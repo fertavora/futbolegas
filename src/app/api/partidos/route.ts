@@ -162,6 +162,15 @@ export async function POST(request: NextRequest) {
   }
   const body = await request.json();
 
+  const camisetas = await session.supabase
+    .from('camisetas_grupo')
+    .select('equipo_id, orden')
+    .eq('grupo_id', ctx.grupo.id)
+    .order('orden');
+  const idsCamiseta = (camisetas.data ?? []).map((fila) => Number(fila.equipo_id)).filter((id) => Number.isInteger(id));
+  const equipo1Id = idsCamiseta[0] ?? 3;
+  const equipo2Id = idsCamiseta[1] ?? 4;
+
   const newPartido = await session.supabase
     .from('partidos')
     .insert([
@@ -169,10 +178,8 @@ export async function POST(request: NextRequest) {
         fecha: body.date,
         temporada_id: temporadaId,
         grupo_id: ctx.grupo.id,
-        // 3 y 4 son Rosa y Amarillo en producción y en el seed local.
-        // La propuesta, el guardado y el campo usan estos mismos ids del partido.
-        equipo1_id: 3,
-        equipo2_id: 4,
+        equipo1_id: equipo1Id,
+        equipo2_id: equipo2Id,
         // Null explícito: un partido nuevo no tiene resultado. El esquema
         // inicial dejaba DEFAULT 0 y la ficha lo daba por jugado.
         equipo1_goles: null,

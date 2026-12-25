@@ -15,6 +15,11 @@ describe('privacidad sin sesión', () => {
     assert.equal(esRutaPublicaSinSesion('/auth/callback'), true);
     assert.equal(esRutaPublicaSinSesion('/api/auth/prueba'), true);
     assert.equal(esRutaPublicaSinSesion('/invitacion/abc'), true);
+    assert.equal(esRutaPublicaSinSesion('/unirme/abc'), true);
+    assert.equal(esRutaPublicaSinSesion('/registro'), true);
+    assert.equal(esRutaPublicaSinSesion('/api/unirme/abc'), true);
+    assert.equal(esRutaPublicaSinSesion('/crear-grupo'), false);
+    assert.equal(esRutaPublicaSinSesion('/g/ex-compis-uni/configuracion'), false);
     assert.equal(esRutaPublicaSinSesion('/demo'), true);
     assert.equal(esRutaPublicaSinSesion('/demo/salir'), true);
     assert.equal(esRutaPublicaSinSesion('/'), false);
@@ -38,6 +43,8 @@ describe('privacidad sin sesión', () => {
     assert.equal(esApiProtegida('/api/jugadores'), true);
     assert.equal(esApiProtegida('/api/partidos'), true);
     assert.equal(esApiProtegida('/api/auth/prueba'), false);
+    assert.equal(esApiProtegida('/api/unirme/abc'), false);
+    assert.equal(esApiProtegida('/api/grupos'), true);
     assert.deepEqual(respuestaApiSinSesion(), { error: 'Unauthorized' });
   });
 });

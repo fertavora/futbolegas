@@ -61,4 +61,12 @@ export async function aplicarSesion(page: Page, email: string, password: string)
       sameSite: 'Lax' as const,
     })),
   );
+  await page.context().addCookies([{
+    name: 'futbolegas_grupo',
+    value: 'ex-compis-uni',
+    url,
+    httpOnly: false,
+    secure: url.startsWith('https://'),
+    sameSite: 'Lax' as const,
+  }]);
 }

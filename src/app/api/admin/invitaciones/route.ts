@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
     .from('invitaciones')
     .select('id, expires_at, jugador:jugadores!invitaciones_jugador_id_fkey(id, nombre)')
     .eq('grupo_id', session.grupo.id)
+    .not('jugador_id', 'is', null)
     .is('used_at', null)
     .gt('expires_at', ahora)
     .order('expires_at', { ascending: true });
@@ -44,39 +45,44 @@ export async function POST(request: NextRequest) {
   }
 
   const bruto = body && typeof body === 'object' ? (body as { jugador_id?: unknown }).jugador_id : null;
-  const jugadorId = bruto === null || bruto === undefined || bruto === ''
-    ? null
-    : typeof bruto === 'number'
-      ? bruto
-      : Number(bruto);
+  const jugadorId = typeof bruto === 'number' ? bruto : Number(bruto);
 
-  if (jugadorId !== null && (!Number.isInteger(jugadorId) || jugadorId < 1)) {
-    return NextResponse.json({ error: 'Jugador no válido' }, { status: 400 });
+  if (!Number.isInteger(jugadorId) || jugadorId < 1) {
+    return NextResponse.json({ error: 'La invitación personal necesita una ficha' }, { status: 400 });
   }
 
-  if (jugadorId !== null) {
-    const ficha = await session.supabase
-      .from('jugadores')
-      .select('id, user_id')
-      .eq('id', jugadorId)
-      .maybeSingle();
-    if (ficha.error) {
-      return NextResponse.json({ error: 'No se pudo crear el enlace' }, { status: 500 });
-    }
-    if (!ficha.data) {
-      return NextResponse.json({ error: 'Jugador no encontrado' }, { status: 404 });
-    }
-    if (ficha.data.user_id) {
-      return NextResponse.json({ error: 'Ese jugador ya tiene una cuenta vinculada' }, { status: 409 });
-    }
-
-    await session.supabase
-      .from('invitaciones')
-      .delete()
-      .eq('jugador_id', jugadorId)
-      .eq('grupo_id', session.grupo.id)
-      .is('used_at', null);
+  const ficha = await session.supabase
+    .from('jugadores')
+    .select('id, user_id')
+    .eq('id', jugadorId)
+    .maybeSingle();
+  if (ficha.error) {
+    return NextResponse.json({ error: 'No se pudo crear el enlace' }, { status: 500 });
   }
+  if (!ficha.data) {
+    return NextResponse.json({ error: 'Jugador no encontrado' }, { status: 404 });
+  }
+  if (ficha.data.user_id) {
+    return NextResponse.json({ error: 'Ese jugador ya tiene una cuenta vinculada' }, { status: 409 });
+  }
+
+  const miembro = await session.supabase
+    .from('grupo_miembros')
+    .select('jugador_id')
+    .eq('grupo_id', session.grupo.id)
+    .eq('jugador_id', jugadorId)
+    .eq('activo', true)
+    .maybeSingle();
+  if (!miembro.data) {
+    return NextResponse.json({ error: 'Jugador no encontrado' }, { status: 404 });
+  }
+
+  await session.supabase
+    .from('invitaciones')
+    .delete()
+    .eq('jugador_id', jugadorId)
+    .eq('grupo_id', session.grupo.id)
+    .is('used_at', null);
 
   const token = randomBytes(32).toString('base64url');
   const tokenHash = createHash('sha256').update(token).digest('hex');
@@ -97,7 +103,7 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     id: creada.data.id,
-    path: `/invitacion/${token}`,
+    path: `/unirme/${token}`,
     expires_at: expiresAt,
   });
 }

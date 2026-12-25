@@ -13,6 +13,7 @@ import { AccesoDemo } from '@/components/AccesoDemo';
 import { AccesoPruebaForm } from '@/components/AccesoPruebaForm';
 import { AvisoWebView } from '@/components/AvisoWebView';
 import { BotonGoogle } from '@/components/BotonGoogle';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { modoDemoActivo } from '@/lib/demo';
 
@@ -59,6 +60,17 @@ async function destinoDe(supabase: SupabaseClient, user: User): Promise<string> 
       sinJugador,
       next,
     });
+  }
+  try {
+    const perfil = await fetch('/api/perfil', { cache: 'no-store' });
+    if (perfil.status === 404) {
+      const destino = next && next.startsWith('/') && !next.startsWith('//')
+        ? `/completar-perfil?next=${encodeURIComponent(next)}`
+        : '/completar-perfil';
+      return destino;
+    }
+  } catch {
+    // Si el perfil no responde, se sigue con el destino habitual.
   }
   const primerAcceso = esPrimerAcceso(user);
   const faltaPosicion = await faltaPosicionDelJugador();
@@ -186,8 +198,13 @@ export function AccesoJugadoresClient({
                     onClick={() => void google()}
                   />
                   <p data-testid="notaInvitacion" className="text-sm text-muted-foreground">
-                    ¿Es tu primera vez? Necesitas un enlace de invitación del administrador del equipo.
+                    ¿Es tu primera vez? Crea una cuenta o entra con un enlace de invitación.
                   </p>
+                  <Button asChild variant="outline" className="w-full">
+                    <Link href="/registro" data-testid="linkRegistro">
+                      Crear cuenta
+                    </Link>
+                  </Button>
                 </>
               )}
               {estado === 'error' ? (

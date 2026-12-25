@@ -20,6 +20,11 @@ export type GrupoActivo = {
   nombre: string;
   escudo_url: string | null;
   cupo_titulares: number;
+  dia_semana: string | null;
+  hora_habitual: string | null;
+  puntos_victoria: number;
+  puntos_empate: number;
+  puntos_derrota: number;
   archivado_at: string | null;
 };
 
@@ -41,7 +46,7 @@ export async function listarGruposDeUsuario(supabase: Cliente, userId: string, s
   if (superadmin) {
     const { data, error } = await supabase
       .from('grupos')
-      .select('id, slug, nombre, escudo_url, archivado_at')
+      .select('id, slug, nombre, escudo_url, archivado_at, cupo_titulares, dia_semana, hora_habitual')
       .order('nombre');
     if (error || !data) return [];
     return data.map((fila) => ({
@@ -51,6 +56,9 @@ export async function listarGruposDeUsuario(supabase: Cliente, userId: string, s
       escudo_url: (fila.escudo_url as string | null) ?? null,
       rol: 'admin',
       archivado_at: (fila.archivado_at as string | null) ?? null,
+      cupo_titulares: Number(fila.cupo_titulares ?? 16),
+      dia_semana: (fila.dia_semana as string | null) ?? null,
+      hora_habitual: fila.hora_habitual ? String(fila.hora_habitual).slice(0, 5) : null,
     }));
   }
 
@@ -59,7 +67,7 @@ export async function listarGruposDeUsuario(supabase: Cliente, userId: string, s
 
   const { data, error } = await supabase
     .from('grupo_miembros')
-    .select('rol, activo, grupos!inner(id, slug, nombre, escudo_url, archivado_at)')
+    .select('rol, activo, grupos!inner(id, slug, nombre, escudo_url, archivado_at, cupo_titulares, dia_semana, hora_habitual)')
     .eq('jugador_id', ficha.data.id)
     .eq('activo', true);
   if (error || !data) return [];
@@ -67,12 +75,16 @@ export async function listarGruposDeUsuario(supabase: Cliente, userId: string, s
   return data.flatMap((fila) => {
     const grupo = Array.isArray(fila.grupos) ? fila.grupos[0] : fila.grupos;
     if (!grupo || typeof grupo !== 'object') return [];
+    if ((grupo as { archivado_at?: string | null }).archivado_at) return [];
     const g = grupo as {
       id: number;
       slug: string;
       nombre: string;
       escudo_url: string | null;
       archivado_at: string | null;
+      cupo_titulares: number | null;
+      dia_semana: string | null;
+      hora_habitual: string | null;
     };
     const rol = fila.rol === 'admin' ? 'admin' : 'jugador';
     return [{
@@ -82,6 +94,9 @@ export async function listarGruposDeUsuario(supabase: Cliente, userId: string, s
       escudo_url: g.escudo_url ?? null,
       rol,
       archivado_at: g.archivado_at ?? null,
+      cupo_titulares: Number(g.cupo_titulares ?? 16),
+      dia_semana: g.dia_semana ?? null,
+      hora_habitual: g.hora_habitual ? String(g.hora_habitual).slice(0, 5) : null,
     }];
   });
 }
@@ -111,7 +126,7 @@ async function slugPedido(request?: NextRequest | Request | null): Promise<strin
 export async function cargarGrupoPorSlug(supabase: Cliente, slug: string): Promise<GrupoActivo | null> {
   const { data, error } = await supabase
     .from('grupos')
-    .select('id, slug, nombre, escudo_url, cupo_titulares, archivado_at')
+    .select('id, slug, nombre, escudo_url, cupo_titulares, dia_semana, hora_habitual, puntos_victoria, puntos_empate, puntos_derrota, archivado_at')
     .eq('slug', slug)
     .maybeSingle();
   if (error || !data) return null;
@@ -121,6 +136,11 @@ export async function cargarGrupoPorSlug(supabase: Cliente, slug: string): Promi
     nombre: String(data.nombre),
     escudo_url: (data.escudo_url as string | null) ?? null,
     cupo_titulares: Number(data.cupo_titulares ?? 16),
+    dia_semana: (data.dia_semana as string | null) ?? null,
+    hora_habitual: data.hora_habitual ? String(data.hora_habitual).slice(0, 5) : null,
+    puntos_victoria: Number(data.puntos_victoria ?? 3),
+    puntos_empate: Number(data.puntos_empate ?? 1),
+    puntos_derrota: Number(data.puntos_derrota ?? 0),
     archivado_at: (data.archivado_at as string | null) ?? null,
   };
 }
@@ -155,7 +175,7 @@ export async function requireMiembroGrupo(
   }
   const rol = await rolEnGrupo(session.supabase, session.user.id, grupo.id);
   if (!superadmin && !rol) {
-    return { ok: false, response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
+    return { ok: false, response: NextResponse.json({ error: 'No tienes permiso' }, { status: 403 }) };
   }
   return {
     ...session,
@@ -172,7 +192,7 @@ export async function requireAdminGrupo(
   const ctx = await requireMiembroGrupo(request);
   if (!ctx.ok) return ctx;
   if (!ctx.adminGrupo) {
-    return { ok: false, response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
+    return { ok: false, response: NextResponse.json({ error: 'No tienes permiso' }, { status: 403 }) };
   }
   return ctx;
 }

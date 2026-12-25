@@ -72,6 +72,10 @@ async function marcarYaAccedio(email: string, password: string) {
   }
 }
 
+function esInicio(pathname: string) {
+  return pathname === '/' || /^\/g\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pathname);
+}
+
 async function menuCerrado(page: Page) {
   const header = new HeaderPage(page);
   await header.waitForCuenta();
@@ -183,19 +187,16 @@ test.describe.serial('vuelta tras entrar', () => {
     const acceso = new AccesoJugadoresPage(page);
     const perfil = new PerfilPage(page);
     const clasificacion = new ClasificacionPage(page);
-    const header = new HeaderPage(page);
 
     try {
       await guardarPerfil({ ...original, posicion_principal: null });
 
       await test.step('aunque el origen sea la clasificación, abre Mi perfil con el banner y el menú cerrado', async () => {
         await clasificacion.goto();
-        await clasificacion.isReady();
-        await header.waitForCuenta();
-        await header.irAAccesoDesdeMenu();
+        await expect(page, 'Sin sesión la clasificación pide entrar').toHaveURL(/\/acceso-jugadores\?next=/);
         await acceso.waitForInteractive();
         await acceso.entrar(cuenta.email, cuenta.password);
-        await page.waitForURL((url) => url.pathname === '/mi-perfil', { waitUntil: 'domcontentloaded' });
+        await page.waitForURL((url) => url.pathname === '/mi-perfil' || url.pathname.endsWith('/mi-perfil'), { waitUntil: 'domcontentloaded' });
         await perfil.isReady();
         await menuCerrado(page);
         await expect(perfil.bannerPosicion, 'El banner es un estado').toHaveAttribute('role', 'status');
@@ -227,20 +228,16 @@ test.describe.serial('vuelta tras entrar', () => {
   test('con el perfil completo vuelve a la clasificación', async ({ page }) => {
     const acceso = new AccesoJugadoresPage(page);
     const clasificacion = new ClasificacionPage(page);
-    const header = new HeaderPage(page);
 
     await test.step('Entrar desde la clasificación recuerda esa ruta', async () => {
       await irA(page, '/clasificacion');
-      await clasificacion.isReady();
-      await header.waitForCuenta();
-      await header.irAAccesoDesdeMenu();
       await expect(page, 'El acceso recibe la clasificación como origen').toHaveURL(/\/acceso-jugadores\?next=(%2Fclasificacion|\/clasificacion)(?:&|$)/);
       await acceso.waitForInteractive();
     });
 
     await test.step('tras entrar vuelve a la clasificación con el menú cerrado', async () => {
       await acceso.entrar(cuenta.email, cuenta.password);
-      await page.waitForURL((url) => url.pathname === '/clasificacion', { waitUntil: 'domcontentloaded' });
+      await page.waitForURL((url) => url.pathname === '/clasificacion' || url.pathname.endsWith('/clasificacion'), { waitUntil: 'domcontentloaded' });
       await clasificacion.isReady();
       await menuCerrado(page);
       await expect(page.getByTestId('bannerPosicionPrincipal'), 'El perfil completo no muestra el banner').toHaveCount(0);
@@ -255,7 +252,7 @@ test.describe.serial('vuelta tras entrar', () => {
       await acceso.goto();
       await expect(page, 'No hay pantalla de origen').toHaveURL(/\/acceso-jugadores$/);
       await acceso.entrar(cuenta.email, cuenta.password);
-      await page.waitForURL((url) => url.pathname === '/', { waitUntil: 'domcontentloaded' });
+      await page.waitForURL((url) => esInicio(url.pathname), { waitUntil: 'domcontentloaded' });
       await home.isReady();
       await menuCerrado(page);
     });
@@ -269,7 +266,7 @@ test.describe.serial('vuelta tras entrar', () => {
       await page.goto(`/acceso-jugadores?next=${encodeURIComponent('https://evil.example/phish')}`);
       await acceso.waitForInteractive();
       await acceso.entrar(cuenta.email, cuenta.password);
-      await page.waitForURL((url) => url.pathname === '/', { waitUntil: 'domcontentloaded' });
+      await page.waitForURL((url) => esInicio(url.pathname), { waitUntil: 'domcontentloaded' });
       await home.isReady();
       expect(new URL(page.url()).hostname, 'El host sigue siendo el de la app').not.toContain('evil.example');
       await menuCerrado(page);
@@ -277,7 +274,7 @@ test.describe.serial('vuelta tras entrar', () => {
 
     await test.step('con la sesión abierta, una url protocol-relative también se ignora', async () => {
       await irA(page, `/acceso-jugadores?next=${encodeURIComponent('//evil.example')}`);
-      await page.waitForURL((url) => url.pathname === '/', { waitUntil: 'domcontentloaded' });
+      await page.waitForURL((url) => esInicio(url.pathname), { waitUntil: 'domcontentloaded' });
       await home.isReady();
       expect(new URL(page.url()).hostname, 'El host sigue siendo el de la app').not.toContain('evil.example');
       await menuCerrado(page);

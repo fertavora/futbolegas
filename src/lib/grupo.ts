@@ -23,6 +23,9 @@ export type GrupoResumen = {
   escudo_url: string | null;
   rol: RolGrupo | null;
   archivado_at: string | null;
+  cupo_titulares: number;
+  dia_semana: string | null;
+  hora_habitual: string | null;
 };
 
 const SLUG_KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -70,7 +73,7 @@ export function destinoInicio(opciones: {
 }
 
 export function destinoLegado(pathname: string, search: string, slug: string): string {
-  const destino = hrefGrupo(slug, pathname === '/' ? '/' : pathname);
+  const destino = hrefGrupo(slug, pathname === '/' || pathname === '/resumen' ? '/' : pathname);
   return search ? `${destino}?${search}` : destino;
 }
 

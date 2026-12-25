@@ -3,6 +3,7 @@ import { rutaInterna } from '@/lib/destinoLogin';
 const RUTAS_PUBLICAS = [
   '/acceso-jugadores',
   '/login',
+  '/registro',
 ] as const;
 
 export function esRutaPublicaSinSesion(pathname: string): boolean {
@@ -13,12 +14,17 @@ export function esRutaPublicaSinSesion(pathname: string): boolean {
   if (pathname === '/api/auth' || pathname.startsWith('/api/auth/')) return true;
   if (pathname === '/demo' || pathname.startsWith('/demo/')) return true;
   if (pathname.startsWith('/invitacion/')) return true;
+  if (pathname.startsWith('/unirme/')) return true;
+  if (pathname.startsWith('/api/unirme/')) return true;
   if (pathname === '/api/dev/log-error') return true;
   return false;
 }
 
 export function esApiProtegida(pathname: string): boolean {
-  return pathname.startsWith('/api/') && !pathname.startsWith('/api/auth/') && pathname !== '/api/dev/log-error';
+  return pathname.startsWith('/api/')
+    && !pathname.startsWith('/api/auth/')
+    && !pathname.startsWith('/api/unirme/')
+    && pathname !== '/api/dev/log-error';
 }
 
 export function pantallaLoginPara(pathname: string): '/login' | '/acceso-jugadores' {
@@ -29,6 +35,7 @@ export function pantallaLoginPara(pathname: string): '/login' | '/acceso-jugador
     || pathname.startsWith('/superadmin')
     || pathname.includes('/administracion')
     || pathname.includes('/armarEquipos')
+    || pathname.includes('/configuracion')
   ) {
     return '/login';
   }

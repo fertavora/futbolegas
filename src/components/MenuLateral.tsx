@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Mail,
   Scale,
+  Settings,
   Trophy,
   Users,
   type LucideIcon,
@@ -99,7 +100,7 @@ function EnlaceMenu({
 
 export default function MenuLateral() {
   const pathname = usePathname();
-  const { listo, isAdmin } = useSesionCuenta();
+  const { listo, isAdmin, session } = useSesionCuenta();
   const grupoCtx = useGrupoOpcional();
   const slug = grupoCtx?.grupo?.slug ?? null;
   const [pendientes, setPendientes] = useState<Pendientes | null>(null);
@@ -133,9 +134,11 @@ export default function MenuLateral() {
     };
   }, [listo, isAdmin, grupoCtx?.adminGrupo, pathname]);
 
+  if (!listo || !session) return null;
   const mostrarAdmin = listo && (grupoCtx?.adminGrupo ?? isAdmin);
   const hrefObjeciones = slug ? hrefGrupo(slug, '/administracion/objeciones') : '/administracion/objeciones';
   const hrefInvitaciones = slug ? hrefGrupo(slug, '/administracion/invitaciones') : '/administracion/invitaciones';
+  const hrefConfiguracion = slug ? hrefGrupo(slug, '/configuracion') : '/configuracion';
 
   return (
     <aside
@@ -183,6 +186,13 @@ export default function MenuLateral() {
             activo={activoEn(pathname, hrefInvitaciones)}
             cantidad={pendientes?.invitaciones ?? null}
             contadorTestId="contadorInvitaciones"
+          />
+          <EnlaceMenu
+            href={hrefConfiguracion}
+            label="Configuración"
+            icon={Settings}
+            testId="linkConfiguracion"
+            activo={activoEn(pathname, hrefConfiguracion)}
           />
         </nav>
       ) : null}

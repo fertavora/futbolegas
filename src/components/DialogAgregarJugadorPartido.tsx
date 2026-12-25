@@ -10,14 +10,16 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Skeleton } from "@/components/ui/skeleton";
 import SelectorEstadoInscripcion from '@/components/SelectorEstadoInscripcion';
 import {
-  NOTA_CUPO_TITULARES,
-  TOAST_CUPO_TITULARES,
   cupoTitularesLleno,
   estadoInicialAlta,
+  notaCupoTitulares,
   puedeConfirmarAlta,
   textoBotonAlta,
   textoToastAlta,
+  toastCupoTitulares,
 } from '@/lib/altaJugadorPartido';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { cupoTitularesDeGrupo } from '@/lib/cupoTitulares';
 import type { EstadoInscripcion } from '@/lib/inscripcionPartido';
 
 type ErrorResponse = {
@@ -46,8 +48,9 @@ export default function DialogAgregarJugadorPartido({
   const [enviando, setEnviando] = useState(false);
   const enviandoRef = useRef(false);
   const [cupoForzado, setCupoForzado] = useState(false);
-  const [estadoElegido, setEstadoElegido] = useState<EstadoInscripcion>(() => estadoInicialAlta(titulares));
-  const cupoLleno = cupoTitularesLleno(titulares) || cupoForzado;
+  const cupoTitulares = cupoTitularesDeGrupo(useGrupoOpcional()?.grupo?.cupo_titulares);
+  const [estadoElegido, setEstadoElegido] = useState<EstadoInscripcion>(() => estadoInicialAlta(titulares, cupoTitulares));
+  const cupoLleno = cupoTitularesLleno(titulares, cupoTitulares) || cupoForzado;
   const estado: EstadoInscripcion = cupoLleno && estadoElegido === 'titular' ? 'suplente' : estadoElegido;
 
   // Players already in the convocatoria shouldn't be offered again.
@@ -74,7 +77,7 @@ export default function DialogAgregarJugadorPartido({
       const cuerpo = await response.json().catch(() => null) as ErrorResponse | null;
       // 500 y 503 usan los mismos avisos de siempre. Un 503 no puede contar como alta.
       if (response.status === 409 && cuerpo?.code === 'cupo_titulares') {
-        toast.error(TOAST_CUPO_TITULARES);
+        toast.error(toastCupoTitulares(cupoTitulares));
         setCupoForzado(true);
         setEstadoElegido('suplente');
         onSuccess();
@@ -180,7 +183,7 @@ export default function DialogAgregarJugadorPartido({
           />
           {cupoLleno ? (
             <p data-testid="nota-cupo-alta" className="text-xs text-muted-foreground">
-              {NOTA_CUPO_TITULARES}
+              {notaCupoTitulares(cupoTitulares)}
             </p>
           ) : null}
         </div>

@@ -5,23 +5,19 @@ export class InvitacionesPage {
   readonly page: Page;
   readonly raiz: Locator;
   readonly titulo: Locator;
-  readonly tabla: Locator;
+  readonly bloque: Locator;
   readonly filas: Locator;
-  readonly vacio: Locator;
-  readonly selector: Locator;
-  readonly generar: Locator;
   readonly enlace: Locator;
+  readonly selector: Locator;
 
   constructor(page: Page) {
     this.page = page;
     this.raiz = page.getByTestId('paginaInvitaciones');
     this.titulo = page.getByTestId('titulo-invitaciones');
-    this.tabla = page.getByTestId('tabla-invitaciones');
+    this.bloque = page.getByTestId('bloqueInvitacionesGrupo');
     this.filas = page.getByTestId('fila-invitacion');
-    this.vacio = page.getByTestId('invitaciones-vacio');
-    this.selector = page.getByTestId('selector-jugador-invitacion');
-    this.generar = page.getByTestId('generarInvitacion');
     this.enlace = page.getByTestId('enlaceInvitacion');
+    this.selector = page.getByTestId('selector-jugador-invitacion');
   }
 
   async goto() {
@@ -30,14 +26,10 @@ export class InvitacionesPage {
 
   async isReady() {
     await expect(this.titulo, 'El título de invitaciones está visible').toBeVisible({ timeout: 30000 });
-    await expect(this.generar, 'Se puede generar un enlace').toBeVisible();
+    await expect(this.bloque, 'El bloque del enlace del grupo está visible').toBeVisible({ timeout: 30000 });
   }
 
   filaDe(id: string) {
     return this.page.locator(`[data-testid="fila-invitacion"][data-invitacion-id="${id}"]`);
-  }
-
-  opcionJugador(jugadorId: number | 'nuevo') {
-    return this.page.locator(`[data-testid="opcion-jugador-invitacion"][data-jugador-id="${jugadorId}"]`);
   }
 }
