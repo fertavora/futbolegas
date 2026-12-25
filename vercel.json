@@ -1,9 +1,4 @@
 {
   "regions": ["cdg1"],
-  "git": {
-    "deploymentEnabled": {
-      "main": false
-    }
-  },
   "ignoreCommand": "bash .github/scripts/vercel-ignore-build.sh src/ public/ next.config.ts package.json yarn.lock tailwind.config.ts postcss.config.mjs tsconfig.json components.json"
 }
