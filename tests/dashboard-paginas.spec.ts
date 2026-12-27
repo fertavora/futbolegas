@@ -78,7 +78,7 @@ async function crearProximoSiFalta(page: Page): Promise<number | null> {
   if (await ficha.count()) return null;
 
   const { equipo1Id, equipo2Id, temporada } = await equiposYTemporadaActual(page);
-  const fin = dayjs.utc(`${temporada.fecha_fin}T23:59:59`);
+  const fin = dayjs.utc(`${temporada.fecha_fin ?? '9999-12-31'}T23:59:59`);
   let cursor = dayjs.utc(nowInLeagueTimezone()).add(2, 'hour');
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   expect(url, 'Hay URL local de Supabase').toBeTruthy();

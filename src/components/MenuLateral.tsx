@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
   CalendarClock,
   CalendarDays,
+  CalendarRange,
   LayoutDashboard,
   Mail,
   Scale,
@@ -138,6 +139,7 @@ export default function MenuLateral() {
   const mostrarAdmin = listo && (grupoCtx?.adminGrupo ?? isAdmin);
   const hrefObjeciones = slug ? hrefGrupo(slug, '/administracion/objeciones') : '/administracion/objeciones';
   const hrefInvitaciones = slug ? hrefGrupo(slug, '/administracion/invitaciones') : '/administracion/invitaciones';
+  const hrefTemporadas = slug ? hrefGrupo(slug, '/administracion/temporadas') : '/administracion/temporadas';
   const hrefConfiguracion = slug ? hrefGrupo(slug, '/configuracion') : '/configuracion';
 
   return (
@@ -186,6 +188,13 @@ export default function MenuLateral() {
             activo={activoEn(pathname, hrefInvitaciones)}
             cantidad={pendientes?.invitaciones ?? null}
             contadorTestId="contadorInvitaciones"
+          />
+          <EnlaceMenu
+            href={hrefTemporadas}
+            label="Temporadas"
+            icon={CalendarRange}
+            testId="linkTemporadas"
+            activo={activoEn(pathname, hrefTemporadas)}
           />
           <EnlaceMenu
             href={hrefConfiguracion}

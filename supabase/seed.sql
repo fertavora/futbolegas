@@ -8,16 +8,14 @@ INSERT INTO grupos (slug, nombre, escudo_url, dia_semana, hora_habitual, cupo_ti
   ('compis-trabajo', 'Compis Trabajo', '/futbolegas-logo.png', 'jueves', '19:30', 16, 5, 2, 1);
 
 -- Insert temporadas
--- Temporada 2 spans CURRENT_DATE dynamically (+/- 1 year) so getTemporadaActualId()
--- always resolves to a real row regardless of when this seed runs — a hardcoded
--- literal range goes stale the moment "today" moves past fecha_fin.
+-- La temporada activa tiene fecha_fin NULL. Las cerradas conservan su fecha de fin.
 -- 23/24: misma ventana septiembre-junio que 2024/2025, un año antes.
 -- El TRUNCATE de arriba borra la fila que crea la migración. No tiene partidos.
 INSERT INTO temporadas (nombre, fecha_inicio, fecha_fin, grupo_id) VALUES
   ('Temporada 24/25', '2024-09-01', '2025-06-30', 1),
-  ('Temporada Actual', (CURRENT_DATE - INTERVAL '1 year')::date, (CURRENT_DATE + INTERVAL '1 year')::date, 1),
+  ('Temporada Actual', (CURRENT_DATE - INTERVAL '1 year')::date, NULL, 1),
   ('Temporada23/24', '2023-09-01', '2024-06-30', 1),
-  ('Temporada Trabajo', (CURRENT_DATE - INTERVAL '1 year')::date, (CURRENT_DATE + INTERVAL '1 year')::date, 2);
+  ('Temporada Trabajo', (CURRENT_DATE - INTERVAL '1 year')::date, NULL, 2);
 
 -- Insert equipos
 -- Los ids coinciden con producción: 1 Blanco, 2 Naranja, 3 Rosa y 4 Amarillo.

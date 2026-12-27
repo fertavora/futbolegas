@@ -17,3 +17,4 @@ export { ObjecionesPage } from './ObjecionesPage';
 export { InvitacionesPage } from './InvitacionesPage';
 export { OnboardingPage } from './OnboardingPage';
 export { CampoPage } from './CampoPage';
+export { TemporadasPage } from './TemporadasPage';

@@ -1,8 +1,6 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
-import dayjs from '@/lib/dayjsConfig';
-import { LEAGUE_TIMEZONE } from '@/lib/dateUtils';
 import { createClient } from '@/lib/supabaseAuthServer';
 import { requireUser, usuarioEsSuperAdmin, type SessionOk, type SessionNo } from '@/lib/authSession';
 import {
@@ -214,13 +212,12 @@ export async function getTemporadaActualIdGrupo(
   supabase: Cliente,
   grupoId: number,
 ): Promise<number | null> {
-  const todayISO = dayjs().tz(LEAGUE_TIMEZONE).format('YYYY-MM-DD');
   const { data, error } = await supabase
     .from('temporadas')
     .select('id')
     .eq('grupo_id', grupoId)
-    .lte('fecha_inicio', todayISO)
-    .gte('fecha_fin', todayISO);
-  if (error || !data || data.length === 0) return null;
-  return Number(data[0].id);
+    .is('fecha_fin', null)
+    .maybeSingle();
+  if (error || !data) return null;
+  return Number(data.id);
 }

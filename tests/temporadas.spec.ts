@@ -1,0 +1,132 @@
+import { expect, test } from '@playwright/test';
+import { cuentaJugadorPrincipal, cuentaJugadorSinAdmin } from './helpers/cuentasJugador';
+import { aplicarSesion } from './helpers/sesionNavegador';
+import { irA } from './helpers/irA';
+import { TemporadasPage } from './pageobjects/TemporadasPage';
+import { AVISO_PARTIDO_PENDIENTE, nombreTemporadaPorDefecto } from '@/lib/temporadas';
+import { nowInLeagueTimezone } from '@/lib/dateUtils';
+
+async function crearGrupo(page: import('@playwright/test').Page, nombre: string) {
+  const alta = await page.request.post('/api/grupos', {
+    data: {
+      nombre,
+      cupo_titulares: 16,
+      camisetas: [
+        { nombre: 'Negro', color: '#18181B' },
+        { nombre: 'Blanco', color: '#FFFFFF' },
+      ],
+      dia_semana: 'martes',
+      hora_habitual: '21:30',
+    },
+  });
+  expect(alta.ok(), 'Se crea el grupo de la prueba').toBeTruthy();
+  const creado = await alta.json() as { slug?: string };
+  expect(creado.slug, 'El grupo nuevo tiene slug').toBeTruthy();
+  return { slug: creado.slug!, nombre };
+}
+
+test('el admin gestiona temporadas desde Administración', async ({ page }) => {
+  const admin = cuentaJugadorPrincipal();
+  await aplicarSesion(page, admin.email, admin.password);
+  const grupo = await crearGrupo(page, `Temps ${Date.now().toString(36)}`);
+  const slug = grupo.slug;
+  const temporadas = new TemporadasPage(page);
+  const nombreRenombrado = `Copa ${Date.now().toString(36)}`;
+
+  await test.step('Administración y Configuración enlazan a Temporadas', async () => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await irA(page, `/g/${slug}/administracion`);
+    await expect(page.getByTestId('enlaceAdminTemporadas'), 'Administración enlaza Temporadas').toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId('enlaceAdminInvitaciones'), 'Administración enlaza Invitaciones').toBeVisible();
+    await expect(page.getByTestId('enlaceAdminObjeciones'), 'Administración enlaza Objeciones').toBeVisible();
+    await expect(page.getByTestId('linkTemporadas'), 'El menú lateral tiene Temporadas').toBeVisible();
+
+    await irA(page, `/g/${slug}/configuracion`);
+    await expect(page.getByTestId('enlaceConfigTemporadas'), 'Configuración enlaza a Temporadas').toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId('abrirTemporada'), 'Configuración ya no abre temporadas').toHaveCount(0);
+    await expect(page.getByTestId('tituloConfigGestion'), 'Administradores quedan en otra tarjeta').toBeVisible();
+    await page.getByTestId('enlaceConfigTemporadas').click();
+    await temporadas.isReady();
+  });
+
+  await test.step('la temporada inicial está activa y el alta sugiere el nombre por defecto', async () => {
+    await expect(temporadas.lista.locator('[data-testid^="badgeTemporada-"]'), 'Hay un badge de estado').toHaveCount(1);
+    await expect(temporadas.lista.locator('[data-testid^="badgeTemporada-"]'), 'La temporada inicial está activa').toHaveText('Activa');
+    await expect(temporadas.nombreNueva, 'El formulario sugiere el nombre por defecto').toHaveValue(nombreTemporadaPorDefecto());
+    await expect(page.locator('[data-testid^="cerrarTemporada-"]'), 'La temporada activa se puede cerrar').toHaveCount(1);
+  });
+
+  await test.step('renombrar actualiza el nombre creado en el test', async () => {
+    await page.locator('[data-testid^="renombrarTemporada-"]').click();
+    await page.locator('[data-testid^="inputRenombrarTemporada-"]').fill(nombreRenombrado);
+    await page.locator('[data-testid^="guardarNombreTemporada-"]').click();
+    await expect(temporadas.lista.getByText(nombreRenombrado), 'El nombre nuevo aparece en la lista').toBeVisible();
+  });
+
+  await test.step('abrir otra temporada pide confirmación y deja una sola activa', async () => {
+    const siguiente = `Nueva ${Date.now().toString(36)}`;
+    await temporadas.nombreNueva.fill(siguiente);
+    await temporadas.abrir.click();
+    await expect(temporadas.dialogo, 'Pide confirmar el cierre de la anterior').toBeVisible();
+    await temporadas.confirmar.click();
+    await expect(temporadas.lista.getByText(siguiente), 'La temporada nueva aparece').toBeVisible();
+    await expect(temporadas.lista.locator('[data-testid^="badgeTemporada-"]').filter({ hasText: 'Activa' }), 'Solo queda una temporada activa').toHaveCount(1);
+    await expect(temporadas.lista.locator('[data-testid^="badgeTemporada-"]').filter({ hasText: 'Cerrada' }), 'La anterior queda cerrada').toHaveCount(1);
+    await expect(page.locator('[data-testid^="cerrarTemporada-"]'), 'Solo la activa muestra Cerrar').toHaveCount(1);
+  });
+
+  await test.step('un partido pendiente impide cerrar la temporada', async () => {
+    const hoy = nowInLeagueTimezone();
+    const fecha = `${hoy.slice(0, 10)}T21:${String(Date.now() % 60).padStart(2, '0')}:${String(Date.now() % 50).padStart(2, '0')}`;
+    const alta = await page.request.post('/api/partidos', {
+      headers: { 'x-grupo-slug': slug },
+      data: { date: fecha },
+    });
+    expect(alta.ok(), `Se crea un partido pendiente (${alta.status()})`).toBeTruthy();
+    const creado = await alta.json() as { id: number }[];
+    const partidoId = creado[0]?.id;
+    expect(partidoId, 'El partido pendiente tiene id').toBeTruthy();
+
+    await page.locator('[data-testid^="cerrarTemporada-"]').click();
+    await temporadas.confirmar.click();
+    await expect(temporadas.error, 'Avisa del partido pendiente').toHaveText(AVISO_PARTIDO_PENDIENTE);
+
+    const borrar = await page.request.delete(`/api/partidos/${partidoId}`, {
+      headers: { 'x-grupo-slug': slug },
+    });
+    expect(borrar.ok(), 'Se cancela el partido pendiente').toBeTruthy();
+  });
+
+  await test.step('cerrar pide confirmación y deja el aviso para abrir otra', async () => {
+    await temporadas.goto(slug);
+    await temporadas.isReady();
+    await page.locator('[data-testid^="cerrarTemporada-"]').click();
+    await expect(temporadas.dialogo, 'Cerrar pide confirmación').toBeVisible();
+    await temporadas.confirmar.click();
+    await expect(temporadas.avisoSinActiva, 'Sin temporada activa aparece el aviso').toBeVisible();
+    await expect(temporadas.abrirAviso, 'El aviso ofrece abrir temporada').toBeVisible();
+    await expect(page.locator('[data-testid^="cerrarTemporada-"]'), 'Las cerradas no muestran Cerrar').toHaveCount(0);
+    await expect(temporadas.lista.locator('[data-testid^="badgeTemporada-"]').filter({ hasText: 'Cerrada' }), 'Todas las temporadas quedan cerradas').toHaveCount(2);
+  });
+
+  await test.step('el grupo de la prueba se archiva al terminar', async () => {
+    const archivo = await page.request.patch('/api/grupos/configuracion', {
+      headers: { 'x-grupo-slug': slug },
+      data: { seccion: 'archivar', confirmacion: grupo.nombre },
+    });
+    expect(archivo.ok(), 'El grupo de la prueba queda archivado').toBeTruthy();
+  });
+});
+
+test('un jugador no entra a Temporadas', async ({ page }) => {
+  const jugador = cuentaJugadorSinAdmin();
+  await aplicarSesion(page, jugador.email, jugador.password);
+
+  await test.step('la API y la pantalla rechazan al jugador', async () => {
+    const api = await page.request.get('/api/admin/temporadas');
+    expect(api.status(), 'Un jugador no lista temporadas de admin').toBe(403);
+    await irA(page, '/g/ex-compis-uni/administracion/temporadas');
+    await expect(page.getByTestId('paginaTemporadas'), 'La pantalla de temporadas no se muestra').toHaveCount(0);
+    await expect(page, 'El jugador vuelve a su perfil').toHaveURL(/\/mi-perfil/);
+  });
+});

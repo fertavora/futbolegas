@@ -28,7 +28,7 @@ async function crearPartido(page: Page, fecha: string): Promise<PartidoCreado> {
   const { equipo1Id, equipo2Id, temporada } = await equiposYTemporadaActual(page);
   const dia = fecha.slice(0, 10);
   expect(dia >= temporada.fecha_inicio, 'El partido de prueba cae dentro de la temporada').toBeTruthy();
-  expect(dia <= temporada.fecha_fin, 'El partido de prueba no pasa del fin de temporada').toBeTruthy();
+  expect(temporada.fecha_fin == null || dia <= temporada.fecha_fin, 'El partido de prueba no pasa del fin de temporada').toBeTruthy();
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   let ultimo = '';
@@ -60,7 +60,7 @@ async function fechaAbierta(page: Page): Promise<string> {
   const { temporada } = await equiposYTemporadaActual(page);
   const hoy = nowInLeagueTimezone().slice(0, 10);
   const dia = diaSiguiente(hoy);
-  expect(dia <= temporada.fecha_fin, 'La temporada tiene un día posterior a hoy').toBeTruthy();
+  expect(temporada.fecha_fin == null || dia <= temporada.fecha_fin, 'La temporada tiene un día posterior a hoy').toBeTruthy();
   return conSegundos(dia, '19:00', Date.now());
 }
 
