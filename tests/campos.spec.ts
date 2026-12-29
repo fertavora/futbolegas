@@ -159,9 +159,8 @@ test('el admin crea un campo, lo asigna a un partido y abre el mapa', { tag: '@s
       const pagina = await campo.raiz.boundingBox();
       expect(pagina, 'La página del campo tiene caja').toBeTruthy();
       expect(caja?.width ?? 0, 'El mapa ocupa el ancho útil de la ficha').toBeGreaterThan((pagina?.width ?? 0) * 0.85);
-      await expect(campo.iframe, 'El iframe del mapa tiene src de embed').toHaveAttribute('src', /output=embed/);
+      await expect(campo.iframe, 'El iframe del mapa tiene src de embed').toHaveAttribute('src', /maps\/embed\/v1\/place|output=embed/);
       await expect(campo.iframe, 'El embed usa las coordenadas, no un texto de búsqueda').toHaveAttribute('src', /q=40\.4168/);
-      await expect(campo.iframe, 'El embed no pide API key').not.toHaveAttribute('src', /[?&]key=/);
       const href = await campo.comoLlegar.getAttribute('href');
       expect(href, 'Cómo llegar abre indicaciones de Google Maps').toMatch(/^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=/);
       await expect(campo.notas, 'Las notas prácticas se muestran').toHaveText('Césped artificial');

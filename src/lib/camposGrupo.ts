@@ -144,10 +144,21 @@ export function campoTieneCoords(campo: Pick<CampoResumen, 'lat' | 'lng'>): bool
   return campo.lat != null && campo.lng != null && coordsValidas(campo.lat, campo.lng);
 }
 
-/** Embed clásico de Google Maps: no pide API key. Solo con coordenadas. */
-export function urlMapaEmbebido(campo: Pick<CampoResumen, 'lat' | 'lng'>): string | null {
+/**
+ * Mapa embebido con coordenadas. Con NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY usa la Maps Embed API
+ * oficial, que llena la caja. Sin key (CI, entornos sin configurar) cae al embed clásico.
+ */
+export function urlMapaEmbebido(
+  campo: Pick<CampoResumen, 'lat' | 'lng'>,
+  apiKey: string | undefined = process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY,
+): string | null {
   if (!campoTieneCoords(campo) || campo.lat == null || campo.lng == null) return null;
-  return `https://maps.google.com/maps?q=${encodeURIComponent(`${campo.lat},${campo.lng}`)}&z=16&output=embed`;
+  const coords = encodeURIComponent(`${campo.lat},${campo.lng}`);
+  const key = apiKey?.trim();
+  if (key) {
+    return `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(key)}&q=${coords}&zoom=16&language=es`;
+  }
+  return `https://maps.google.com/maps?q=${coords}&z=16&output=embed`;
 }
 
 export function urlMapsBusqueda(campo: Pick<CampoResumen, 'lat' | 'lng' | 'direccion' | 'nombre'>): string {

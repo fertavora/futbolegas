@@ -44,11 +44,16 @@ describe('campos del grupo', () => {
       urlComoLlegar(campo),
       'https://www.google.com/maps/dir/?api=1&destination=40.4168%2C-3.7038',
     );
-    const embed = urlMapaEmbebido(campo);
+    const embed = urlMapaEmbebido(campo, '');
     assert.ok(embed);
     assert.match(embed, /^https:\/\/maps\.google\.com\/maps\?q=/);
     assert.match(embed, /output=embed/);
     assert.doesNotMatch(embed, /key=/);
+    const oficial = urlMapaEmbebido(campo, 'clave-de-prueba');
+    assert.ok(oficial);
+    assert.match(oficial, /^https:\/\/www\.google\.com\/maps\/embed\/v1\/place\?key=clave-de-prueba&q=40\.4168%2C-3\.7038/);
+    assert.doesNotMatch(oficial, /output=embed/);
+    assert.equal(urlMapaEmbebido({ lat: null, lng: null }, 'clave-de-prueba'), null);
     assert.equal(urlMapaEmbebido({ lat: null, lng: null }), null);
   });
 
