@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireAdminGrupo, requireMiembroGrupo } from '@/lib/grupoServidor';
 import { parseCampoEntrada } from '@/lib/camposGrupo';
+import { completarUbicacionCampo } from '@/lib/resolverMapsUrl';
 import { respuestaErrorSupabase } from '@/lib/supabaseApiError';
 
 export const dynamic = 'force-dynamic';
@@ -45,11 +46,14 @@ export async function POST(request: NextRequest) {
   const parsed = parseCampoEntrada(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
+  const ubicacion = await completarUbicacionCampo(parsed.value);
+  if (!ubicacion.ok) return NextResponse.json({ error: ubicacion.error }, { status: 400 });
+
   const insertado = await ctx.supabase
     .from('campos')
     .insert({
       grupo_id: ctx.grupo.id,
-      ...parsed.value,
+      ...ubicacion.value,
     })
     .select(SELECT_CAMPO)
     .maybeSingle();
