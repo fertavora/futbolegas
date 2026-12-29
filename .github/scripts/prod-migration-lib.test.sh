@@ -935,6 +935,12 @@ fi
 if ! grep -q 'vercel deploy --prebuilt --prod' "${root}/.github/scripts/deploy-vercel-prod.sh"; then
   fail "production deploy does not run vercel deploy --prebuilt --prod"
 fi
+if [[ "$deploy_job" != *'node-version: 26'* ]]; then
+  fail "production deploy does not set up Node 26"
+fi
+if [[ "$deploy_job" == *'vercel@48.'* ]] || [[ "$deploy_job" != *'vercel@69.10.0'* ]]; then
+  fail "production deploy does not install Vercel CLI 69.10.0"
+fi
 if grep -Eq 'echo .*"\$\{?VERCEL_TOKEN|echo .*"\$\{?VERCEL_DEPLOY_HOOK_PROD' "$lib" "$workflow"; then
   fail "workflow or library echoes the Vercel token or hook URL"
 fi

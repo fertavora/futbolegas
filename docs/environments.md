@@ -24,7 +24,7 @@ Un push a `main`, o un **Run workflow** manual sobre `main`, ejecuta en orden:
 
 1. Dry-run y, si hay pendientes, backup `pg_dump` copiado al VPS y `supabase db push` a producción. Si SSH falla, no migra.
 2. Túnel SSH a Postgres de demo, `supabase db push --db-url` y `~/apps/futbolegas-demo/reset-demo.sh`. Si el seed falla, el job falla.
-3. Deploy de producción de `futbolegas-app` y `futbolegas-demo` con `vercel pull` / `vercel build` / `vercel deploy --prebuilt --prod`. Los dos proyectos publican el mismo commit.
+3. Deploy de producción de `futbolegas-app` y `futbolegas-demo` con `vercel pull` / `vercel build` / `vercel deploy --prebuilt --prod`, Node 26 y Vercel CLI 69.10.0. Los dos proyectos publican el mismo commit.
 
 En esos dos proyectos el auto-deploy de Git para `main` está apagado (`git.deploymentEnabled.main=false`). El workflow es el único camino de deploy de producción de la app y de la demo.
 

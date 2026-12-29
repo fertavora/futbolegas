@@ -132,7 +132,7 @@ docker run --rm --network host \
 
 Una rama que no esté en esa lista sigue en `true`. Los previews y `develop` no se apagan: QA en qa.futbolegas.app lo construye la integración Git de Vercel desde `develop`.
 
-El release no usa deploy hook. Tras migrar producción y demo, el job `deploy` ejecuta para cada proyecto:
+El release no usa deploy hook. El job `deploy` usa Node 26 y Vercel CLI 69.10.0, alineados con el Node 26.x de los proyectos. Tras migrar producción y demo, ejecuta para cada proyecto:
 
 ```bash
 vercel pull --yes --environment=production

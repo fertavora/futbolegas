@@ -310,10 +310,10 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 26
 
       - name: Install Vercel CLI
-        run: npm install --global vercel@48.2.9
+        run: npm install --global vercel@69.10.0
 
       - name: Deploy futbolegas-app
         run: bash .github/scripts/deploy-vercel-prod.sh "$VERCEL_PROJECT_ID_APP" "futbolegas-app"
