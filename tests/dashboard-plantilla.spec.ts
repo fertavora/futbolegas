@@ -43,7 +43,14 @@ async function crearJugador(nombre: string, dorsal: number) {
   const miembro = await adminRest('/rest/v1/grupo_miembros', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-    body: JSON.stringify({ grupo_id: grupos[0].id, jugador_id: filas[0].id, rol: 'jugador', activo: true }),
+    body: JSON.stringify({
+      grupo_id: grupos[0].id,
+      jugador_id: filas[0].id,
+      rol: 'jugador',
+      dorsal,
+      nivel: 'paquete',
+      activo: true,
+    }),
   });
   expect(miembro.ok, `El jugador de prueba entra en el grupo (${miembro.status})`).toBeTruthy();
   return filas[0].id;
