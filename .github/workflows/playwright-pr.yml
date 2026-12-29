@@ -56,10 +56,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/prune-playwright-artifacts.sh
 
+      # Local setup already falls back to these accounts when the vars are
+      # unset. This public repo has no TEST_USER_* Actions secrets, and the
+      # suite talks only to the throwaway local Supabase on the runner.
       - name: Require test user
         env:
-          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
-          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || 'admin@futbolegas.com' }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD || 'password123' }}
         run: |
           set -euo pipefail
           missing=0
@@ -132,8 +135,8 @@ jobs:
           BASE_URL: http://localhost:6310
           # Tests use auth, PostgREST and Storage. The rest is RAM the VPS does not have.
           SUPABASE_START_EXCLUDE: studio,logflare,vector,imgproxy,edge-runtime,realtime,postgres-meta,mailpit
-          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
-          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || 'admin@futbolegas.com' }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD || 'password123' }}
           TEST_USER2_EMAIL: ${{ vars.TEST_USER2_EMAIL }}
           TEST_USER2_PASSWORD: ${{ secrets.TEST_USER2_PASSWORD }}
 
@@ -173,8 +176,8 @@ jobs:
           CI: "true"
           BASE_URL: http://localhost:6310
           NEXT_PUBLIC_SUPABASE_URL: http://localhost:55421
-          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
-          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || 'admin@futbolegas.com' }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD || 'password123' }}
           TEST_USER2_EMAIL: ${{ vars.TEST_USER2_EMAIL }}
           TEST_USER2_PASSWORD: ${{ secrets.TEST_USER2_PASSWORD }}
           SUITE: ${{ github.event_name == 'workflow_dispatch' && inputs.suite || 'smoke' }}
