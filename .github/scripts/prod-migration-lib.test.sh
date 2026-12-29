@@ -82,6 +82,21 @@ assert_eq "pending log" "true" "$(classify "${tmp}/pending")"
 assert_eq "pending file list" "20261204140000_objeciones_nivel.sql" "$(bash "$lib" list-pending "${tmp}/pending")"
 assert_eq "up to date log" "false" "$(classify "${tmp}/uptodate")"
 
+cat >"${tmp}/pooler-pending" <<'EOF'
+Target: custom Postgres (aws-0-eu-west-3.pooler.supabase.com:5432)
+DRY RUN: migrations will *not* be pushed to the database.
+Would push these migrations:
+ • 20261204140000_objeciones_nivel.sql
+Finished supabase db push.
+EOF
+cat >"${tmp}/pooler-uptodate" <<'EOF'
+Target: custom Postgres (aws-0-eu-west-3.pooler.supabase.com:5432)
+DRY RUN: migrations will *not* be pushed to the database.
+Remote database is up to date.
+EOF
+assert_eq "pooler pending log" "true" "$(classify "${tmp}/pooler-pending")"
+assert_eq "pooler up to date log" "false" "$(classify "${tmp}/pooler-uptodate")"
+
 cat >"${tmp}/vps-pending" <<'EOF'
 Target: custom Postgres (127.0.0.1:15432)
 DRY RUN: migrations will *not* be pushed to the database.
@@ -305,11 +320,17 @@ apply="$(extract_command apply)"
 if [[ "$dry" != *'--dry-run'* ]] || [[ "$dry" != *'--remote='* ]] || [[ "$dry" != *'--skip-vault'* ]]; then
   fail "dry-run command is missing flags"
 fi
+if [[ "$dry" != *'prod_pooler_db_url'* ]] || [[ "$dry" == *'--remote="$SUPABASE_PROJECT_REF"'* ]]; then
+  fail "dry-run does not use the session pooler db-url"
+fi
 if [[ "$dry" == *'--yes'* ]] || [[ "$dry" == *'--include-seed'* ]] || [[ "$dry" == *'--include-all'* ]]; then
   fail "dry-run command has a write flag"
 fi
 if [[ "$apply" != *'--yes'* ]] || [[ "$apply" != *'--remote='* ]] || [[ "$apply" != *'--skip-vault'* ]]; then
   fail "apply command is missing flags"
+fi
+if [[ "$apply" != *'prod_pooler_db_url'* ]] || [[ "$apply" == *'--remote="$SUPABASE_PROJECT_REF"'* ]]; then
+  fail "apply does not use the session pooler db-url"
 fi
 if [[ "$apply" == *'--dry-run'* ]] || [[ "$apply" == *'--include-seed'* ]] || [[ "$apply" == *'--include-all'* ]]; then
   fail "apply command has the wrong flags"
@@ -370,6 +391,33 @@ if grep -q 'db\.\${SUPABASE_PROJECT_REF}\.supabase\.co' "$workflow"; then
 fi
 if ! grep -q 'SUPABASE_DB_HOST' "$workflow"; then
   fail "pg_dump does not use the session pooler host secret"
+fi
+if grep -q -- '--remote="$SUPABASE_PROJECT_REF"' "$workflow"; then
+  fail "release workflow still connects to production by project ref"
+fi
+if grep -Eq 'echo .*"\$\{?db_url|echo .*prod_pooler_db_url' "$workflow" "$lib"; then
+  fail "workflow or library echoes the production db-url"
+fi
+pooler_url="$(
+  SUPABASE_DB_HOST=aws-0-eu-west-3.pooler.supabase.com \
+    SUPABASE_DB_USER=postgres.abcdefghijklmnopqrst \
+    SUPABASE_DB_PORT=5432 \
+    SUPABASE_DB_NAME=postgres \
+    SUPABASE_DB_PASSWORD='p@ss:word/1' \
+    bash -c 'set -euo pipefail; source "$1"; prod_pooler_db_url' _ "$lib"
+)"
+assert_eq "pooler db-url encodes the password" \
+  "postgresql://postgres.abcdefghijklmnopqrst:p%40ss%3Aword%2F1@aws-0-eu-west-3.pooler.supabase.com:5432/postgres?sslmode=require" \
+  "$pooler_url"
+printf 'connected with %s\n' "$pooler_url" >"${tmp}/pooler-url-leak"
+sanitized="$(
+  SUPABASE_DB_HOST=aws-0-eu-west-3.pooler.supabase.com \
+    SUPABASE_DB_USER=postgres.abcdefghijklmnopqrst \
+    SUPABASE_DB_PASSWORD='p@ss:word/1' \
+    bash -c 'set -euo pipefail; source "$1"; show_prod_log "$2"' _ "$lib" "${tmp}/pooler-url-leak"
+)"
+if [[ "$sanitized" == *'p@ss:word/1'* ]] || [[ "$sanitized" == *'p%40ss%3Aword%2F1'* ]] || [[ "$sanitized" == *'aws-0-eu-west-3.pooler.supabase.com'* ]]; then
+  fail "show_prod_log printed the pooler URL or password"
 fi
 if ! grep -q 'postgres:15' "$workflow"; then
   fail "pg_dump client is not pinned to the postgres:15 image"
