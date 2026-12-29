@@ -30,7 +30,7 @@ En esos dos proyectos el auto-deploy de Git para `main` está apagado (`git.depl
 
 El detalle del backup, el bootstrap del historial y la deriva conocida de producción sigue en [prod-migrations.md](prod-migrations.md).
 
-Los runners son `ubuntu-latest`. El repo es público: no hay runners self-hosted. QA y demo se alcanzan con los secrets SSH `HOBBY_SSH_*`, un port-forward local y `supabase db push --db-url` contra localhost.
+Los runners son `ubuntu-latest`. El repo es público: no hay runners self-hosted. QA y demo se alcanzan con los secrets SSH `HOBBY_SSH_*`, un port-forward local y `supabase db push --db-url` contra localhost. Producción se migra por el session pooler IPv4 (`SUPABASE_DB_HOST`, `SUPABASE_DB_PORT`, `SUPABASE_DB_USER`, `SUPABASE_DB_NAME`, `SUPABASE_DB_PASSWORD`); el runner no tiene IPv6.
 
 ## Secrets y environments que hay que crear
 

@@ -87,6 +87,50 @@ require_pg_dump_target() {
   esac
 }
 
+# postgresql://USER:PASSWORD@HOST:PORT/NAME?sslmode=require
+# Password and user are URL-encoded. The caller must not print the result.
+prod_pooler_db_url() {
+  local encoded_user encoded_password
+  require_pg_dump_target || return 1
+  encoded_user="$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$SUPABASE_DB_USER")"
+  encoded_password="$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$SUPABASE_DB_PASSWORD")"
+  printf 'postgresql://%s:%s@%s:%s/%s?sslmode=require' \
+    "$encoded_user" "$encoded_password" "$SUPABASE_DB_HOST" "$SUPABASE_DB_PORT" "$SUPABASE_DB_NAME"
+}
+
+# Print a production CLI log after replacing pooler secrets with ***.
+show_prod_log() {
+  local file="$1"
+  local contents password_encoded user_encoded
+  if [ ! -f "$file" ]; then
+    echo "Command log not found. Not printing it." >&2
+    return 1
+  fi
+  contents="$(<"$file")"
+  if [ -n "${SUPABASE_DB_PASSWORD:-}" ]; then
+    password_encoded="$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$SUPABASE_DB_PASSWORD")"
+    contents="${contents//"$SUPABASE_DB_PASSWORD"/***}"
+    if [ -n "$password_encoded" ]; then
+      contents="${contents//"$password_encoded"/***}"
+    fi
+  fi
+  if [ -n "${SUPABASE_DB_USER:-}" ]; then
+    user_encoded="$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$SUPABASE_DB_USER")"
+    contents="${contents//"$SUPABASE_DB_USER"/***}"
+    if [ -n "$user_encoded" ]; then
+      contents="${contents//"$user_encoded"/***}"
+    fi
+  fi
+  if [ -n "${SUPABASE_DB_HOST:-}" ]; then
+    contents="${contents//"$SUPABASE_DB_HOST"/***}"
+  fi
+  if [ -n "${SUPABASE_ACCESS_TOKEN:-}" ] && [[ "$contents" == *"$SUPABASE_ACCESS_TOKEN"* ]]; then
+    echo "Refusing to print the command log because it contains the Supabase access token." >&2
+    return 1
+  fi
+  printf '%s\n' "$contents"
+}
+
 require_hook() {
   if [ -z "${VERCEL_DEPLOY_HOOK_PROD:-}" ]; then
     echo "Missing VERCEL_DEPLOY_HOOK_PROD. It must be a repository secret. The value was not printed." >&2
@@ -194,7 +238,7 @@ show_log() {
 
 classify_dry_run() {
   local file="$1"
-  local clean target_lines project_lines local_lines dry_run up_to_date would_push would_seed would_roles
+  local clean target_lines project_lines pooler_lines local_lines dry_run up_to_date would_push would_seed would_roles
   if [ ! -f "$file" ]; then
     echo "Dry-run log not found." >&2
     return 1
@@ -203,6 +247,7 @@ classify_dry_run() {
   sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$file" >"$clean"
   target_lines="$(grep -c -E '^Target: ' "$clean" || true)"
   project_lines="$(grep -c -E '^Target: project ' "$clean" || true)"
+  pooler_lines="$(grep -c -E '^Target: custom Postgres ' "$clean" || true)"
   local_lines="$(grep -c -E '^Target: local stack' "$clean" || true)"
   dry_run="$(grep -c -F 'DRY RUN: migrations will *not* be pushed to the database.' "$clean" || true)"
   up_to_date="$(grep -c -F 'Remote database is up to date.' "$clean" || true)"
@@ -211,8 +256,12 @@ classify_dry_run() {
   would_roles="$(grep -c -F 'Would create custom roles' "$clean" || true)"
   rm -f "$clean"
 
-  if [ "$target_lines" -ne 1 ] || [ "$project_lines" -ne 1 ] || [ "$local_lines" -ne 0 ] || [ "$dry_run" -ne 1 ]; then
-    echo "Dry-run did not target a hosted project. Not deploying." >&2
+  if [ "$target_lines" -ne 1 ] || [ "$local_lines" -ne 0 ] || [ "$dry_run" -ne 1 ]; then
+    echo "Dry-run did not target production. Not deploying." >&2
+    return 1
+  fi
+  if [ "$project_lines" -ne 1 ] && [ "$pooler_lines" -ne 1 ]; then
+    echo "Dry-run did not target production. Not deploying." >&2
     return 1
   fi
   if [ "$would_seed" -ne 0 ] || [ "$would_roles" -ne 0 ]; then

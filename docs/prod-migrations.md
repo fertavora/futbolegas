@@ -6,8 +6,8 @@ La CLI del workflow es la **3.1.0** (`supabase/setup-cli@v1`). En la v3, `supaba
 
 ## Qué hace un push a `main`
 
-1. `supabase db push --dry-run --remote` contra producción. El log y el resumen del job listan lo pendiente.
-2. Si hay migraciones pendientes: `pg_dump` por el session pooler, copia del dump al VPS por SCP, y solo entonces `supabase db push --remote`. Si falta un secret SSH, falla la copia o el tamaño remoto no coincide, el job falla y no migra.
+1. `supabase db push --dry-run --remote=<pooler db-url>` contra producción, por el session pooler IPv4. El log y el resumen del job listan lo pendiente. La URL lleva la contraseña codificada y no se imprime.
+2. Si hay migraciones pendientes: `pg_dump` por el session pooler, copia del dump al VPS por SCP, y solo entonces `supabase db push --remote=<pooler db-url>`. Si falta un secret SSH, falla la copia o el tamaño remoto no coincide, el job falla y no migra.
 3. Si no hay pendientes, el job `migrate` queda skipped. No hay backup.
 4. Túnel SSH a Postgres de demo, `db push --db-url` y `~/apps/futbolegas-demo/reset-demo.sh`. Si el seed falla, el release falla y no despliega Vercel.
 5. Deploy de producción de los proyectos `futbolegas-app` y `futbolegas-demo` con la CLI de Vercel (`vercel pull` / `vercel build` / `vercel deploy --prebuilt --prod`), usando `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_APP` y `VERCEL_PROJECT_ID_DEMO`. inicio.futbolegas.app y demo.futbolegas.app publican el mismo commit.
@@ -44,10 +44,8 @@ Crear el environment `production` y, para QA, el environment `qa`. Los secrets d
 
 | Nombre | Tipo | Uso |
 | --- | --- | --- |
-| `SUPABASE_ACCESS_TOKEN` | secret | Personal access token de Supabase, acotado al proyecto: solo lectura de Project settings y de Database. El CLI lo usa para la Management API (resolver el proyecto y el pooler). El SQL lo ejecuta la contraseña de la base, no este token. |
-| `SUPABASE_DB_PASSWORD` | secret | Contraseña de la base de producción. |
-| `SUPABASE_PROJECT_REF` | variable, o secret con el mismo nombre | Ref del proyecto: 20 letras minúsculas. Lo usa `db push --remote`. |
-| `SUPABASE_DB_HOST` | secret | Host del **session pooler**, el mismo que `supabase-backup.yml`. Termina en `.pooler.supabase.com`. No es `db.<ref>.supabase.co`. |
+| `SUPABASE_DB_PASSWORD` | secret | Contraseña de la base de producción. El workflow la URL-encodea al construir la db-url del pooler y no la imprime. |
+| `SUPABASE_DB_HOST` | secret | Host del **session pooler**, el mismo que `supabase-backup.yml`. Termina en `.pooler.supabase.com`. No es `db.<ref>.supabase.co`. El dry-run y el `db push` de producción usan esta URL IPv4. |
 | `SUPABASE_DB_USER` | secret | Usuario del session pooler, `postgres.<project-ref>`. |
 | `SUPABASE_DB_PORT` | secret | `5432` (session mode). `6543` es transaction mode y no sirve para `pg_dump`. |
 | `SUPABASE_DB_NAME` | secret | Base, normalmente `postgres`. |
@@ -72,7 +70,7 @@ La conexión directa `db.<ref>.supabase.co:5432` es IPv6, o IPv4 solo si el proy
 
 El backup usa el session pooler (IPv4), los mismos `SUPABASE_DB_HOST`, `SUPABASE_DB_USER`, `SUPABASE_DB_PORT` y `SUPABASE_DB_NAME` que `supabase-backup.yml`. El cliente es el `pg_dump` de la imagen `postgres:15`.
 
-`supabase db push` y el dry-run de producción no usan esos secrets de host. La CLI 3.1.0 prueba `db.<ref>.supabase.co:5432` y, si ese TCP no responde, pide el pooler IPv4 a la Management API con `SUPABASE_ACCESS_TOKEN` y conecta con `SUPABASE_DB_PASSWORD`.
+`supabase db push` y el dry-run de producción usan esos mismos secrets del session pooler. El job construye `postgresql://USER:PASSWORD@HOST:PORT/NAME?sslmode=require` con usuario y contraseña URL-encoded y llama `--remote=<esa url>`. No usa `--remote=$SUPABASE_PROJECT_REF`: esa vía intenta `db.<ref>.supabase.co` por IPv6 y el runner no tiene IPv6. La URL no se imprime.
 
 QA y demo no exponen Postgres a internet. El job abre `ssh -L` hacia `127.0.0.1:<QA_DB_PORT o DEMO_DB_PORT>` del VPS y ejecuta `supabase db push --db-url` contra `127.0.0.1` en el runner.
 
@@ -295,8 +293,10 @@ Estas dos listas tienen que coincidir con `supabase/migrations/`. `.github/scrip
 ### Comprobar
 
 ```bash
-supabase migration list --remote="$SUPABASE_PROJECT_REF"
-supabase db push --dry-run --skip-vault --agent=no --output-format text --remote="$SUPABASE_PROJECT_REF"
+# Desde un runner o una red sin IPv6, usa la db-url del session pooler
+# (usuario y contraseña URL-encoded). No la pegues en el repo ni en el log.
+supabase migration list --remote="$PROD_POOLER_DB_URL"
+supabase db push --dry-run --skip-vault --agent=no --output-format text --remote="$PROD_POOLER_DB_URL"
 ```
 
 `migration list` tiene que mostrar la misma versión en Local y en Remote para cada una que reparaste. El dry-run tiene que decir `Remote database is up to date.` o, si dejaste fuera `20261204140000`, solo `Would push these migrations:` con `20261204140000_objeciones_nivel.sql`. Si el dry-run o `migration list` se quejan de versiones remotas que no existen en el repo (las 8 filas `20261203` de arriba), el `reverted` no llegó a esas versiones. Para.

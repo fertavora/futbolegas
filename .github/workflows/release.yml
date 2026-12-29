@@ -34,10 +34,11 @@ jobs:
     outputs:
       pending: ${{ steps.classify.outputs.pending }}
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      SUPABASE_PROJECT_REF_FROM_SECRET: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_DB_HOST: ${{ secrets.SUPABASE_DB_HOST }}
+      SUPABASE_DB_USER: ${{ secrets.SUPABASE_DB_USER }}
+      SUPABASE_DB_PORT: ${{ secrets.SUPABASE_DB_PORT }}
+      SUPABASE_DB_NAME: ${{ secrets.SUPABASE_DB_NAME }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -68,8 +69,9 @@ jobs:
           # shellcheck source=.github/scripts/prod-migration-lib.sh
           source .github/scripts/prod-migration-lib.sh
           require_main
-          require_supabase
+          require_pg_dump_target
           umask 077
+          db_url="$(prod_pooler_db_url)"
           log="$(mktemp)"
           set +e
           supabase db push \
@@ -77,11 +79,11 @@ jobs:
             --skip-vault \
             --agent=no \
             --output-format text \
-            --remote="$SUPABASE_PROJECT_REF" \
+            --remote="$db_url" \
             >"$log" 2>&1
           status=$?
           set -e
-          show_log "$log"
+          show_prod_log "$log"
           if [ "$status" -ne 0 ]; then
             echo "supabase db push --dry-run failed (exit ${status}). Production was not migrated and will not be deployed." >&2
             exit "$status"
@@ -101,7 +103,7 @@ jobs:
               echo
             fi
             echo '```'
-            cat "$log"
+            show_prod_log "$log"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       # /prod-migration-command
@@ -114,10 +116,7 @@ jobs:
     timeout-minutes: 30
     environment: production
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      SUPABASE_PROJECT_REF_FROM_SECRET: ${{ secrets.SUPABASE_PROJECT_REF }}
       SUPABASE_DB_HOST: ${{ secrets.SUPABASE_DB_HOST }}
       SUPABASE_DB_USER: ${{ secrets.SUPABASE_DB_USER }}
       SUPABASE_DB_PORT: ${{ secrets.SUPABASE_DB_PORT }}
@@ -153,7 +152,6 @@ jobs:
           # shellcheck source=.github/scripts/prod-pre-migration-backup.sh
           source .github/scripts/prod-pre-migration-backup.sh
           require_main
-          require_supabase
           require_pg_dump_target
           umask 077
           if ! [[ "${GITHUB_RUN_ID}" =~ ^[0-9]+$ ]]; then
@@ -214,8 +212,9 @@ jobs:
           # shellcheck source=.github/scripts/prod-migration-lib.sh
           source .github/scripts/prod-migration-lib.sh
           require_main
-          require_supabase
+          require_pg_dump_target
           umask 077
+          db_url="$(prod_pooler_db_url)"
           log="$(mktemp)"
           set +e
           supabase db push \
@@ -223,11 +222,11 @@ jobs:
             --skip-vault \
             --agent=no \
             --output-format text \
-            --remote="$SUPABASE_PROJECT_REF" \
+            --remote="$db_url" \
             >"$log" 2>&1
           status=$?
           set -e
-          show_log "$log"
+          show_prod_log "$log"
           if [ "$status" -ne 0 ]; then
             echo "supabase db push failed (exit ${status}). Production will not be deployed." >&2
             exit "$status"
