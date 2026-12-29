@@ -150,6 +150,10 @@ jobs:
       SUPABASE_DB_USER: ${{ secrets.SUPABASE_DB_USER }}
       SUPABASE_DB_PORT: ${{ secrets.SUPABASE_DB_PORT }}
       SUPABASE_DB_NAME: ${{ secrets.SUPABASE_DB_NAME }}
+      HOBBY_SSH_HOST: ${{ secrets.HOBBY_SSH_HOST }}
+      HOBBY_SSH_USER: ${{ secrets.HOBBY_SSH_USER }}
+      HOBBY_SSH_KEY: ${{ secrets.HOBBY_SSH_KEY }}
+      HOBBY_SSH_KNOWN_HOSTS: ${{ secrets.HOBBY_SSH_KNOWN_HOSTS }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -227,6 +231,11 @@ jobs:
           fi
           if ! prod_backup_commit "$partial"; then
             rm -f -- "$partial"
+            exit 1
+          fi
+          final_dump="$(find "$backup_dir" -maxdepth 1 -type f -name "prod-pre-migration-*-${GITHUB_RUN_ID}.dump" | head -n 1)"
+          if ! prod_backup_ship_to_vps "$final_dump"; then
+            echo "The production backup was not stored on the VPS. Migrations were not applied." >&2
             exit 1
           fi
 

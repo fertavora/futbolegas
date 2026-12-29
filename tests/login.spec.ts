@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures/baseFixture';
 import { fillControlado } from './helpers/fillControlado';
 import { irA } from './helpers/irA';
+import { rutaGrupo } from './helpers/grupoPrueba';
 import { AdministracionPage, HeaderPage } from './pageobjects';
 
 const AVISO_SIN_JUGADOR = 'Esta cuenta no tiene un jugador vinculado.';
@@ -13,27 +14,20 @@ function credencialesAdmin() {
   return { email: email!, password: password! };
 }
 
-test('Sin sesión, Entrar abre el acceso de jugadores', { tag: '@smoke' }, async ({ homePage }) => {
-  await test.step('el header ofrece Entrar y la barra no tiene Más', async () => {
-    await expect(homePage.header.linkEntrar, 'Sin sesión se muestra Entrar').toBeVisible();
-    await expect(homePage.header.botonCuenta, 'Sin sesión no hay avatar').toHaveCount(0);
-    await expect(homePage.page.getByTestId('menuButton'), 'No hay pestaña Más').toHaveCount(0);
-    await expect(homePage.page.getByTestId('themeToggle'), 'El toggle de tema ya no está en el header').toHaveCount(0);
-  });
-
-  await test.step('Entrar abre el acceso de jugadores', async () => {
-    await homePage.header.irAAccesoDesdeMenu();
-    await expect(homePage.page, 'La URL es el acceso de jugadores y recuerda el inicio').toHaveURL(/\/acceso-jugadores\?next=(%2F|\/)$/);
-    await expect(homePage.page.getByTestId('tituloAccesoJugadores'), 'El título de acceso jugadores está visible').toBeVisible();
-    await expect(homePage.page.getByTestId('botonContinuarGoogle'), 'El botón de Google está visible').toBeVisible();
-    await expect(homePage.page.getByTestId('inputTelefonoJugador'), 'No hay campo de teléfono').toHaveCount(0);
+test('Sin sesión, Entrar abre el acceso de jugadores', { tag: '@smoke' }, async ({ page }) => {
+  await test.step('la raíz sin sesión redirige al acceso de jugadores', async () => {
+    await irA(page, '/');
+    await expect(page, 'Sin sesión la raíz abre el acceso de jugadores').toHaveURL(/\/acceso-jugadores/);
+    await expect(page.getByTestId('tituloAccesoJugadores'), 'El título de acceso jugadores está visible').toBeVisible();
+    await expect(page.getByTestId('botonContinuarGoogle'), 'El botón de Google está visible').toBeVisible();
+    await expect(page.getByTestId('inputTelefonoJugador'), 'No hay campo de teléfono').toHaveCount(0);
   });
 
   await test.step('desde el acceso de jugadores se llega al login de administración', async () => {
-    await homePage.page.getByTestId('linkAccesoAdmin').click();
-    await expect(homePage.page, 'La URL es el login de administración').toHaveURL(/\/login$/);
-    await expect(homePage.page.getByTestId('userField'), 'El campo de email está visible').toBeVisible();
-    await expect(homePage.page.getByTestId('passwordField'), 'El campo de contraseña está visible').toBeVisible();
+    await page.getByTestId('linkAccesoAdmin').click();
+    await expect(page, 'La URL es el login de administración').toHaveURL(/\/login$/);
+    await expect(page.getByTestId('userField'), 'El campo de email está visible').toBeVisible();
+    await expect(page.getByTestId('passwordField'), 'El campo de contraseña está visible').toBeVisible();
   });
 });
 
@@ -51,7 +45,7 @@ test.describe('smoke de administración', () => {
     await test.step('el login de administración termina en /administracion', async () => {
       await administracion.goto();
       await administracion.login(email, password);
-      await page.waitForURL((url) => url.pathname === '/administracion', { waitUntil: 'domcontentloaded' });
+      await page.waitForURL((url) => url.pathname === '/administracion' || url.pathname === rutaGrupo('/administracion'), { waitUntil: 'domcontentloaded' });
       await expect(page.getByTestId('tituloAdministracion'), 'Se ve Administración').toBeVisible();
     });
 
@@ -105,7 +99,7 @@ test('el admin entra en administración y el menú le devuelve, sin el aviso de 
   await test.step('el login termina en administración', async () => {
     await admin.goto();
     await admin.login(email, password);
-    await page.waitForURL((url) => url.pathname === '/administracion', { waitUntil: 'domcontentloaded' });
+    await page.waitForURL((url) => url.pathname === '/administracion' || url.pathname === rutaGrupo('/administracion'), { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('perfilSinJugador'), 'No aparece el aviso de cuenta sin jugador').toHaveCount(0);
     await expect(page.getByText(AVISO_SIN_JUGADOR), 'Ese texto no se muestra').toHaveCount(0);
   });
@@ -117,7 +111,7 @@ test('el admin entra en administración y el menú le devuelve, sin el aviso de 
     await expect(header.menuAdministracion, 'El admin ve Administración').toBeVisible();
     await expect(header.menuMiPerfil, 'Sin ficha no se ofrece Mi perfil como si fuera jugador').toHaveCount(0);
     await header.menuAdministracion.click();
-    await page.waitForURL((url) => url.pathname === '/administracion', { waitUntil: 'domcontentloaded' });
+    await page.waitForURL((url) => url.pathname === '/administracion' || url.pathname === rutaGrupo('/administracion'), { waitUntil: 'domcontentloaded' });
     await expect(page.getByText(AVISO_SIN_JUGADOR), 'Volver a administración no enseña el aviso').toHaveCount(0);
   });
 });
@@ -130,7 +124,7 @@ test('un next a Mi perfil no deja al admin en el aviso de jugador', async ({ pag
     await page.goto(`/login?next=${encodeURIComponent('/mi-perfil')}`);
     await admin.waitForInteractive();
     await admin.login(email, password);
-    await page.waitForURL((url) => url.pathname === '/administracion', { waitUntil: 'domcontentloaded' });
+    await page.waitForURL((url) => url.pathname === '/administracion' || url.pathname === rutaGrupo('/administracion'), { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('perfilSinJugador'), 'No se muestra el aviso de cuenta sin jugador').toHaveCount(0);
     await expect(page.getByText(AVISO_SIN_JUGADOR), 'Ese texto no se muestra').toHaveCount(0);
   });
@@ -150,7 +144,7 @@ test('un next interno lleva al admin a esa pantalla y el menú sigue ofreciendo 
     await header.abrirMenu();
     await expect(header.menuAdministracion, 'El menú sigue ofreciendo Administración').toBeVisible();
     await header.menuAdministracion.click();
-    await page.waitForURL((url) => url.pathname === '/administracion', { waitUntil: 'domcontentloaded' });
+    await page.waitForURL((url) => url.pathname === '/administracion' || url.pathname === rutaGrupo('/administracion'), { waitUntil: 'domcontentloaded' });
   });
 });
 

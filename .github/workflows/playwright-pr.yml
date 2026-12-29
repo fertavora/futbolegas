@@ -2,8 +2,8 @@ name: Playwright Tests (PR)
 
 on:
   pull_request:
-    branches: [develop, main]
-    types: [opened, synchronize, reopened]
+  push:
+    branches-ignore: [main]
   workflow_dispatch:
     inputs:
       suite:
@@ -25,11 +25,11 @@ on:
 # BASE_URL es http://localhost:6310: Next usa ese nombre en request.url.
 # Playwright solo acepta esa URL local o el origen de QA.
 
-# Un push nuevo al mismo PR cancela la corrida anterior. El grupo no es el
-# del deploy de QA: cancel-in-progress true aquí no aborta un deploy.
-# Este repo no tiene rama develop: los PR a main también corren esta suite.
+# Un push nuevo a la misma rama cancela la corrida anterior. El grupo usa
+# el nombre de la rama para que un push y el pull_request del mismo PR no
+# dejen dos suites a la vez. No corre en push a main.
 concurrency:
-  group: qa-vps-pr-${{ github.head_ref || github.ref }}
+  group: playwright-pr-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -45,6 +45,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Check Playwright host scripts
+        run: bash .github/scripts/playwright-host.test.sh
 
       # Los informes ya no se suben. Esto solo vacía la cuota: deja el
       # playwright-report más reciente y borra todos los playwright-qa-report.
@@ -205,27 +208,3 @@ jobs:
       - name: Refuse leftover public Supabase ports
         if: always()
         run: bash .github/scripts/assert-supabase-loopback.sh --wildcards-only
-
-  qa-baseline:
-    name: QA baseline scripts
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Run qa-baseline tests
-        run: |
-          set -euo pipefail
-          docker pull postgres:15
-          # Replacing the entrypoint skips gosu, so the process would be root
-          # and initdb would refuse. The postgres user has a passwd entry.
-          # The test only writes under mktemp, so the repo mount is read-only.
-          docker run --rm \
-            --entrypoint bash \
-            --user postgres \
-            -v "$PWD:/work:ro" \
-            -w /work \
-            -e HOME=/tmp \
-            postgres:15 \
-            .github/scripts/qa-baseline.test.sh

@@ -1,6 +1,8 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 import { test as base, } from '@playwright/test';
 import { HomePage, HeaderPage, AdministracionPage } from '../pageobjects/';
+import { cuentaJugadorSinAdmin } from '../helpers/cuentasJugador';
+import { aplicarSesion } from '../helpers/sesionNavegador';
 
 type myFixtures = {
   homePage: HomePage;
@@ -10,6 +12,8 @@ type myFixtures = {
 
 export const test = base.extend<myFixtures>({
   homePage: async ({ page }, use) => {
+    const cuenta = cuentaJugadorSinAdmin();
+    await aplicarSesion(page, cuenta.email, cuenta.password);
     const homePage = new HomePage(page);
     await homePage.goto();
     await homePage.isReady();

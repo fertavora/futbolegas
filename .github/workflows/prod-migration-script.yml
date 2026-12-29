@@ -4,7 +4,15 @@ name: Production migration script tests
 
 on:
   pull_request:
-    branches: [develop, main]
+    paths:
+      - ".github/scripts/**"
+      - ".github/workflows/prod-migrations.yml"
+      - ".github/workflows/prod-migration-script.yml"
+      - "docs/prod-migrations.md"
+      - "vercel.json"
+      - "supabase/migrations/**"
+  push:
+    branches-ignore: [main]
     paths:
       - ".github/scripts/**"
       - ".github/workflows/prod-migrations.yml"
@@ -17,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: qa-vps-scripts-${{ github.ref }}
+  group: prod-migration-scripts-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 defaults:

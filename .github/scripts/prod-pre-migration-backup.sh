@@ -193,6 +193,99 @@ prod_backup_commit() {
   prod_backup_rotate "$dir" "$final"
 }
 
+prod_backup_require_ssh() {
+  local name missing=0
+  for name in HOBBY_SSH_HOST HOBBY_SSH_USER HOBBY_SSH_KEY HOBBY_SSH_KNOWN_HOSTS; do
+    if [ -z "${!name:-}" ]; then
+      echo "Missing ${name}. Migrations were not applied." >&2
+      missing=1
+    fi
+  done
+  if [ "$missing" -ne 0 ]; then
+    return 1
+  fi
+}
+
+# Copy a committed dump to the owner's VPS. The GitHub-hosted runner disk is
+# discarded when the job ends, so this copy is the durable backup. A failed
+# copy must stop the migration.
+prod_backup_ship_to_vps() {
+  local local_file="${1:-}" ssh_dir key_file known_file remote_name local_size remote_size
+  if [ -z "$local_file" ] || [ ! -s "$local_file" ] || [ -L "$local_file" ]; then
+    prod_backup_die "The production backup to copy is missing or empty."
+    return 1
+  fi
+  prod_backup_require_ssh || return 1
+  remote_name="$(basename "$local_file")"
+  if ! [[ "$remote_name" =~ ^prod-pre-migration-[0-9]{8}T[0-9]{6}Z-[0-9]+\.dump$ ]]; then
+    prod_backup_die "The production backup name is not safe to copy."
+    return 1
+  fi
+  ssh_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/prod-backup-ssh.XXXXXX")"
+  key_file="${ssh_dir}/id"
+  known_file="${ssh_dir}/known_hosts"
+  umask 077
+  printf '%s\n' "$HOBBY_SSH_KEY" >"$key_file"
+  printf '%s\n' "$HOBBY_SSH_KNOWN_HOSTS" >"$known_file"
+  chmod 600 "$key_file" "$known_file"
+  local ssh_opts=(
+    -i "$key_file"
+    -o IdentitiesOnly=yes
+    -o BatchMode=yes
+    -o StrictHostKeyChecking=yes
+    -o UserKnownHostsFile="$known_file"
+    -o ConnectTimeout=20
+  )
+  if ! ssh "${ssh_opts[@]}" "${HOBBY_SSH_USER}@${HOBBY_SSH_HOST}" \
+    'umask 077; mkdir -p "$HOME/backups/litoral-prod"; chmod 700 "$HOME/backups/litoral-prod"'; then
+    rm -rf "$ssh_dir"
+    prod_backup_die "Could not prepare the VPS backup directory."
+    return 1
+  fi
+  if ! scp "${ssh_opts[@]}" "$local_file" \
+    "${HOBBY_SSH_USER}@${HOBBY_SSH_HOST}:backups/litoral-prod/${remote_name}"; then
+    rm -rf "$ssh_dir"
+    prod_backup_die "Could not copy the production backup to the VPS."
+    return 1
+  fi
+  local_size="$(wc -c <"$local_file" | tr -d ' ')"
+  remote_size="$(
+    ssh "${ssh_opts[@]}" "${HOBBY_SSH_USER}@${HOBBY_SSH_HOST}" \
+      "chmod 600 \"\$HOME/backups/litoral-prod/${remote_name}\" && wc -c < \"\$HOME/backups/litoral-prod/${remote_name}\""
+  )" || {
+    rm -rf "$ssh_dir"
+    prod_backup_die "Could not verify the production backup on the VPS."
+    return 1
+  }
+  remote_size="$(printf '%s' "$remote_size" | tr -d '[:space:]')"
+  if [ "$remote_size" != "$local_size" ]; then
+    rm -rf "$ssh_dir"
+    prod_backup_die "The VPS backup size does not match the dump."
+    return 1
+  fi
+  if ! ssh "${ssh_opts[@]}" "${HOBBY_SSH_USER}@${HOBBY_SSH_HOST}" \
+    "KEEP=${PROD_BACKUP_KEEP} bash -s" <<'EOF'
+set -euo pipefail
+dir="${HOME}/backups/litoral-prod"
+mapfile -t dumps < <(find "$dir" -maxdepth 1 -type f -name 'prod-pre-migration-*.dump' -printf '%T@\t%p\n' | sort -nr | cut -f2-)
+index=0
+for path in "${dumps[@]}"; do
+  index=$((index + 1))
+  if [ "$index" -le "$KEEP" ]; then
+    continue
+  fi
+  rm -f -- "$path"
+done
+EOF
+  then
+    rm -rf "$ssh_dir"
+    prod_backup_die "Could not rotate production backups on the VPS."
+    return 1
+  fi
+  rm -rf "$ssh_dir"
+  echo "Copied production backup ${remote_name} (${local_size} bytes) to the VPS. Contents were not logged."
+}
+
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   set -euo pipefail
   case "${1:-}" in
@@ -204,8 +297,15 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
       fi
       prod_backup_commit "$2"
       ;;
+    ship)
+      if [ "$#" -ne 2 ]; then
+        echo "usage: prod-pre-migration-backup.sh ship <dump>" >&2
+        exit 2
+      fi
+      prod_backup_ship_to_vps "$2"
+      ;;
     *)
-      echo "usage: prod-pre-migration-backup.sh prepare|commit" >&2
+      echo "usage: prod-pre-migration-backup.sh prepare|commit|ship" >&2
       exit 2
       ;;
   esac

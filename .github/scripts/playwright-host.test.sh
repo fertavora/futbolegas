@@ -51,7 +51,7 @@ else
   ok "ningún workflow declara container"
 fi
 
-for wf in playwright-pr.yml playwright-qa.yml playwright.yml; do
+for wf in playwright-pr.yml; do
   text="$(cat "${REPO}/.github/workflows/${wf}")"
   assert_contains "${wf} instala Chromium" "$text" "install-playwright-chromium.sh"
   assert_contains "${wf} corre Playwright en el host" "$text" "run-playwright.sh"
@@ -60,10 +60,6 @@ for wf in playwright-pr.yml playwright-qa.yml playwright.yml; do
   assert_contains "${wf} reutiliza la caché de Yarn" "$text" '.cache/futbolegas-yarn'
   assert_contains "${wf} no baja navegadores en yarn install" "$text" 'PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"'
 done
-
-qa_deploy="$(cat "${REPO}/.github/workflows/qa-deploy.yml")"
-assert_not_contains "qa-deploy no instala Playwright" "$qa_deploy" "playwright install"
-assert_not_contains "qa-deploy no llama al script de Chromium" "$qa_deploy" "install-playwright-chromium.sh"
 
 install_src="$(cat "$install")"
 run_src="$(cat "$run")"
@@ -86,12 +82,10 @@ assert_contains "la config nombra el proyecto chromium" "$cfg" "name: 'chromium'
 assert_contains "la config fuerza Chromium" "$cfg" "browserName: 'chromium'"
 assert_contains "el proyecto WebKit local queda fuera de CI" "$cfg" "process.env.CI"
 
-doc="$(cat "${REPO}/docs/qa-vps.md")"
-assert_contains "la doc pide libnss3" "$doc" "libnss3"
-assert_contains "la doc pide libatk" "$doc" "libatk1.0-0t64"
-assert_contains "la doc deja install-deps fuera del workflow" "$doc" "yarn playwright install-deps chromium"
+wf_pr="$(cat "${REPO}/.github/workflows/playwright-pr.yml")"
+assert_contains "el workflow de PR instala las librerías de Chromium" "$wf_pr" "yarn playwright install-deps chromium"
 readme="$(cat "${REPO}/README.md")"
-assert_contains "el README pide las librerías del sistema" "$readme" "libnss3"
+assert_contains "el README nombra el runner de GitHub" "$readme" "ubuntu-latest"
 
 tmp="$(mktemp -d)"
 cleanup() { rm -rf "$tmp"; }
