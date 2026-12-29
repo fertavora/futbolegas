@@ -1,5 +1,5 @@
 -- Solo QA. No está en supabase/migrations ni en seed.sql: supabase db reset,
--- el CI local y prod-migrations.yml no lo ejecutan. Lo aplica el prepare del
+-- el CI local y release.yml no lo ejecutan. Lo aplica el prepare del
 -- push a develop, después de las migraciones y antes de reescribir
 -- qa-baseline.dump.
 --

@@ -1,6 +1,6 @@
 # Futbolegas
 
-Gestión de la liga de fútbol: temporadas, equipos, jugadores, partidos e inscripciones. Next.js y Supabase. En local y en CI las migraciones solo tocan el Supabase de Docker. En producción, un push a `main` solo despliega si no hay migraciones pendientes; aplicarlas es un Run workflow a mano, después de un bootstrap del historial: [docs/prod-migrations.md](docs/prod-migrations.md).
+Gestión de la liga de fútbol: temporadas, equipos, jugadores, partidos e inscripciones. Next.js y Supabase. En local y en CI las migraciones solo tocan el Supabase de Docker. QA se migra en cada push a `develop`. Producción, demo y los deploys de `inicio.futbolegas.app` y `demo.futbolegas.app` salen del workflow de release en `main`, después de un bootstrap del historial: [docs/environments.md](docs/environments.md), [docs/prod-migrations.md](docs/prod-migrations.md).
 
 ## Arranque en local
 
@@ -43,7 +43,7 @@ Los 20 jugadores del seed tienen cuenta local en Supabase Auth: `jugador1@futbol
 
 `yarn setup:test` es `./scripts/setup-test-env.sh`. Arranca Supabase, hace `db reset` (el seed deja las 20 cuentas de jugador vinculadas), crea el admin, el usuario sin rol y la cuenta sin ficha, y regenera `.env.local`. Si `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` y `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` ya están exportadas, el script las conserva para arrancar GoTrue; si no, usa unos placeholders que no autentican contra Google. Esas variables no se escriben en `.env.local`.
 
-Desde el portátil no ejecutes estos comandos. En la CLI v3, sin `--remote`, `db push` va al Docker local; con el checkout enlazado, va al proyecto remoto. `scripts/assert-supabase-local.sh` corta el arranque local si el checkout está enlazado. El único `db push` a producción es `.github/workflows/prod-migrations.yml`.
+Desde el portátil no ejecutes estos comandos. En la CLI v3, sin `--remote`, `db push` va al Docker local; con el checkout enlazado, va al proyecto remoto. `scripts/assert-supabase-local.sh` corta el arranque local si el checkout está enlazado. Los `db push` remotos son `.github/workflows/qa-migrations.yml` y `.github/workflows/release.yml`.
 
 - `supabase link`
 - `supabase db push`
@@ -66,7 +66,7 @@ En CI:
 
 - Los workflows de test corren en `ubuntu-latest`. Ningún job de Playwright apunta a producción.
 - Un `pull_request`, o un `push` a una rama que no es `main`, corre `playwright-pr.yml`: Supabase local y `next start` en el puerto 6310, y `yarn test:smoke`. La suite completa es un `workflow_dispatch` con `suite=full`.
-- Un push a `main` no corre esos tests. Si no hay migraciones pendientes, dispara el deploy de Vercel. Si las hay, el job falla y no despliega: hay que lanzar el workflow a mano. [docs/prod-migrations.md](docs/prod-migrations.md).
+- Un push a `main` no corre esos tests. Dispara el workflow de release: migraciones de producción y demo, seed de demo y deploy de los dos proyectos Vercel. [docs/environments.md](docs/environments.md).
 - El job instala Chromium con `yarn playwright install-deps chromium` y `yarn playwright install chromium` en `~/.cache/ms-playwright`.
 
 ## Notificaciones (webhook y push)
@@ -102,4 +102,4 @@ Estas rutas son ficheros estáticos, sin secretos. En QA hay que excluirlas del 
 - `/icons/badge-96.png`
 - `/icons/badge-72.png`
 
-Las migraciones de `supabase/migrations/` entran solas en el Supabase local de los PR y, en QA, en el deploy de `develop`. En producción, `.github/workflows/prod-migrations.yml` despliega un push a `main` cuando no hay migraciones pendientes. Si las hay, el job falla y hay que lanzarlo a mano sobre `main`, una vez marcado el historial que ya estaba aplicado ([docs/prod-migrations.md](docs/prod-migrations.md)).
+Las migraciones de `supabase/migrations/` entran solas en el Supabase local de los PR y, en QA, en cada push a `develop`. En producción y demo las aplica `.github/workflows/release.yml` al entrar en `main`, una vez marcado el historial que ya estaba aplicado ([docs/prod-migrations.md](docs/prod-migrations.md)).

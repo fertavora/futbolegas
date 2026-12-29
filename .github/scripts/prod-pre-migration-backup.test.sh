@@ -4,7 +4,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 script="${root}/.github/scripts/prod-pre-migration-backup.sh"
-workflow="${root}/.github/workflows/prod-migrations.yml"
+workflow="${root}/.github/workflows/release.yml"
 doc="${root}/docs/prod-migrations.md"
 backup_workflow="${root}/.github/workflows/supabase-backup.yml"
 

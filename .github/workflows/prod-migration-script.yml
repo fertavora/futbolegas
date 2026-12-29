@@ -6,18 +6,22 @@ on:
   pull_request:
     paths:
       - ".github/scripts/**"
-      - ".github/workflows/prod-migrations.yml"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/qa-migrations.yml"
       - ".github/workflows/prod-migration-script.yml"
       - "docs/prod-migrations.md"
+      - "docs/environments.md"
       - "vercel.json"
       - "supabase/migrations/**"
   push:
     branches-ignore: [main]
     paths:
       - ".github/scripts/**"
-      - ".github/workflows/prod-migrations.yml"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/qa-migrations.yml"
       - ".github/workflows/prod-migration-script.yml"
       - "docs/prod-migrations.md"
+      - "docs/environments.md"
       - "vercel.json"
       - "supabase/migrations/**"
 

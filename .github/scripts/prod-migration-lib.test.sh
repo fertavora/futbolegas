@@ -5,8 +5,10 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 lib="${root}/.github/scripts/prod-migration-lib.sh"
-workflow="${root}/.github/workflows/prod-migrations.yml"
+workflow="${root}/.github/workflows/release.yml"
+qa_workflow="${root}/.github/workflows/qa-migrations.yml"
 doc="${root}/docs/prod-migrations.md"
+env_doc="${root}/docs/environments.md"
 
 fail() {
   echo "FAIL: $*" >&2
@@ -79,6 +81,24 @@ EOF
 assert_eq "pending log" "true" "$(classify "${tmp}/pending")"
 assert_eq "pending file list" "20261204140000_objeciones_nivel.sql" "$(bash "$lib" list-pending "${tmp}/pending")"
 assert_eq "up to date log" "false" "$(classify "${tmp}/uptodate")"
+
+cat >"${tmp}/vps-pending" <<'EOF'
+Target: custom Postgres (127.0.0.1:15432)
+DRY RUN: migrations will *not* be pushed to the database.
+Would push these migrations:
+ • 20261204140000_objeciones_nivel.sql
+Finished supabase db push.
+EOF
+cat >"${tmp}/vps-uptodate" <<'EOF'
+Target: custom Postgres (127.0.0.1:15432)
+DRY RUN: migrations will *not* be pushed to the database.
+Remote database is up to date.
+EOF
+assert_eq "vps pending log" "true" "$(bash "$lib" classify-vps "${tmp}/vps-pending")"
+assert_eq "vps up to date log" "false" "$(bash "$lib" classify-vps "${tmp}/vps-uptodate")"
+if bash "$lib" classify-vps "${tmp}/pending" >/dev/null 2>"${tmp}/vps-hosted.err"; then
+  fail "classify-vps accepted a hosted project dry-run"
+fi
 
 for name in local seed notarget both; do
   if classify "${tmp}/${name}" >/dev/null 2>"${tmp}/${name}.err"; then
@@ -297,20 +317,41 @@ fi
 if grep -q 'set -x' "$workflow"; then
   fail "workflow enables xtrace"
 fi
-if grep -Eq '^[[:space:]]*environment:' "$workflow"; then
-  fail "workflow must not set a GitHub environment"
+if ! grep -Eq '^[[:space:]]*environment: production$' "$workflow"; then
+  fail "release workflow must use the production GitHub environment"
 fi
-if ! grep -q 'github.event_name == '"'"'workflow_dispatch'"'"'' "$workflow"; then
-  fail "migrations are not limited to a manual workflow run"
+if ! grep -q 'workflow_dispatch:' "$workflow"; then
+  fail "release workflow is missing workflow_dispatch"
 fi
-if ! grep -q 'Run workflow manually on main to apply migrations and deploy.' "$workflow"; then
-  fail "a push with pending migrations does not fail with the manual-run message"
-fi
-if ! grep -q 'group: prod-migrations$' "$workflow"; then
-  fail "concurrency group is not prod-migrations"
+if ! grep -q 'group: production-release$' "$workflow"; then
+  fail "concurrency group is not production-release"
 fi
 if ! grep -q 'branches: \[main\]' "$workflow"; then
   fail "workflow is not limited to pushes on main"
+fi
+if ! grep -q 'runs-on: ubuntu-latest' "$workflow" || grep -q 'self-hosted' "$workflow"; then
+  fail "release workflow must run on GitHub-hosted ubuntu-latest"
+fi
+if [ ! -f "$qa_workflow" ]; then
+  fail "QA migrations workflow is missing"
+fi
+if ! grep -q 'branches: \[develop\]' "$qa_workflow"; then
+  fail "QA workflow is not limited to pushes on develop"
+fi
+if ! grep -q 'workflow_dispatch:' "$qa_workflow"; then
+  fail "QA workflow is missing workflow_dispatch"
+fi
+if ! grep -Eq '^[[:space:]]*environment: qa$' "$qa_workflow"; then
+  fail "QA workflow must use the qa GitHub environment"
+fi
+if ! grep -q 'group: qa-migrations$' "$qa_workflow"; then
+  fail "QA concurrency group is not qa-migrations"
+fi
+if ! grep -q -- '--db-url=' "${root}/.github/scripts/apply-vps-migrations.sh"; then
+  fail "VPS migrations do not use supabase db push --db-url"
+fi
+if grep -q 'self-hosted' "$qa_workflow"; then
+  fail "QA workflow must not use a self-hosted runner"
 fi
 if grep -q 'upload-artifact' "$workflow"; then
   fail "workflow still uploads the pre-migration backup"
@@ -398,11 +439,17 @@ fi
 if [[ "$host_err" == *'aws-0-eu-west-1.pooler.supabase.com'* ]]; then
   fail "show-log error included the database host"
 fi
-if grep -q 'post_hook_url' "$workflow"; then
-  fail "workflow calls post_hook_url and skips the https check"
+if grep -q 'trigger_hook' "$workflow" || grep -q 'VERCEL_DEPLOY_HOOK_PROD' "$workflow"; then
+  fail "release workflow still deploys through the Vercel hook"
 fi
-if ! grep -q 'trigger_hook' "$workflow"; then
-  fail "workflow does not call trigger_hook"
+if ! grep -q 'deploy-vercel-prod.sh' "$workflow"; then
+  fail "release workflow does not deploy with the Vercel CLI helper"
+fi
+if ! grep -q 'apply-vps-migrations.sh demo' "$workflow"; then
+  fail "release workflow does not migrate the demo database"
+fi
+if ! grep -q 'reset-demo-db.sh' "$workflow"; then
+  fail "release workflow does not reload the demo seed"
 fi
 
 python3 - "$root/vercel.json" <<'PY'
@@ -816,33 +863,30 @@ deploy_job="$(awk '
   grab && /^  [a-z]/ && !/^  deploy:/ { grab=0 }
   grab { print }
 ' "$workflow")"
-if [[ "$deploy_job" != *'timeout-minutes: 25'* ]]; then
-  fail "deploy job timeout is not 25 minutes"
+if [[ "$deploy_job" != *'timeout-minutes: 40'* ]]; then
+  fail "deploy job timeout is not 40 minutes"
 fi
 if [[ "$deploy_job" != *'always()'* ]] || [[ "$deploy_job" != *"needs.migrate.result == 'skipped'"* ]]; then
-  fail "workflow_dispatch with nothing pending would skip the deploy job"
+  fail "a release with nothing pending would skip the deploy job"
+fi
+if [[ "$deploy_job" != *"needs.demo.result == 'success'"* ]]; then
+  fail "deploy does not wait for the demo seed"
 fi
 if [[ "$deploy_job" != *'VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}'* ]]; then
   fail "deploy job does not pass VERCEL_TOKEN"
 fi
-if [[ "$deploy_job" != *'vars.VERCEL_PROJECT_ID'* ]] || [[ "$deploy_job" != *'vars.VERCEL_TEAM_SLUG'* ]] || [[ "$deploy_job" != *'vars.VERCEL_TEAM_ID'* ]]; then
-  fail "deploy job does not pass the optional Vercel variables"
+if [[ "$deploy_job" != *'secrets.VERCEL_ORG_ID'* ]] || [[ "$deploy_job" != *'secrets.VERCEL_PROJECT_ID_APP'* ]] || [[ "$deploy_job" != *'secrets.VERCEL_PROJECT_ID_DEMO'* ]]; then
+  fail "deploy job does not pass the Vercel org and per-project ids"
 fi
-python3 - "$workflow" <<'PY'
-import sys
-text = open(sys.argv[1], encoding="utf-8").read()
-step = text.split("name: Trigger the production deploy hook", 1)[1].split("\n      - name:", 1)[0]
-order = ["require_vercel", "main_is_this_sha", "exit 0", "resolve_vercel_git_previous_sha", "decide_deploy_hook", "mark_vercel_hook_start", "trigger_hook", "wait_for_production_deployment"]
-positions = []
-for needle in order:
-    if needle not in step:
-        raise SystemExit(f"trigger step is missing {needle}")
-    positions.append(step.index(needle))
-if positions != sorted(positions):
-    raise SystemExit(f"trigger step is out of order: {order}")
-if "vercel_ignore_would_skip" in step:
-    raise SystemExit("trigger step must not call vercel_ignore_would_skip")
-PY
+if [[ "$deploy_job" != *'vercel pull'* ]] && ! grep -q 'vercel pull --yes --environment=production' "${root}/.github/scripts/deploy-vercel-prod.sh"; then
+  fail "production deploy does not run vercel pull"
+fi
+if ! grep -q 'vercel build --prod' "${root}/.github/scripts/deploy-vercel-prod.sh"; then
+  fail "production deploy does not run vercel build --prod"
+fi
+if ! grep -q 'vercel deploy --prebuilt --prod' "${root}/.github/scripts/deploy-vercel-prod.sh"; then
+  fail "production deploy does not run vercel deploy --prebuilt --prod"
+fi
 if grep -Eq 'echo .*"\$\{?VERCEL_TOKEN|echo .*"\$\{?VERCEL_DEPLOY_HOOK_PROD' "$lib" "$workflow"; then
   fail "workflow or library echoes the Vercel token or hook URL"
 fi
@@ -859,28 +903,25 @@ fi
 if ! grep -q '20261203' "$doc"; then
   fail "docs do not mention the 20261203 history rows"
 fi
-if ! grep -q 'readyState' "$doc"; then
-  fail "docs do not say a green run requires readyState READY"
+if ! grep -q 'vercel deploy --prebuilt --prod' "$doc"; then
+  fail "docs do not say production deploys with vercel deploy --prebuilt --prod"
 fi
 
 header="$(sed -n '1,6p' "${root}/supabase/migrations/20261204140000_objeciones_nivel.sql")"
 if [[ "$header" == *'no lo aplican solos'* ]]; then
   fail "objeciones migration still says QA and production are manual only"
 fi
-if [[ "$header" != *'apply-qa-migrations.sh'* ]] || [[ "$header" != *'prod-migrations.yml'* ]]; then
+if [[ "$header" != *'qa-migrations.yml'* ]] || [[ "$header" != *'release.yml'* ]]; then
   fail "objeciones migration header does not name the QA and production appliers"
 fi
-if ! grep -q 'no llama al hook' "$doc"; then
-  fail "docs do not say ignoreCommand skips the deploy hook"
+if ! grep -q 'workflow_dispatch' "$doc"; then
+  fail "docs do not keep a manual re-run of the release workflow"
 fi
-if ! grep -q 'VERCEL_GIT_PREVIOUS_SHA' "$doc" "$workflow"; then
-  fail "docs or the workflow do not name VERCEL_GIT_PREVIOUS_SHA"
+if [ ! -f "$env_doc" ]; then
+  fail "docs/environments.md is missing"
 fi
-if ! grep -q 'fuerza ese deploy aunque no haya migraciones pendientes' "$doc"; then
-  fail "docs do not say a manual rerun forces a deploy with nothing pending"
-fi
-if ! grep -q 'dpl_your_deployment_id' "$doc"; then
-  fail "docs do not record the canceled deployment that compared against HEAD^"
+if ! grep -q 'qa.futbolegas.app' "$env_doc" || ! grep -q 'inicio.futbolegas.app' "$env_doc"; then
+  fail "environments docs do not name the QA and production URLs"
 fi
 if grep -q 'HEAD\^' "$root/vercel.json"; then
   fail "vercel.json ignoreCommand still diffs against HEAD^"
@@ -1282,5 +1323,6 @@ vercel_pids=()
 
 bash "${root}/.github/scripts/prod-pre-migration-backup.test.sh"
 bash "${root}/.github/scripts/prune-playwright-artifacts.test.sh"
+bash "${root}/.github/scripts/vps-db-tunnel.test.sh"
 
 echo "prod-migration-lib tests ok"

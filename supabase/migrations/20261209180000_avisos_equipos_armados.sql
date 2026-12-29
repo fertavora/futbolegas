@@ -1,7 +1,7 @@
 -- Avisos de equipos armados. Una fila por partido y jugador evita reenviar
 -- el push si se vuelve a guardar. Local y CI aplican este archivo con
--- `supabase db reset`. QA lo aplica `apply-qa-migrations.sh` en el deploy
--- de QA. Producción lo aplica el workflow `prod-migrations.yml`.
+-- `supabase db reset`. QA lo aplica el workflow `qa-migrations.yml`.
+-- Producción lo aplica el workflow `release.yml`.
 -- No enlaza ni empuja a un proyecto remoto.
 
 -- partidos.id, jugadores.id y equipos.id son integer en estas migraciones

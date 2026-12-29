@@ -77,7 +77,7 @@ if [ ! -f "supabase/config.toml" ]; then
 fi
 
 # This script never links or pushes. Production db push is only
-# .github/workflows/prod-migrations.yml (docs/prod-migrations.md).
+# .github/workflows/release.yml (docs/prod-migrations.md).
 ./scripts/assert-supabase-local.sh
 
 # Placeholders para [auth.external.google] env(). No son credenciales reales.

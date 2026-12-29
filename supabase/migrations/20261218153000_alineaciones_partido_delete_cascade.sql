@@ -19,7 +19,7 @@
 --
 -- Local y CI la aplican con `supabase db reset`.
 -- QA la aplica el prepare del push a develop.
--- Producción la aplica el workflow `prod-migrations.yml`.
+-- Producción la aplica el workflow `release.yml`.
 -- No enlaza ni empuja a un proyecto remoto.
 
 DO $$
