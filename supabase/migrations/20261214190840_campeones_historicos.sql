@@ -1,7 +1,7 @@
 -- Títulos de campeón. La tabla es la única fuente: la ficha no los recalcula.
 -- Local y CI aplican este archivo con `supabase db reset`.
 -- QA lo aplica el prepare del push a develop.
--- Producción lo aplica el workflow `prod-migrations.yml`.
+-- Producción lo aplica el workflow `release.yml`.
 -- No enlaza ni empuja a un proyecto remoto.
 --
 -- 23/24 se jugó antes de la app. En local, Temporada 2024/2025 va del

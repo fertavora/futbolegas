@@ -2,8 +2,8 @@
 -- reciben #6b7280, un gris neutro, y camiseta NULL. Los ids 3 y 4 son
 -- Rosa y Amarillo en producción: se les pone el PNG de /public y el hex
 -- medido en ese archivo. Local y CI aplican este archivo con
--- `supabase db reset`. QA lo aplica `apply-qa-migrations.sh`.
--- Producción lo aplica el workflow `prod-migrations.yml`.
+-- `supabase db reset`. QA lo aplica el workflow `qa-migrations.yml`.
+-- Producción lo aplica el workflow `release.yml`.
 -- No enlaza ni empuja a un proyecto remoto.
 
 ALTER TABLE public.equipos
