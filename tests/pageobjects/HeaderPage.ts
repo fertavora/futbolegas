@@ -38,7 +38,7 @@ export class HeaderPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.logoLink = this.page.getByTestId('logoLink');
+    this.logoLink = this.page.getByTestId('logoLink').filter({ visible: true });
     this.linkJugadores = this.page.getByTestId('linkJugadores');
     this.cuenta = this.page.getByTestId('cuentaHeader');
     this.linkEntrar = this.page.getByTestId('linkEntrar');

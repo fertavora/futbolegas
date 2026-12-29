@@ -1,7 +1,7 @@
 -- Objeciones al nivel de otro jugador.
 -- Local y CI aplican este archivo con `supabase db reset`.
--- QA lo aplica `apply-qa-migrations.sh` en el deploy de QA.
--- Producción lo aplica el workflow `prod-migrations.yml`.
+-- QA lo aplica el workflow `qa-migrations.yml` en cada push a develop.
+-- Producción lo aplica el workflow `release.yml`.
 -- No enlaza ni empuja a un proyecto remoto.
 
 -- jugadores.id es integer en el esquema de estas migraciones y bigint en

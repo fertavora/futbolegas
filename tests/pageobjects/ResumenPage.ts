@@ -49,7 +49,7 @@ export class ResumenPage {
     this.armarEquipos = this.raiz.getByTestId('armarEquiposProximoPartido');
     this.anadirJugador = this.raiz.getByTestId('agregarJugadorPartido');
     this.quitarJugador = this.raiz.getByTestId('quitar-jugador-partido');
-    this.logo = page.getByTestId('logoLink');
+    this.logo = page.getByTestId('logoLink').filter({ visible: true });
     this.linkResumen = page.getByTestId('linkResumen');
     this.cuenta = page.getByTestId('cuentaHeader');
   }

@@ -1,7 +1,7 @@
 -- Fase 1: grupos, membresía, superadmin, grupo_id y RLS.
 -- Local y CI aplican este archivo con `supabase db reset`.
 -- QA lo aplica el deploy de develop si esta versión no está en schema_migrations.
--- Producción lo aplica el workflow `prod-migrations.yml`.
+-- Producción lo aplica el workflow `release.yml`.
 -- No enlaza ni empuja a un proyecto remoto.
 --
 -- Los ids de jugadores/temporadas/partidos son integer aquí y pueden ser

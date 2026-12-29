@@ -1,32 +1,30 @@
 # Migraciones de producción
 
-Un push a `main` hace un dry-run de `supabase/migrations/` contra producción. Si no hay nada pendiente, dispara el deploy de Vercel y espera a que ese deployment de producción quede `READY`, salvo que la app no haya cambiado desde el último deployment correcto. Si lo hay, el job falla y no migra ni despliega: aplicarlo es lanzar el mismo workflow a mano sobre `main`. Ese lanzamiento manual siempre llama al deploy hook, también cuando no queda nada pendiente. El archivo es `.github/workflows/prod-migrations.yml`. No corre en `develop` y no toca el QA.
+Un push a `main`, o un `workflow_dispatch` sobre `main`, ejecuta `.github/workflows/release.yml`. El merge del PR de release `develop` → `main` es la aprobación. El workflow, en orden: dry-run de producción; si hay pendientes, backup y `supabase db push`; migraciones de la base demo en el VPS y `reset-demo.sh`; deploy de `futbolegas-app` y `futbolegas-demo` con `vercel pull`, `vercel build` y `vercel deploy --prebuilt --prod`. QA lo aplica `.github/workflows/qa-migrations.yml` en cada push a `develop`. El mapa de entornos está en [environments.md](environments.md).
 
-La CLI del workflow es la **3.1.0** (`supabase/setup-cli@v1`). En la v3, `supabase db push` sin `--remote` va a la base local. Todos los comandos de este documento llevan `--remote`.
+La CLI del workflow es la **3.1.0** (`supabase/setup-cli@v1`). En la v3, `supabase db push` sin `--remote` va a la base local. Los comandos de producción de este documento llevan `--remote`. QA y demo usan `--db-url` contra localhost, detrás de un túnel SSH al Postgres del VPS.
 
 ## Qué hace un push a `main`
 
-1. `supabase db push --dry-run` contra producción. El log y el resumen del job listan lo pendiente.
-2. Si no hay nada pendiente, el job compara el commit con el último deployment de producción que llegó a `READY` (el SHA que Vercel expone como `VERCEL_GIT_PREVIOUS_SHA`). Si las rutas de `ignoreCommand` no cambiaron desde ese deployment, no llama al hook ni espera: un aviso y el run queda en verde. Producción sigue en ese build. Si cambiaron, o si ese SHA no se puede leer, un `POST` al deploy hook de Vercel (`VERCEL_DEPLOY_HOOK_PROD`) y una espera al deployment de producción de ese commit. No hay backup. El run queda en verde si Vercel marca `readyState` `READY`.
-3. Si hay migraciones pendientes, el job **falla**. No hay backup, no hay `db push` y no hay deploy. El resumen lista los archivos y dice que hay que lanzar el workflow a mano. El fallo es a propósito: un run en verde con un aviso no manda correo; un workflow fallido sí, si en GitHub tienes avisos de Actions fallidas.
+1. `supabase db push --dry-run --remote=<pooler db-url>` contra producción, por el session pooler IPv4. El log y el resumen del job listan lo pendiente. La URL lleva la contraseña codificada y no se imprime.
+2. Si hay migraciones pendientes: `pg_dump` por el session pooler, copia del dump al VPS por SCP, y solo entonces `supabase db push --remote=<pooler db-url>`. Si falta un secret SSH, falla la copia o el tamaño remoto no coincide, el job falla y no migra.
+3. Si no hay pendientes, el job `migrate` queda skipped. No hay backup.
+4. Túnel SSH a Postgres de demo, `db push --db-url` y `~/apps/futbolegas-demo/reset-demo.sh`. Si el seed falla, el release falla y no despliega Vercel.
+5. Deploy de producción de los proyectos `futbolegas-app` y `futbolegas-demo` con la CLI de Vercel (`vercel pull` / `vercel build` / `vercel deploy --prebuilt --prod`), usando `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_APP` y `VERCEL_PROJECT_ID_DEMO`. inicio.futbolegas.app y demo.futbolegas.app publican el mismo commit.
 
-El código nuevo se queda en `main` sin llegar a Vercel hasta el paso manual. Con el auto-deploy de `main` apagado, producción sigue en el último build.
+El auto-deploy de Git para `main` está apagado en esos dos proyectos (`git.deploymentEnabled.main=false`). Este workflow es el único camino de deploy de producción de la app y de la demo. `futbolegas-web` conserva su auto-deploy.
 
-Un run en verde que sí llamó al hook y vio un deployment significa que ese deployment de producción, creado después del `POST`, llegó a `READY`. Que el hook responda 2xx ya no basta. `ERROR` falla el job, con la URL del inspector. `CANCELED` también lo falla, salvo cuando las rutas de `ignoreCommand` no cambiaron desde el último deployment correcto: entonces el job avisa y termina en verde, porque Vercel cancela ese build a propósito y producción no cambia. Si no aparece ningún deployment en 4 minutos, o sigue en curso a los 15, el job falla. Si el commit del run ya no es la punta de `main` antes del hook, no hay hook ni espera. Si la punta se mueve después del `POST` y todavía no hay un deployment de este commit, el job avisa y no espera esos 4 minutos: lo despliega el run del commit nuevo.
+Dos releases no se pisan: `concurrency` `production-release`, sin cancelar la corrida en curso.
 
-## Lanzarlo a mano (la aprobación)
+## Lanzarlo a mano
 
-Actions → **Production migrate and deploy** → **Run workflow** → rama **`main`**.
+Actions → **Release** → **Run workflow** → rama **`main`**.
 
 Eso es un `workflow_dispatch`. Si la rama elegida no es `main`, el job sale con error y no toca producción.
 
-1. Otra vez el dry-run.
-2. Si hay pendientes: `pg_dump` (cliente 15, el `[db].major_version` del repo) por el **session pooler IPv4**, guardado en el disco del VPS (no como artefacto; ver «Backup en el disco del VPS»), luego `supabase db push`, y solo si eso termina bien el deploy hook y la espera a `READY`. El hook se llama aunque este commit no toque las rutas de `ignoreCommand`. No se imprime el dump, ni el host, ni el usuario. Si el fichero no se puede guardar o queda vacío, el job falla y no migra.
-3. Si no hay pendientes, `migrate` no corre (queda skipped) y `deploy` sí. Un `workflow_dispatch` siempre llama al hook y espera a `READY`: no consulta el salto de `ignoreCommand`. Relanzar el workflow a mano en `main` fuerza ese deploy aunque no haya migraciones pendientes. Sirve cuando el código de la app llegó a `main` en un commit que no se desplegó (el push traía migraciones pendientes) y un commit posterior solo toca workflows, scripts o docs. También sirve para repetir un deploy cuando las migraciones ya se aplicaron y el build de Vercel falló.
+El relanzamiento manual recorre los mismos pasos. Si no hay migraciones pendientes, `migrate` queda skipped y siguen demo y deploy. Sirve para repetir un deploy cuando las migraciones ya se aplicaron y el build de Vercel falló, o cuando el seed de demo hay que recargarlo.
 
-No hay environment de GitHub. Los required reviewers de un environment, en los planes que no son Enterprise, solo valen en repos públicos. El nombre no distingue mayúsculas: no crees uno llamado `production`. Los smokes ya no usan un environment.
-
-El hook despliega la punta de `main` en el momento del `POST`, no un SHA fijo. El workflow solo lo llama si el commit del run sigue siendo esa punta. Si entre esa comprobación y el `POST` entra otro push, vuelve a leer la punta: si ya no es este commit y todavía no hay un deployment suyo, no espera y avisa. Después consulta `GET /v7/deployments` con `projectId`, `target=production` y el `sha` de ese commit, cada 12 segundos. Solo cuenta un deployment de ese SHA creado después del POST (con 15 segundos de margen por si el reloj del runner va por delante del de Vercel). Un deployment sin SHA de git no cuenta. En un dispatch sobre `main`, el commit es el HEAD de ese momento; si entra otro push mientras corre el backup, no llama al hook y el run del commit nuevo decide. Dos corridas no migran a la vez (`concurrency` `prod-migrations`, sin cancelar la que ya corre).
+Los jobs de release usan el environment de GitHub `production`. QA usa `qa`.
 
 El backup mensual de `supabase-backup.yml` (30 días, artefacto `supabase-backup`) no cambia. El dump de esta sección es otro: solo el previo a un `db push` de producción, y solo vive en el disco del VPS.
 
@@ -34,43 +32,47 @@ El backup mensual de `supabase-backup.yml` (30 días, artefacto `supabase-backup
 
 - No corrige la deriva entre el esquema de producción y los SQL del repo. El detalle está más abajo.
 - No usa `supabase db pull`, `supabase db diff` ni `supabase db reset --linked`.
-- No aplica `supabase/seed.sql`. El push no lleva `--include-seed`. Ese seed borra datos. Si el dry-run dice que va a sembrar, el workflow falla y no despliega.
+- No aplica `supabase/seed.sql` en producción. El push no lleva `--include-seed`. Ese seed borra datos. Si el dry-run dice que va a sembrar, el workflow falla y no despliega. El seed de demo lo recarga `reset-demo.sh`, no `db push`.
 - No pasa `--include-all`. Una migración con fecha anterior a la última ya aplicada hace fallar el dry-run y no hay deploy. Las migraciones nuevas tienen que llevar un timestamp posterior.
-- No migra un entorno de QA. Este workflow solo habla con producción.
+- No migra QA. Eso es `qa-migrations.yml` en `develop`.
 - No restaura el dump. El fichero en el VPS es una red de seguridad. Restaurar pisa la base y no hay un job que lo haga. El comando está en «Restaurar».
+- No despliega `futbolegas-web`.
 
 ## Secretos
 
-Crear en el repositorio (Settings → Secrets and variables → Actions). El workflow no usa un environment de GitHub:
+Crear el environment `production` y, para QA, el environment `qa`. Los secrets de SSH pueden seguir en el repositorio. Nombres y uso:
 
 | Nombre | Tipo | Uso |
 | --- | --- | --- |
-| `SUPABASE_ACCESS_TOKEN` | secret | Personal access token de Supabase, acotado al proyecto: solo lectura de Project settings y de Database. El CLI lo usa para la Management API (resolver el proyecto y el pooler). El SQL lo ejecuta la contraseña de la base, no este token. No hace falta un token de cuenta completa ni `supabase login` en el runner. |
-| `SUPABASE_DB_PASSWORD` | secret | Contraseña de la base de producción. |
-| `SUPABASE_PROJECT_REF` | variable, o secret con el mismo nombre | Ref del proyecto: 20 letras minúsculas, el id de `https://supabase.com/dashboard/project/<ref>`. Si existen la variable y el secret, gana la variable. Lo usa `db push --remote`. No se construye con él el host de `pg_dump`. |
-| `SUPABASE_DB_HOST` | secret | Host del **session pooler**, el mismo que ya usa `supabase-backup.yml`. Termina en `.pooler.supabase.com`. No es `db.<ref>.supabase.co`: esa conexión directa es solo IPv6 (salvo el add-on de IPv4 de pago) y los runners de GitHub no tienen IPv6. El índice del pooler no se deduce de la región; se copia del diálogo Connect. |
-| `SUPABASE_DB_USER` | secret | Usuario del session pooler, `postgres.<project-ref>`. No `postgres`. El mismo secret que `supabase-backup.yml`. |
+| `SUPABASE_DB_PASSWORD` | secret | Contraseña de la base de producción. El workflow la URL-encodea al construir la db-url del pooler y no la imprime. |
+| `SUPABASE_DB_HOST` | secret | Host del **session pooler**, el mismo que `supabase-backup.yml`. Termina en `.pooler.supabase.com`. No es `db.<ref>.supabase.co`. El dry-run y el `db push` de producción usan esta URL IPv4. |
+| `SUPABASE_DB_USER` | secret | Usuario del session pooler, `postgres.<project-ref>`. |
 | `SUPABASE_DB_PORT` | secret | `5432` (session mode). `6543` es transaction mode y no sirve para `pg_dump`. |
-| `SUPABASE_DB_NAME` | secret | Base, normalmente `postgres`. El mismo secret que `supabase-backup.yml`. |
-| `HOBBY_SSH_HOST` | secret | Host SSH del VPS donde se guarda el dump previo a migrar. |
+| `SUPABASE_DB_NAME` | secret | Base, normalmente `postgres`. |
+| `HOBBY_SSH_HOST` | secret | Host SSH del VPS. |
 | `HOBBY_SSH_USER` | secret | Usuario SSH de ese VPS. |
 | `HOBBY_SSH_KEY` | secret | Clave privada SSH. El workflow no la imprime. |
 | `HOBBY_SSH_KNOWN_HOSTS` | secret | Línea de `known_hosts` del VPS. |
-| `VERCEL_DEPLOY_HOOK_PROD` | secret | URL `https://…` del deploy hook de la rama `main` (Project → Settings → Git → Deploy Hooks). |
-| `VERCEL_TOKEN` | secret | Token de acceso de Vercel que pueda leer los deployments del proyecto. El workflow lo manda como `Authorization: Bearer` y no lo imprime. Sin este secret el job de deploy falla antes del hook: no se salta la espera ni se da el deploy por hecho. |
-| `VERCEL_PROJECT_ID` | variable, opcional | Id del proyecto, `prj_…`. Si no está definida, se usa `prj_yourvercelprojectid`. |
-| `VERCEL_TEAM_ID` | variable, opcional | Id del team, `team_…`. Solo se manda como `teamId` si la variable existe. |
-| `VERCEL_TEAM_SLUG` | variable, opcional | Slug del team. Solo se manda como `slug` si la variable existe. El proyecto está en el team `your-vercel-team`: hay que definir esta variable (o `VERCEL_TEAM_ID`). Sin una de las dos la API responde 403 y el job falla. |
+| `VERCEL_TOKEN` | secret | Token de Vercel para `vercel pull` / `build` / `deploy`. El workflow no lo imprime. |
+| `VERCEL_ORG_ID` | secret | Org o team de Vercel. |
+| `VERCEL_PROJECT_ID_APP` | secret | Id `prj_…` del proyecto `futbolegas-app`. |
+| `VERCEL_PROJECT_ID_DEMO` | secret | Id `prj_…` del proyecto `futbolegas-demo`. |
+| `DEMO_DB_PORT` | secret | Puerto de Postgres de demo en el VPS (solo loopback). |
+| `DEMO_DB_PASSWORD` | secret | Contraseña de Postgres de demo. Usuario `postgres`, base `postgres`. |
+| `QA_DB_PORT` | secret | Puerto de Postgres de QA en el VPS. Lo usa `qa-migrations.yml`. |
+| `QA_DB_PASSWORD` | secret | Contraseña de Postgres de QA. |
 
-Los valores no van en git ni en el log. El workflow no imprime el token, ni la URL del hook, ni la contraseña. Si `pg_dump` escupe el host o el usuario, ese paso no enseña el log. No hace falta crear un environment `production`: este workflow no lo usa, y los smokes tampoco.
+Los valores no van en git ni en el log. El workflow no imprime el token, ni la contraseña, ni la URL de la base.
 
 ## Conexión desde el runner
 
-La conexión directa `db.<ref>.supabase.co:5432` es IPv6, o IPv4 solo si el proyecto tiene el add-on de pago. Los runners alojados de GitHub no tienen IPv6 de salida, así que un `pg_dump` a ese host falla con *Network is unreachable* y, con el auto-deploy de `main` apagado, ese push no migra ni despliega.
+La conexión directa `db.<ref>.supabase.co:5432` es IPv6, o IPv4 solo si el proyecto tiene el add-on de pago. Los runners alojados de GitHub no tienen IPv6 de salida, así que un `pg_dump` a ese host falla con *Network is unreachable*.
 
-El backup usa el session pooler (IPv4), los mismos `SUPABASE_DB_HOST`, `SUPABASE_DB_USER`, `SUPABASE_DB_PORT` y `SUPABASE_DB_NAME` que `supabase-backup.yml`. El cliente es el `pg_dump` de la imagen `postgres:15` (`/usr/lib/postgresql/15/bin/pg_dump`), alineado con `[db].major_version = 15` en `supabase/config.toml`. El runner del VPS no tiene sudo sin contraseña, así que no se instala el cliente con apt. Si producción cambia de major, hay que subir el 15 del workflow junto con `major_version`.
+El backup usa el session pooler (IPv4), los mismos `SUPABASE_DB_HOST`, `SUPABASE_DB_USER`, `SUPABASE_DB_PORT` y `SUPABASE_DB_NAME` que `supabase-backup.yml`. El cliente es el `pg_dump` de la imagen `postgres:15`.
 
-`supabase db push` y el dry-run no usan esos secrets de host. La CLI 3.1.0 prueba `db.<ref>.supabase.co:5432` y, si ese TCP no responde (el caso del runner), pide el pooler IPv4 a la Management API con `SUPABASE_ACCESS_TOKEN` y conecta con `SUPABASE_DB_PASSWORD`. No depende de que el runner tenga IPv6. Ese pooler de respaldo es el de transacciones; `pg_dump` no va por ahí.
+`supabase db push` y el dry-run de producción usan esos mismos secrets del session pooler. El job construye `postgresql://USER:PASSWORD@HOST:PORT/NAME?sslmode=require` con usuario y contraseña URL-encoded y llama `--remote=<esa url>`. No usa `--remote=$SUPABASE_PROJECT_REF`: esa vía intenta `db.<ref>.supabase.co` por IPv6 y el runner no tiene IPv6. La URL no se imprime.
+
+QA y demo no exponen Postgres a internet. El job abre `ssh -L` hacia `127.0.0.1:<QA_DB_PORT o DEMO_DB_PORT>` del VPS y ejecuta `supabase db push --db-url` contra `127.0.0.1` en el runner.
 
 ## Backup en el disco del VPS
 
@@ -128,23 +130,23 @@ docker run --rm --network host \
 }
 ```
 
-Una rama que no esté en esa lista sigue en `true`. Los previews y `develop` no se apagan.
+Una rama que no esté en esa lista sigue en `true`. Los previews y `develop` no se apagan: QA en qa.futbolegas.app lo construye la integración Git de Vercel desde `develop`.
 
-`ignoreCommand` compara el commit con `$VERCEL_GIT_PREVIOUS_SHA`, el SHA del último deployment correcto de esa rama. No compara con `HEAD^`. Vercel solo rellena esa variable cuando hay un Ignored Build Step, y queda vacía en el primer deployment de la rama. Si falta, no es un SHA de 40 caracteres, o ese commit no está en el clon, el comando hace `git fetch` (el clon de Vercel puede ser shallow). Si el fetch no lo trae, el build sigue: no se ignora. El comando sale 0, y Vercel cancela el build, solo cuando ese SHA existe y el diff de las rutas listadas está vacío. La lista de rutas sale solo de ese comando en `vercel.json`.
+El release no usa deploy hook. El job `deploy` usa Node 26 y Vercel CLI 69.10.0, alineados con el Node 26.x de los proyectos. Tras migrar producción y demo, ejecuta para cada proyecto:
 
-Eso cubre un push de la app que no llegó a desplegarse (había migraciones pendientes) seguido de un commit que solo toca workflows, scripts o docs. Contra `HEAD^` el diff de la app está vacío y Vercel cancela el deployment: le pasó al deploy manual `dpl_your_deployment_id` del commit `630a9b0` (run 49584241903). Contra el último deployment correcto el diff incluye la app y el build sigue.
+```bash
+vercel pull --yes --environment=production
+vercel build --prod
+vercel deploy --prebuilt --prod
+```
 
-El mismo comando vale para los previews y para `develop`. Un build se salta cuando la app no cambió desde el último deployment correcto de esa rama, no cuando el último commit dejó esas rutas quietas.
+`ignoreCommand` sigue valiendo para los builds de Git (previews y `develop`). El deploy de producción del release es un `vercel deploy --prebuilt --prod` del commit de `main`.
 
-En un push a `main`, antes del `POST`, el workflow lee el SHA del último deployment de producción en `READY` y hace la misma comparación. Si no puede leerlo, llama al hook y deja que Vercel decida. En un `workflow_dispatch` no hace esa consulta: siempre llama al hook y espera a `READY`. Si Vercel aun así cancela porque la app no cambió desde el último deployment correcto, el job avisa y queda en verde. Un `CANCELED` por otra causa falla el job e incluye la URL del inspector. Cuando el cancel es el de `ignoreCommand`, las migraciones ya se habrán aplicado y el código de producción sigue en el último build que sí terminó. Una migración que el código ya desplegado no pueda tolerar tiene que llegar en un árbol que cambie alguna ruta de `ignoreCommand` respecto de ese deployment. Si no, Vercel cancela el build y producción se queda con el código viejo y la base nueva.
-
-Este `vercel.json` y el workflow tienen que llegar a `main` juntos. Apagar el auto-deploy en el dashboard antes de eso deja `main` sin deploys. Subir solo el `vercel.json` hace lo mismo. No se hace cherry-pick de uno sin el otro. Mergear este PR a `develop` no migra producción y no apaga los previews: la clave `main` no es la rama `develop`.
-
-El primer push a `main` lleva las dos cosas. Vercel lee `git.deploymentEnabled` del commit. Si aun así construye ese commit por la integración de git, puede coincidir con el hook. No pasa en los pushes siguientes.
+`futbolegas-web` no entra en este workflow.
 
 ## Bootstrap, una sola vez
 
-Producción se migró a mano. Esas versiones no están en `supabase_migrations.schema_migrations`. Sin este paso, el primer `db push` intenta reejecutar el esquema inicial, que no es idempotente. Si alguien aprueba ese run, el push falla y no hay deploy.
+Producción se migró a mano. Esas versiones no están en `supabase_migrations.schema_migrations`. Sin este paso, el primer `db push` intenta reejecutar el esquema inicial, que no es idempotente. Si el historial no está marcado, el `db push` del release falla y no hay deploy.
 
 `supabase migration repair --status applied` solo escribe el historial. No ejecuta el SQL de las migraciones. Crea `supabase_migrations.schema_migrations` si no existe. Lee cada archivo para guardar `statements` en esa tabla (un upsert: repetir una versión no relanza el SQL). La deriva de esquema no se toca.
 
@@ -181,7 +183,7 @@ Quita del comando cualquier versión que **no** esté aplicada de verdad en prod
 `20261204140000` es `objeciones_nivel` (PR #147). Puede no estar en producción.
 
 - `to_regclass` devuelve `objeciones_nivel`: la tabla ya está. Inclúyela en el repair. El archivo hace `CREATE TABLE` y no es idempotente; si el pipeline lo corre otra vez, falla y no despliega.
-- `to_regclass` devuelve null: no la incluyas. El primer push a `main` la enseña como única pendiente (si el resto se marcó), el job falla y no despliega. Entonces Actions → Production migrate and deploy → Run workflow → rama `main`: backup, push y deploy. El archivo elige el tipo real de `jugadores.id` (integer en el repo, bigint en producción) y no reescribe la deriva de abajo.
+- `to_regclass` devuelve null: no la incluyas. El primer release a `main` la aplica (backup, push, demo y deploy) si el resto del historial ya está marcado. El archivo elige el tipo real de `jugadores.id` (integer en el repo, bigint en producción) y no reescribe la deriva de abajo.
 
 Lista completa, solo si **cada** archivo de `supabase/migrations/` ya está aplicado en producción, incluido `20261204140000`:
 
@@ -293,17 +295,19 @@ Estas dos listas tienen que coincidir con `supabase/migrations/`. `.github/scrip
 ### Comprobar
 
 ```bash
-supabase migration list --remote="$SUPABASE_PROJECT_REF"
-supabase db push --dry-run --skip-vault --agent=no --output-format text --remote="$SUPABASE_PROJECT_REF"
+# Desde un runner o una red sin IPv6, usa la db-url del session pooler
+# (usuario y contraseña URL-encoded). No la pegues en el repo ni en el log.
+supabase migration list --remote="$PROD_POOLER_DB_URL"
+supabase db push --dry-run --skip-vault --agent=no --output-format text --remote="$PROD_POOLER_DB_URL"
 ```
 
 `migration list` tiene que mostrar la misma versión en Local y en Remote para cada una que reparaste. El dry-run tiene que decir `Remote database is up to date.` o, si dejaste fuera `20261204140000`, solo `Would push these migrations:` con `20261204140000_objeciones_nivel.sql`. Si el dry-run o `migration list` se quejan de versiones remotas que no existen en el repo (las 8 filas `20261203` de arriba), el `reverted` no llegó a esas versiones. Para.
 
-Si el dry-run lista el esquema inicial o cualquier archivo viejo, para. No lances el workflow a mano. El repair no llegó a esas versiones o el `--remote` no es el proyecto de producción.
+Si el dry-run lista el esquema inicial o cualquier archivo viejo, para. No lances el release a mano. El repair no llegó a esas versiones o el `--remote` no es el proyecto de producción.
 
 No lances `supabase db pull` ni `supabase db diff --remote` para “cuadrar” producción con el repo. Eso generaría una migración que intenta cerrar la deriva de abajo.
 
-Haz este bootstrap antes de mergear a `main`. Mergear a `develop` no lo dispara. Si `main` recibe el workflow antes del repair, el push falla a propósito y lista todo el historial: no pulses Run workflow. Repara, comprueba el dry-run y vuelve a lanzarlo a mano sobre `main` (o espera un push que ya no tenga pendientes).
+Haz este bootstrap antes del primer release a `main`. Un push a `develop` no migra producción. Si `main` recibe el workflow antes del repair, el `db push` falla y no despliega. Repara, comprueba el dry-run y vuelve a lanzar el release a mano sobre `main`.
 
 ## Deriva que este cambio no corrige
 
@@ -315,11 +319,7 @@ El esquema de producción no es el texto de las migraciones viejas. El repair la
 
 ## Checklist de producción
 
-1. No crear un environment `production`. Este workflow no lo usa. Required reviewers no están en un repo privado con este plan. Los smokes tampoco usan un environment.
-2. Crear a nivel de repositorio el token (PAT del proyecto, solo lectura de Project settings y Database), la contraseña, el ref, el hook y `VERCEL_TOKEN` (token de Vercel con lectura de los deployments del proyecto). Definir la variable `VERCEL_TEAM_SLUG` como `your-vercel-team` (o `VERCEL_TEAM_ID` si tienes el id `team_…`). `VERCEL_PROJECT_ID` solo hace falta si el proyecto no es `prj_yourvercelprojectid`. Reutilizar también `SUPABASE_DB_HOST`, `SUPABASE_DB_USER`, `SUPABASE_DB_PORT` (`5432`) y `SUPABASE_DB_NAME` del session pooler, los mismos de `supabase-backup.yml`. No apuntes el host a `db.<ref>.supabase.co`.
-3. En un checkout sin `supabase/.temp/project-ref`, con la CLI 3.1.0, mirar `objeciones_nivel` y `schema_migrations` en el SQL editor de producción.
-4. Si el historial tiene versiones que no están en el repo (las 8 filas `20261203` de un apply manual), `migration repair --status reverted` con esas versiones explícitas. Después el `migration repair --status applied` de arriba, quitando cualquier versión que no esté aplicada de verdad. `20261204140000` entra solo si la tabla ya existe.
-5. `supabase migration list --remote=…` y `supabase db push --dry-run --remote=…` tienen que quedar como dice «Comprobar».
-6. Mergear este PR entero a `develop` y después a `main`. El `vercel.json` y el workflow van juntos. No apagar el auto-deploy de `main` antes.
-7. En el primer push a `main`: si el dry-run está al día y la app cambió desde el último deployment correcto, el hook despliega y el job espera a `READY`. No hay backup. Si no cambió, no llama al hook y el run queda en verde con un aviso. Si el dry-run lista migraciones (por ejemplo solo `20261204140000`, o todo el historial porque faltó el repair), el job falla, no migra y no despliega. Con el dry-run ya limpio salvo lo que quieras aplicar, Actions → Production migrate and deploy → Run workflow → rama `main`. Ese lanzamiento manual despliega aunque no haya migraciones pendientes y aunque el commit de la punta no toque la app: `migrate` queda skipped y `deploy` llama al hook. Un verde después de llamar al hook significa que Vercel llegó a `READY`, o que canceló el build porque `ignoreCommand` no vio cambios de app desde el último deployment correcto.
-8. El backup previo a migrar lo copia el propio job a `~/backups/futbolegas-prod/` del usuario `HOBBY_SSH_USER` en el VPS. Hacen falta los secrets `HOBBY_SSH_HOST`, `HOBBY_SSH_USER`, `HOBBY_SSH_KEY` y `HOBBY_SSH_KNOWN_HOSTS`. No hace falta crear el directorio a mano salvo que ese usuario no pueda escribir en su home: entonces, como ese usuario y no como root, `mkdir -p ~/backups/futbolegas-prod` y `chmod 700 ~/backups/futbolegas-prod`. No borres a mano los artefactos viejos de Playwright: la siguiente corrida de `playwright-pr.yml` deja un solo `playwright-report`.
+1. Crear los environments `qa` y `production` y los secrets de [environments.md](environments.md). Reutilizar `SUPABASE_*`, `HOBBY_SSH_*` y `VERCEL_TOKEN`. Añadir `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_APP`, `VERCEL_PROJECT_ID_DEMO`, `DEMO_DB_PORT` y `DEMO_DB_PASSWORD` en `production`, y `QA_DB_PORT` y `QA_DB_PASSWORD` en `qa`.
+2. Completar el bootstrap del historial de más arriba y comprobar el dry-run.
+3. No mergear a `main` hasta que esos secrets existan: el primer push dispara el release.
+4. El backup previo a migrar lo copia el propio job a `~/backups/futbolegas-prod/` del usuario `HOBBY_SSH_USER` en el VPS. No hace falta crear el directorio a mano salvo que ese usuario no pueda escribir en su home: entonces, como ese usuario y no como root, `mkdir -p ~/backups/futbolegas-prod` y `chmod 700 ~/backups/futbolegas-prod`.

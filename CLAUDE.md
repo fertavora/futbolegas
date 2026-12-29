@@ -62,7 +62,7 @@ If the dev server isn't running, alternative: `PR_TEST=1 yarn test` (Playwright 
 
 ### Database Management
 
-Local scripts and the PR CI apply `supabase/migrations/` only to the Docker Supabase. Production changes go through `.github/workflows/prod-migrations.yml` after a one-time history bootstrap. A push to `main` deploys only when no migration is pending; applying pending migrations is a manual run of that workflow on `main`. See `docs/prod-migrations.md`.
+Local scripts and the PR CI apply `supabase/migrations/` only to the Docker Supabase. QA migrations go through `.github/workflows/qa-migrations.yml` on `develop`. Production, demo, and the two Vercel production deploys go through `.github/workflows/release.yml` on `main`, after a one-time history bootstrap. See `docs/environments.md` and `docs/prod-migrations.md`.
 
 Do not point the QA script at production. Do not run these from a developer machine:
 
@@ -71,7 +71,7 @@ Do not point the QA script at production. Do not run these from a developer mach
 - `supabase db reset --linked`
 - `supabase db reset --db-url <remote>`
 
-CLI v3 targets the local database unless `--remote` is set. A linked checkout makes `scripts/assert-supabase-local.sh` refuse `yarn setup:test`, `yarn supabase:start`, and `yarn supabase:reset`. The production workflow is the only sanctioned `supabase db push`. It does not rewrite the known production drift (bigint identity versus serial, `partidos.fecha` timestamp versus timestamptz, foreign keys `NO ACTION` versus `CASCADE`).
+CLI v3 targets the local database unless `--remote` is set. A linked checkout makes `scripts/assert-supabase-local.sh` refuse `yarn setup:test`, `yarn supabase:start`, and `yarn supabase:reset`. The QA and release workflows are the only sanctioned remote `supabase db push`. Production does not rewrite the known drift (bigint identity versus serial, `partidos.fecha` timestamp versus timestamptz, foreign keys `NO ACTION` versus `CASCADE`).
 
 ```bash
 yarn supabase:start   # Start local Supabase

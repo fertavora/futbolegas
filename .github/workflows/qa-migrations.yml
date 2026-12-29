@@ -1,0 +1,58 @@
+# Push to develop: apply supabase/migrations to the QA database on the VPS.
+# The QA app itself is built by Vercel's Git integration from develop.
+# GitHub-hosted runner. SSH local forward to the VPS-local Postgres port,
+# then supabase db push --db-url against localhost.
+# Secrets come from the qa environment (and repository SSH secrets).
+name: QA migrations
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-migrations
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  migrate:
+    name: Apply QA migrations
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: qa
+    env:
+      QA_DB_PORT: ${{ secrets.QA_DB_PORT }}
+      QA_DB_PASSWORD: ${{ secrets.QA_DB_PASSWORD }}
+      HOBBY_SSH_HOST: ${{ secrets.HOBBY_SSH_HOST }}
+      HOBBY_SSH_USER: ${{ secrets.HOBBY_SSH_USER }}
+      HOBBY_SSH_KEY: ${{ secrets.HOBBY_SSH_KEY }}
+      HOBBY_SSH_KNOWN_HOSTS: ${{ secrets.HOBBY_SSH_KNOWN_HOSTS }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Require develop
+        run: |
+          set -euo pipefail
+          # shellcheck source=.github/scripts/prod-migration-lib.sh
+          source .github/scripts/prod-migration-lib.sh
+          require_develop
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.1.0
+
+      - name: Apply QA migrations through the SSH tunnel
+        run: bash .github/scripts/apply-vps-migrations.sh qa
