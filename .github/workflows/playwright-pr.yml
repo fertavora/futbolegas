@@ -2,7 +2,7 @@ name: Playwright Tests (PR)
 
 on:
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
     types: [opened, synchronize, reopened]
   workflow_dispatch:
     inputs:
@@ -18,15 +18,16 @@ on:
 # Supabase local, next start y Playwright corren en el host. El job necesita
 # el daemon de Docker y el proceso de Next tiene que seguir vivo durante
 # los tests. No hay contenedor de Playwright. Chromium se instala con
-# `yarn playwright install chromium`, sin --with-deps, en
-# PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright.
+# `yarn playwright install chromium` en
+# PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright, después de
+# `sudo yarn playwright install-deps chromium` en el runner de GitHub.
 # next start escucha en 127.0.0.1:6310. El 6300 es la app de QA.
 # BASE_URL es http://localhost:6310: Next usa ese nombre en request.url.
 # Playwright solo acepta esa URL local o el origen de QA.
 
 # Un push nuevo al mismo PR cancela la corrida anterior. El grupo no es el
 # del deploy de QA: cancel-in-progress true aquí no aborta un deploy.
-# El runner tiene que seguir en un solo job a la vez para no solaparlos.
+# Este repo no tiene rama develop: los PR a main también corren esta suite.
 concurrency:
   group: qa-vps-pr-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
@@ -35,7 +36,7 @@ jobs:
   test:
     name: Run Playwright tests (Local Supabase)
     timeout-minutes: 90
-    runs-on: [self-hosted, vps]
+    runs-on: ubuntu-latest
     # contents: read for checkout. actions: write only to delete older
     # playwright-report / playwright-qa-report artifacts. Nothing else.
     permissions:
@@ -95,6 +96,12 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         run: yarn install --frozen-lockfile
+
+      # GitHub-hosted images have sudo. The VPS runner did not, so the
+      # Chromium install script still skips --with-deps; install the OS
+      # libraries here before downloading the browser.
+      - name: Install Chromium system libraries
+        run: sudo yarn playwright install-deps chromium
 
       - name: Install Chromium
         run: bash .github/scripts/install-playwright-chromium.sh
@@ -198,7 +205,7 @@ jobs:
 
   qa-baseline:
     name: QA baseline scripts
-    runs-on: [self-hosted, vps]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout code

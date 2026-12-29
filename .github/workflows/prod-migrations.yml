@@ -39,7 +39,7 @@ jobs:
     name: List pending production migrations
     # Not a pull_request workflow. PR code must not receive production secrets.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, vps]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
       pending: ${{ steps.classify.outputs.pending }}
@@ -137,7 +137,7 @@ jobs:
     name: Back up and apply production migrations
     needs: plan
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.pending == 'true'
-    runs-on: [self-hosted, vps]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     # Workflow permissions stay contents: read. The dump is stored on the
     # VPS disk, so this job does not upload an artifact.
@@ -269,7 +269,7 @@ jobs:
       always() &&
       needs.plan.result == 'success' &&
       (needs.migrate.result == 'success' || needs.migrate.result == 'skipped')
-    runs-on: [self-hosted, vps]
+    runs-on: ubuntu-latest
     # 15 minutes of polling, plus checkout, the hook, and git fetch.
     timeout-minutes: 25
     env:

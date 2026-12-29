@@ -27,7 +27,7 @@ defaults:
 jobs:
   test:
     name: prod-migration-lib tests
-    runs-on: [self-hosted, vps]
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Checkout

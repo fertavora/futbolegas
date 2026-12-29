@@ -69,7 +69,7 @@ jobs:
       contents: read
       packages: write
       actions: write
-    runs-on: [self-hosted, vps]
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
       image_deployed: ${{ steps.deployed.outputs.ok }}
@@ -187,6 +187,12 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         run: yarn install --frozen-lockfile
+
+      # GitHub-hosted images have sudo. The VPS runner did not, so the
+      # Chromium install script still skips --with-deps; install the OS
+      # libraries here before downloading the browser.
+      - name: Install Chromium system libraries
+        run: sudo yarn playwright install-deps chromium
 
       - name: Install Chromium
         run: bash .github/scripts/install-playwright-chromium.sh
@@ -332,7 +338,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    runs-on: [self-hosted, vps]
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -453,6 +459,12 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         run: yarn install --frozen-lockfile
+
+      # GitHub-hosted images have sudo. The VPS runner did not, so the
+      # Chromium install script still skips --with-deps; install the OS
+      # libraries here before downloading the browser.
+      - name: Install Chromium system libraries
+        run: sudo yarn playwright install-deps chromium
 
       - name: Install Chromium
         run: bash .github/scripts/install-playwright-chromium.sh
