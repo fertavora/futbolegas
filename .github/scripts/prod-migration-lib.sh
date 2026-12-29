@@ -299,7 +299,7 @@ trigger_hook() {
   post_hook_url
 }
 
-# Default project for litoral-beach-web. A repository variable overrides it.
+# Default project for futbolegas. A repository variable overrides it.
 default_vercel_project_id=prj_yourvercelprojectid
 
 require_vercel_token() {

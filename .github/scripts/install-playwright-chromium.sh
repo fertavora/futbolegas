@@ -2,7 +2,7 @@
 # Install only the Chromium build that matches node_modules Playwright.
 # The runner user has no sudo, so this must not pass --with-deps and must
 # not run `playwright install-deps`. System libraries are installed once
-# on the VPS, outside CI. See docs/qa-vps.md.
+# on the VPS, outside CI. The PR workflow installs them with install-deps.
 #
 # Browsers persist in $HOME/.cache/ms-playwright. The path is exported for
 # later steps via GITHUB_ENV and does not rely on a pre-set environment.

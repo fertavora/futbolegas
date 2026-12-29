@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { nowInLeagueTimezone } from '@/lib/dateUtils';
 import { borrarFila, equiposYTemporadaActual, fechaPasadaEnTemporada, headersAdmin } from './helpers/partidoDePrueba';
+import { aplicarSesion } from './helpers/sesionNavegador';
+import { rutaGrupo } from './helpers/grupoPrueba';
 import { PartidoDetallePage, ProximoPartidoPage } from './pageobjects';
 
 type PartidoFila = {
@@ -51,7 +53,17 @@ function fechaAntesDe(ahora: string, cota: string | null): string {
   throw new Error('No hay hueco entre ahora y el próximo partido sin resultado');
 }
 
+async function asegurarSesionAdmin(page: Page) {
+  const email = process.env.TEST_USER_EMAIL;
+  const password = process.env.TEST_USER_PASSWORD;
+  if (!email || !password) {
+    throw new Error('Faltan TEST_USER_EMAIL o TEST_USER_PASSWORD');
+  }
+  await aplicarSesion(page, email, password);
+}
+
 async function listar(page: Page, filtro?: 'next'): Promise<PartidoFila[]> {
+  await asegurarSesionAdmin(page);
   const ruta = filtro ? '/api/partidos?filter=next' : '/api/partidos';
   const respuesta = await page.request.get(ruta);
   expect(respuesta.ok(), `El listado de partidos responde (${respuesta.status()})`).toBeTruthy();
@@ -75,6 +87,7 @@ async function crearPartido(
       body: JSON.stringify({
         fecha: candidata,
         temporada_id: temporada.id,
+        grupo_id: temporada.grupo_id,
         equipo1_id: equipo1Id,
         equipo2_id: equipo2Id,
         equipo1_goles: goles?.equipo1 ?? null,
@@ -214,7 +227,7 @@ test('Inicio deja de mostrar como próximo un partido con resultado', async ({ p
       .sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
 
     await test.step('el partido con resultado no ocupa la tarjeta', async () => {
-      await page.goto('/');
+      await page.goto(rutaGrupo('/'));
       await expect(page.getByTestId('proximoPartidoVacio').or(tarjeta), 'La zona del próximo partido termina de cargar').toBeVisible();
       if (!esperado) {
         await expect(vacioTexto, 'Sin otro partido futuro queda el estado vacío').toHaveText('Todavía no hay partido programado');
@@ -228,7 +241,7 @@ test('Inicio deja de mostrar como próximo un partido con resultado', async ({ p
       const sinResultadoPartido = await test.step('el siguiente sin resultado pasa a ser el próximo', async () => {
         const creado = await crearPartido(page, sumarSegundos(conResultado.fecha, 60 * 60), null);
         sinId = creado.id;
-        await page.goto('/');
+        await page.goto(rutaGrupo('/'));
         await expect(tarjeta, 'Inicio muestra el partido que todavía no tiene resultado').toHaveAttribute('data-partido-id', String(creado.id));
         return creado;
       });
@@ -236,7 +249,7 @@ test('Inicio deja de mostrar como próximo un partido con resultado', async ({ p
       await test.step('si ese partido desaparece, vuelve el vacío', async () => {
         await borrarFila('partidos', sinResultadoPartido.id);
         sinId = 0;
-        await page.goto('/');
+        await page.goto(rutaGrupo('/'));
         await expect(vacioTexto, 'Otra vez no hay partido programado').toHaveText('Todavía no hay partido programado');
         await expect(tarjeta, 'No reaparece el partido que ya tiene resultado').toHaveCount(0);
       });

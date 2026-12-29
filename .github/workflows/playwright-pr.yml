@@ -2,8 +2,8 @@ name: Playwright Tests (PR)
 
 on:
   pull_request:
-    branches: [develop]
-    types: [opened, synchronize, reopened]
+  push:
+    branches-ignore: [main]
   workflow_dispatch:
     inputs:
       suite:
@@ -18,24 +18,25 @@ on:
 # Supabase local, next start y Playwright corren en el host. El job necesita
 # el daemon de Docker y el proceso de Next tiene que seguir vivo durante
 # los tests. No hay contenedor de Playwright. Chromium se instala con
-# `yarn playwright install chromium`, sin --with-deps, en
-# PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright.
+# `yarn playwright install chromium` en
+# PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright, después de
+# `sudo yarn playwright install-deps chromium` en el runner de GitHub.
 # next start escucha en 127.0.0.1:6310. El 6300 es la app de QA.
 # BASE_URL es http://localhost:6310: Next usa ese nombre en request.url.
 # Playwright solo acepta esa URL local o el origen de QA.
 
-# Un push nuevo al mismo PR cancela la corrida anterior. El grupo no es el
-# del deploy de QA: cancel-in-progress true aquí no aborta un deploy.
-# El runner tiene que seguir en un solo job a la vez para no solaparlos.
+# Un push nuevo a la misma rama cancela la corrida anterior. El grupo usa
+# el nombre de la rama para que un push y el pull_request del mismo PR no
+# dejen dos suites a la vez. No corre en push a main.
 concurrency:
-  group: qa-vps-pr-${{ github.head_ref || github.ref }}
+  group: playwright-pr-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   test:
     name: Run Playwright tests (Local Supabase)
     timeout-minutes: 90
-    runs-on: [self-hosted, vps]
+    runs-on: ubuntu-latest
     # contents: read for checkout. actions: write only to delete older
     # playwright-report / playwright-qa-report artifacts. Nothing else.
     permissions:
@@ -44,6 +45,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Check Playwright host scripts
+        run: bash .github/scripts/playwright-host.test.sh
 
       # Los informes ya no se suben. Esto solo vacía la cuota: deja el
       # playwright-report más reciente y borra todos los playwright-qa-report.
@@ -55,10 +59,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/prune-playwright-artifacts.sh
 
+      # Local setup already falls back to these accounts when the vars are
+      # unset. This public repo has no TEST_USER_* Actions secrets, and the
+      # suite talks only to the throwaway local Supabase on the runner.
       - name: Require test user
         env:
-          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
-          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || 'admin@futbolegas.com' }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD || 'password123' }}
         run: |
           set -euo pipefail
           missing=0
@@ -96,6 +103,12 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         run: yarn install --frozen-lockfile
 
+      # GitHub-hosted images have sudo. The VPS runner did not, so the
+      # Chromium install script still skips --with-deps; install the OS
+      # libraries here before downloading the browser.
+      - name: Install Chromium system libraries
+        run: sudo yarn playwright install-deps chromium
+
       - name: Install Chromium
         run: bash .github/scripts/install-playwright-chromium.sh
 
@@ -125,8 +138,8 @@ jobs:
           BASE_URL: http://localhost:6310
           # Tests use auth, PostgREST and Storage. The rest is RAM the VPS does not have.
           SUPABASE_START_EXCLUDE: studio,logflare,vector,imgproxy,edge-runtime,realtime,postgres-meta,mailpit
-          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
-          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || 'admin@futbolegas.com' }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD || 'password123' }}
           TEST_USER2_EMAIL: ${{ vars.TEST_USER2_EMAIL }}
           TEST_USER2_PASSWORD: ${{ secrets.TEST_USER2_PASSWORD }}
 
@@ -166,8 +179,8 @@ jobs:
           CI: "true"
           BASE_URL: http://localhost:6310
           NEXT_PUBLIC_SUPABASE_URL: http://localhost:55421
-          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL }}
-          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || 'admin@futbolegas.com' }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD || 'password123' }}
           TEST_USER2_EMAIL: ${{ vars.TEST_USER2_EMAIL }}
           TEST_USER2_PASSWORD: ${{ secrets.TEST_USER2_PASSWORD }}
           SUITE: ${{ github.event_name == 'workflow_dispatch' && inputs.suite || 'smoke' }}
@@ -195,27 +208,3 @@ jobs:
       - name: Refuse leftover public Supabase ports
         if: always()
         run: bash .github/scripts/assert-supabase-loopback.sh --wildcards-only
-
-  qa-baseline:
-    name: QA baseline scripts
-    runs-on: [self-hosted, vps]
-    timeout-minutes: 15
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Run qa-baseline tests
-        run: |
-          set -euo pipefail
-          docker pull postgres:15
-          # Replacing the entrypoint skips gosu, so the process would be root
-          # and initdb would refuse. The postgres user has a passwd entry.
-          # The test only writes under mktemp, so the repo mount is read-only.
-          docker run --rm \
-            --entrypoint bash \
-            --user postgres \
-            -v "$PWD:/work:ro" \
-            -w /work \
-            -e HOME=/tmp \
-            postgres:15 \
-            .github/scripts/qa-baseline.test.sh

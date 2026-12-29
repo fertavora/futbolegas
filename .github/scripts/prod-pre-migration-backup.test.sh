@@ -6,9 +6,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 script="${root}/.github/scripts/prod-pre-migration-backup.sh"
 workflow="${root}/.github/workflows/prod-migrations.yml"
 doc="${root}/docs/prod-migrations.md"
-qa_doc="${root}/docs/qa-vps.md"
 backup_workflow="${root}/.github/workflows/supabase-backup.yml"
-qa_deploy="${root}/.github/workflows/qa-deploy.yml"
 
 fail() {
   echo "FAIL: $*" >&2
@@ -36,8 +34,8 @@ commit_file() {
 
 mkdir -p "$tmp/workspace" "$tmp/home"
 dir="$(prepare "$tmp/home")"
-if [ "$dir" != "$tmp/home/backups/litoral-prod" ]; then
-  fail "prepare did not return ~/backups/litoral-prod"
+if [ "$dir" != "$tmp/home/backups/futbolegas-prod" ]; then
+  fail "prepare did not return ~/backups/futbolegas-prod"
 fi
 mode="$(stat -c '%a' "$dir")"
 if [ "$mode" != "700" ]; then
@@ -160,11 +158,11 @@ if [ "$outside_code" -eq 0 ]; then
   fail "commit accepted a file outside the backup directory"
 fi
 
-ln -s "${tmp}/elsewhere" "${tmp}/home/backups/litoral-linked"
+ln -s "${tmp}/elsewhere" "${tmp}/home/backups/futbolegas-linked"
 # Replace the real directory with a symlink via a fresh home.
 link_home="${tmp}/link-home"
 mkdir -p "${link_home}/backups" "$tmp/elsewhere"
-ln -s "$tmp/elsewhere" "${link_home}/backups/litoral-prod"
+ln -s "$tmp/elsewhere" "${link_home}/backups/futbolegas-prod"
 set +e
 link_code=0
 prepare "$link_home" >/dev/null 2>"$tmp/link.err" || link_code=$?
@@ -205,6 +203,12 @@ fi
 if ! grep -q 'prod_backup_prepare' "$workflow" || ! grep -q 'prod_backup_commit' "$workflow"; then
   fail "production workflow does not prepare and commit the backup"
 fi
+if ! grep -q 'prod_backup_ship_to_vps' "$workflow"; then
+  fail "production workflow does not copy the backup to the VPS"
+fi
+if ! grep -q 'HOBBY_SSH_HOST' "$workflow" || ! grep -q 'HOBBY_SSH_KEY' "$workflow"; then
+  fail "production workflow does not use the VPS SSH secrets"
+fi
 if ! grep -q -- '--file=".prod-pre-migration-${GITHUB_RUN_ID}.partial"' "$workflow"; then
   fail "pg_dump does not write the partial backup outside the workspace name"
 fi
@@ -216,28 +220,45 @@ if grep -q 'cat prod-pre-migration' "$workflow" || grep -q 'cat "$final"' "$work
 fi
 prepare_line="$(grep -n 'prod_backup_prepare' "$workflow" | head -1 | cut -d: -f1)"
 commit_line="$(grep -n 'prod_backup_commit' "$workflow" | head -1 | cut -d: -f1)"
+ship_line="$(grep -n 'prod_backup_ship_to_vps' "$workflow" | head -1 | cut -d: -f1)"
 apply_line="$(grep -n 'Apply pending migrations' "$workflow" | head -1 | cut -d: -f1)"
-if [ -z "$prepare_line" ] || [ -z "$commit_line" ] || [ -z "$apply_line" ]; then
-  fail "could not find prepare, commit, or apply in the workflow"
+if [ -z "$prepare_line" ] || [ -z "$commit_line" ] || [ -z "$ship_line" ] || [ -z "$apply_line" ]; then
+  fail "could not find prepare, commit, ship, or apply in the workflow"
 fi
-if [ "$prepare_line" -ge "$commit_line" ] || [ "$commit_line" -ge "$apply_line" ]; then
-  fail "backup is not verified before migrations are applied"
+if [ "$prepare_line" -ge "$commit_line" ] || [ "$commit_line" -ge "$ship_line" ] || [ "$ship_line" -ge "$apply_line" ]; then
+  fail "backup is not verified on the VPS before migrations are applied"
 fi
 
 if ! grep -q 'name: supabase-backup' "$backup_workflow"; then
   fail "scheduled supabase backup artifact was removed"
 fi
-if ! grep -q 'download-supabase-backup.sh' "$qa_deploy"; then
-  fail "qa-deploy no longer downloads the supabase-backup artifact"
-fi
-if ! grep -q 'backups/litoral-prod' "$doc" || ! grep -q 'pg_restore' "$doc"; then
+if ! grep -q 'backups/futbolegas-prod' "$doc" || ! grep -q 'pg_restore' "$doc"; then
   fail "prod migration docs do not say where the backup is or how to restore it"
 fi
 if ! grep -q '10' "$doc" || ! grep -q '700' "$doc" || ! grep -q '600' "$doc"; then
   fail "prod migration docs do not document retention or permissions"
 fi
-if ! grep -q 'backups/litoral-prod' "$qa_doc"; then
-  fail "QA VPS docs do not mention the production backup directory"
+if ! grep -q 'HOBBY_SSH_HOST' "$doc"; then
+  fail "prod migration docs do not name the VPS SSH secrets"
+fi
+
+ship_file="$(find "$dir" -maxdepth 1 -type f -name "prod-pre-migration-*-${run_id}.dump" | head -n 1)"
+if [ -z "$ship_file" ] || [ ! -s "$ship_file" ]; then
+  fail "no committed dump available for the ship check"
+fi
+set +e
+ship_err="$(env -u HOBBY_SSH_HOST -u HOBBY_SSH_USER -u HOBBY_SSH_KEY -u HOBBY_SSH_KNOWN_HOSTS \
+  bash "$script" ship "$ship_file" 2>&1 >/dev/null)"
+ship_code=$?
+set -e
+if [ "$ship_code" -eq 0 ]; then
+  fail "ship accepted missing SSH secrets"
+fi
+if [[ "$ship_err" != *"HOBBY_SSH_HOST"* ]] || [[ "$ship_err" != *"Migrations were not applied."* ]]; then
+  fail "missing SSH secrets did not fail closed"
+fi
+if [[ "$ship_err" == *"$secret"* ]]; then
+  fail "missing SSH secrets printed the dump"
 fi
 
 echo "prod-pre-migration-backup tests ok"

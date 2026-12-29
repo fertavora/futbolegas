@@ -441,7 +441,7 @@ cat >"${tmp}/deployments.json" <<EOF
       "created": 1690000000000,
       "target": "production",
       "readyState": "READY",
-      "inspectorUrl": "https://vercel.com/your-vercel-team/litoral/dpl_old",
+      "inspectorUrl": "https://vercel.com/your-vercel-team/futbolegas/dpl_old",
       "meta": {"githubCommitSha": "${sha}"}
     },
     {
@@ -449,7 +449,7 @@ cat >"${tmp}/deployments.json" <<EOF
       "created": 1700000005000,
       "target": "production",
       "readyState": "BUILDING",
-      "inspectorUrl": "https://vercel.com/your-vercel-team/litoral/dpl_new",
+      "inspectorUrl": "https://vercel.com/your-vercel-team/futbolegas/dpl_new",
       "meta": {"githubCommitSha": "${sha}"}
     },
     {
@@ -457,7 +457,7 @@ cat >"${tmp}/deployments.json" <<EOF
       "created": 1700000009000,
       "target": "preview",
       "readyState": "READY",
-      "inspectorUrl": "https://vercel.com/your-vercel-team/litoral/dpl_preview",
+      "inspectorUrl": "https://vercel.com/your-vercel-team/futbolegas/dpl_preview",
       "meta": {"githubCommitSha": "${sha}"}
     },
     {
@@ -465,7 +465,7 @@ cat >"${tmp}/deployments.json" <<EOF
       "created": 1700000009000,
       "target": "production",
       "readyState": "READY",
-      "inspectorUrl": "https://vercel.com/your-vercel-team/litoral/dpl_other",
+      "inspectorUrl": "https://vercel.com/your-vercel-team/futbolegas/dpl_other",
       "meta": {"githubCommitSha": "${other_sha}"}
     }
   ]
@@ -473,7 +473,7 @@ cat >"${tmp}/deployments.json" <<EOF
 EOF
 field_sep=$'\x1f'
 selected="$(bash "$lib" select-vercel-deployment "${tmp}/deployments.json" 1700000000000 "$sha")"
-assert_eq "deployment created after the hook" "BUILDING${field_sep}https://vercel.com/your-vercel-team/litoral/dpl_new${field_sep}dpl_new${field_sep}1700000005000${field_sep}" "$selected"
+assert_eq "deployment created after the hook" "BUILDING${field_sep}https://vercel.com/your-vercel-team/futbolegas/dpl_new${field_sep}dpl_new${field_sep}1700000005000${field_sep}" "$selected"
 selected_old="$(bash "$lib" select-vercel-deployment "${tmp}/deployments.json" 1800000000000 "$sha")"
 assert_eq "older deploy of the same SHA is none" "none" "$selected_old"
 
@@ -485,7 +485,7 @@ cat >"${tmp}/deployments-nosha.json" <<EOF
       "created": 1700000005000,
       "target": "production",
       "readyState": "BUILDING",
-      "inspectorUrl": "https://vercel.com/your-vercel-team/litoral/dpl_match",
+      "inspectorUrl": "https://vercel.com/your-vercel-team/futbolegas/dpl_match",
       "gitSource": {"sha": "${sha}", "type": "github"}
     },
     {
@@ -493,7 +493,7 @@ cat >"${tmp}/deployments-nosha.json" <<EOF
       "created": 1700000009000,
       "target": "production",
       "readyState": "READY",
-      "inspectorUrl": "https://vercel.com/your-vercel-team/litoral/dpl_nosha"
+      "inspectorUrl": "https://vercel.com/your-vercel-team/futbolegas/dpl_nosha"
     }
   ]
 }
@@ -629,7 +629,7 @@ PY
 }
 
 hook='https://api.vercel.com/v1/integrations/deploy/hook-secret-token/should-not-leak'
-inspector='https://vercel.com/your-vercel-team/litoral/dpl_new'
+inspector='https://vercel.com/your-vercel-team/futbolegas/dpl_new'
 
 deployment_body() {
   local state="$1"
@@ -647,7 +647,7 @@ deployment_body() {
           created: 1690000000000,
           target: "production",
           readyState: "READY",
-          inspectorUrl: "https://vercel.com/your-vercel-team/litoral/dpl_old",
+          inspectorUrl: "https://vercel.com/your-vercel-team/futbolegas/dpl_old",
           meta: {githubCommitSha: $sha}
         },
         {

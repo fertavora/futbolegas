@@ -1,10 +1,11 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { PlantillaPage } from './pageobjects';
 import { adminRest } from './helpers/adminRest';
-import { cuentaJugadorPrincipal } from './helpers/cuentasJugador';
 import { borrarFila } from './helpers/partidoDePrueba';
 import { aplicarSesion } from './helpers/sesionNavegador';
 import { irA } from './helpers/irA';
+import { rutaGrupo } from './helpers/grupoPrueba';
+import { cuentaJugadorSinAdmin } from './helpers/cuentasJugador';
 
 function credencialesAdmin() {
   return {
@@ -35,6 +36,23 @@ async function crearJugador(nombre: string, dorsal: number) {
   expect(response.ok, `El jugador de prueba se crea (${response.status})`).toBeTruthy();
   const filas = await response.json() as { id: number }[];
   expect(filas.length, 'La alta devuelve el jugador creado').toBe(1);
+  const gruposRes = await adminRest('/rest/v1/grupos?select=id&slug=eq.ex-compis-uni');
+  expect(gruposRes.ok, `El grupo de prueba se puede leer (${gruposRes.status})`).toBeTruthy();
+  const grupos = await gruposRes.json() as { id: number }[];
+  expect(grupos.length, 'Existe el grupo de prueba').toBe(1);
+  const miembro = await adminRest('/rest/v1/grupo_miembros', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      grupo_id: grupos[0].id,
+      jugador_id: filas[0].id,
+      rol: 'jugador',
+      dorsal,
+      nivel: 'paquete',
+      activo: true,
+    }),
+  });
+  expect(miembro.ok, `El jugador de prueba entra en el grupo (${miembro.status})`).toBeTruthy();
   return filas[0].id;
 }
 
@@ -104,16 +122,18 @@ async function columnasPublicas(plantilla: PlantillaPage) {
   await expect(plantilla.editar, 'No se edita').toHaveCount(0);
 }
 
-test('en escritorio la plantilla sin sesión usa las columnas del móvil', { tag: '@smoke' }, async ({ page }) => {
+test('en escritorio la plantilla de un jugador usa las columnas del móvil', { tag: '@smoke' }, async ({ page }) => {
   const plantilla = new PlantillaPage(page);
+  const cuenta = cuentaJugadorSinAdmin();
 
   await test.step('Plantilla del menú abre la tabla', async () => {
-    await irA(page, '/');
+    await aplicarSesion(page, cuenta.email, cuenta.password);
+    await irA(page, rutaGrupo('/'));
     await plantilla.linkPlantilla.click();
     await expect(page, 'La entrada abre /jugadores').toHaveURL(/\/jugadores$/);
     await expect(plantilla.linkPlantilla, 'Plantilla es la página actual').toHaveAttribute('aria-current', 'page');
     await plantilla.isReady();
-    await expect(plantilla.cuenta, 'No hay sesión de admin').toHaveAttribute('data-es-admin', 'false');
+    await expect(plantilla.cuenta, 'La ficha de jugador no es admin').toHaveAttribute('data-es-admin', 'false');
     await expect(plantilla.tablaMovil, 'La tabla móvil no se ve en escritorio').toBeHidden();
   });
 
@@ -155,6 +175,8 @@ test('la búsqueda deja solo los jugadores creados que coinciden', { tag: '@smok
     ids.push(await crearJugador(`Busqueda ${apartado}`, dorsalLibre()));
 
     const plantilla = new PlantillaPage(page);
+    const { email, password } = credencialesAdmin();
+    await aplicarSesion(page, email, password);
     await plantilla.goto();
     await plantilla.isReady();
 
@@ -176,7 +198,7 @@ test('la búsqueda deja solo los jugadores creados que coinciden', { tag: '@smok
 });
 
 test('un jugador no admin ve las mismas columnas que sin sesión', { tag: '@smoke' }, async ({ page }) => {
-  const cuenta = cuentaJugadorPrincipal();
+  const cuenta = cuentaJugadorSinAdmin();
 
   await test.step('entra como jugador', async () => {
     await aplicarSesion(page, cuenta.email, cuenta.password);

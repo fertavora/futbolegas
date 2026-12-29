@@ -12,7 +12,7 @@ permissions:
 # No cancela un backup a medias. Grupo aparte para no echar de la cola
 # un deploy de QA que esté esperando.
 concurrency:
-  group: qa-vps-backup
+  group: futbolegas-vps-backup
   cancel-in-progress: false
 
 jobs:
@@ -22,7 +22,7 @@ jobs:
     if: >-
       github.event_name != 'pull_request' &&
       (github.event_name == 'schedule' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
-    runs-on: [self-hosted, vps]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Dump Supabase database
@@ -51,7 +51,7 @@ jobs:
             -e PGPASSWORD \
             -e PGSSLMODE=require \
             -e PGCONNECT_TIMEOUT=30 \
-            -e PGAPPNAME=litoral-supabase-backup \
+            -e PGAPPNAME=futbolegas-supabase-backup \
             -e HOME=/tmp \
             -v "$PWD:/backup" \
             -w /backup \

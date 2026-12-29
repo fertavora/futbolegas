@@ -1,10 +1,14 @@
 import { test, expect } from '@playwright/test';
 import { PartidosPage } from './pageobjects/PartidosPage';
+import { aplicarSesion } from './helpers/sesionNavegador';
+import { cuentaJugadorSinAdmin } from './helpers/cuentasJugador';
 
 test.describe('Partidos', () => {
   let partidos: PartidosPage;
 
   test.beforeEach(async ({ page }) => {
+    const cuenta = cuentaJugadorSinAdmin();
+    await aplicarSesion(page, cuenta.email, cuenta.password);
     partidos = new PartidosPage(page);
     await partidos.goto();
     await partidos.isReady();

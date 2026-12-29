@@ -1,6 +1,6 @@
 # Futbolegas
 
-Gestión de la liga de fútbol: temporadas, equipos, jugadores, partidos e inscripciones. Next.js y Supabase. En local y en los PR a `develop` las migraciones solo tocan el Supabase de Docker. En QA las aplica el push a `develop`. En producción, un push a `main` solo despliega si no hay migraciones pendientes; aplicarlas es un Run workflow a mano, después de un bootstrap del historial: [docs/prod-migrations.md](docs/prod-migrations.md).
+Gestión de la liga de fútbol: temporadas, equipos, jugadores, partidos e inscripciones. Next.js y Supabase. En local y en CI las migraciones solo tocan el Supabase de Docker. En producción, un push a `main` solo despliega si no hay migraciones pendientes; aplicarlas es un Run workflow a mano, después de un bootstrap del historial: [docs/prod-migrations.md](docs/prod-migrations.md).
 
 ## Arranque en local
 
@@ -64,37 +64,10 @@ yarn test:debug
 
 En CI:
 
-- Los workflows de Actions corren en el runner self-hosted del VPS (`qa-vps`). Ningún job de Playwright apunta a producción.
-- Un PR hacia `develop` corre `playwright-pr.yml`: Supabase local y `next start` en el puerto 6310, y `yarn test:smoke` en el host del runner, solo con Chromium. La suite completa es un `workflow_dispatch` con `suite=full`. No despliega al VPS.
-- Un push a `develop` despliega ese commit en el QA, lanza `yarn test:smoke` contra https://qa.example.com y restaura la instantánea. El informe HTML se publica en https://qa-tests.example.com, no como artifact de GitHub Actions. La suite completa contra ese QA es un `workflow_dispatch` de `playwright-qa.yml` con `suite=full`.
-- Un PR de `develop` a `main` no despliega: comprueba que la imagen en marcha es ese SHA y, si coincide, corre el smoke contra el QA y publica el mismo informe.
-- Un push a `main` no dispara ese pipeline. Si no hay migraciones pendientes, dispara el deploy de Vercel. Si las hay, el job falla y no despliega: hay que lanzar el workflow a mano. [docs/prod-migrations.md](docs/prod-migrations.md).
-- `playwright.yml` lanza el smoke contra el QA los martes, jueves y sábados a las 9:00. No usa Vercel ni un environment de GitHub.
-- Esos jobs no usan la imagen de Playwright. Instalan solo Chromium (`yarn playwright install chromium`, sin `--with-deps`) en `~/.cache/ms-playwright`. El runner no tiene sudo: las librerías del sistema (libnss3, libatk y el resto) hay que instalarlas una vez en el VPS. El detalle está en [docs/qa-vps.md](docs/qa-vps.md) («Chromium en el runner»).
-
-El detalle del QA está en [docs/qa-vps.md](docs/qa-vps.md).
-
-## Operativa rápida en QA (VPS)
-
-No es producción. La app responde en https://qa.example.com. En el VPS, Supabase se levanta siempre con `~/apps/litoral-qa/start-supabase.sh`, nunca con `supabase start` a pelo.
-
-Un push a `develop` aplica solo las migraciones de `supabase/migrations/` que todavía no están en `supabase_migrations.schema_migrations`, antes de arrancar la imagen nueva. La primera vez hay que marcar a mano las que QA ya tiene; los comandos están en [docs/qa-vps.md](docs/qa-vps.md). Producción no entra en ese camino.
-
-Un arreglo urgente en QA, si hace falta correr un archivo antes de ese push (y registrar la versión para que el deploy no lo repita):
-
-```bash
-ssh <vps-host> 'cd ~/apps/litoral-qa && source ./qa-pg.sh && psql -v ON_ERROR_STOP=1 -1 -f -' < supabase/migrations/<archivo>.sql
-```
-
-Comprobación rápida, con la misma conexión:
-
-```bash
-ssh <vps-host> 'cd ~/apps/litoral-qa && source ./qa-pg.sh && psql -c "\dt public.*"'
-```
-
-`snapshot-baseline.sh` reescribe `~/apps/litoral-qa/backups/qa-baseline.dump`. `restore-baseline.sh` vuelve a cargar esa instantánea (esquemas `auth` y `public`). `scripts/vps-reference/` es una copia de esos scripts; el que corre es el del VPS. El informe HTML de Playwright en QA se publica en https://qa-tests.example.com, no como artifact de GitHub Actions.
-
-Arquitectura, variables, OAuth, Caddy y logs: [docs/qa-vps.md](docs/qa-vps.md).
+- Los workflows de test corren en `ubuntu-latest`. Ningún job de Playwright apunta a producción.
+- Un `pull_request`, o un `push` a una rama que no es `main`, corre `playwright-pr.yml`: Supabase local y `next start` en el puerto 6310, y `yarn test:smoke`. La suite completa es un `workflow_dispatch` con `suite=full`.
+- Un push a `main` no corre esos tests. Si no hay migraciones pendientes, dispara el deploy de Vercel. Si las hay, el job falla y no despliega: hay que lanzar el workflow a mano. [docs/prod-migrations.md](docs/prod-migrations.md).
+- El job instala Chromium con `yarn playwright install-deps chromium` y `yarn playwright install chromium` en `~/.cache/ms-playwright`.
 
 ## Notificaciones (webhook y push)
 

@@ -78,7 +78,7 @@ export class ProximoPartidoPage {
   }
 
   async goto() {
-    await this.page.goto('/proximoPartido', { waitUntil: 'commit' });
+    await this.page.goto('/g/ex-compis-uni/proximoPartido', { waitUntil: 'commit' });
   }
 
   async esperarSesion() {

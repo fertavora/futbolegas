@@ -1,14 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DashboardPage } from './pageobjects';
 import { aplicarSesion } from './helpers/sesionNavegador';
-import { cuentaJugadorPrincipal } from './helpers/cuentasJugador';
+import { cuentaJugadorSinAdmin } from './helpers/cuentasJugador';
+import { rutaGrupo } from './helpers/grupoPrueba';
 
 const ENLACES = [
-  { nombre: 'Resumen', href: '/', listo: 'resumen' },
-  { nombre: 'Próximo partido', href: '/proximoPartido', listo: 'proximo-partido' },
-  { nombre: 'Partidos', href: '/partidos', listo: 'season-selector' },
-  { nombre: 'Clasificación', href: '/clasificacion', listo: 'clasificacionTable' },
-  { nombre: 'Plantilla', href: '/jugadores', listo: 'plantilla-heading' },
+  { nombre: 'Resumen', href: rutaGrupo('/'), listo: 'resumen' },
+  { nombre: 'Próximo partido', href: rutaGrupo('/proximoPartido'), listo: 'proximo-partido' },
+  { nombre: 'Partidos', href: rutaGrupo('/partidos'), listo: 'season-selector' },
+  { nombre: 'Clasificación', href: rutaGrupo('/clasificacion'), listo: 'clasificacionTable' },
+  { nombre: 'Plantilla', href: rutaGrupo('/jugadores'), listo: 'plantilla-heading' },
 ] as const;
 
 function credencialesAdmin() {
@@ -16,6 +17,11 @@ function credencialesAdmin() {
     email: process.env.TEST_USER_EMAIL || 'admin@futbolegas.com',
     password: process.env.TEST_USER_PASSWORD || 'password123',
   };
+}
+
+async function entrarJugador(page: Page) {
+  const cuenta = cuentaJugadorSinAdmin();
+  await aplicarSesion(page, cuenta.email, cuenta.password);
 }
 
 async function marco(page: Page) {
@@ -26,6 +32,7 @@ async function marco(page: Page) {
 }
 
 test('el marco de escritorio sustituye a la barra inferior desde lg', { tag: '@smoke' }, async ({ page }) => {
+  await entrarJugador(page);
   const dashboard = await marco(page);
 
   await test.step('a 1280 px se ve el menú de 240 px y no la barra inferior', async () => {
@@ -46,8 +53,8 @@ test('el marco de escritorio sustituye a la barra inferior desde lg', { tag: '@s
     expect(cuenta!.x + cuenta!.width, 'La cuenta llega al borde derecho').toBeGreaterThan(viewport!.width - 32);
   });
 
-  await test.step('sin sesión el menú tiene las cinco secciones y no Administración', async () => {
-    await expect(dashboard.cuenta, 'Sin sesión no es admin').toHaveAttribute('data-es-admin', 'false');
+  await test.step('un jugador ve las cinco secciones y no Administración', async () => {
+    await expect(dashboard.cuenta, 'La ficha de jugador no es admin').toHaveAttribute('data-es-admin', 'false');
     const nombres = await dashboard.navPrincipal.getByRole('link').evaluateAll((nodos) => (
       nodos.map((nodo) => nodo.getAttribute('aria-label'))
     ));
@@ -58,7 +65,7 @@ test('el marco de escritorio sustituye a la barra inferior desde lg', { tag: '@s
       'Clasificación',
       'Plantilla',
     ]);
-    await expect(dashboard.bloqueAdministracion, 'Sin sesión no hay bloque de Administración').toHaveCount(0);
+    await expect(dashboard.bloqueAdministracion, 'Un jugador no ve el bloque de Administración').toHaveCount(0);
   });
 
   await test.step('en 1024 px sigue el dashboard y en 1023 vuelve el móvil', async () => {
@@ -74,13 +81,14 @@ test('el marco de escritorio sustituye a la barra inferior desde lg', { tag: '@s
 
 test('el menú lateral navega a cada sección', { tag: '@smoke' }, async ({ page }) => {
   test.setTimeout(180000);
+  await entrarJugador(page);
   const dashboard = await marco(page);
 
   for (const enlace of ENLACES) {
     await test.step(`abre ${enlace.nombre}`, async () => {
       const link = dashboard.navPrincipal.getByRole('link', { name: enlace.nombre, exact: true });
       await link.click();
-      await expect(page, `La URL es ${enlace.href}`).toHaveURL(new RegExp(`${enlace.href}$`));
+      await expect(page, `La URL es ${enlace.href}`).toHaveURL(new RegExp(`${enlace.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
       await expect(link, `${enlace.nombre} queda marcado como página actual`).toHaveAttribute('aria-current', 'page');
       await expect(page.getByTestId(enlace.listo), `La sección ${enlace.nombre} está montada`).toBeVisible({ timeout: 30000 });
       await expect(dashboard.cuenta, 'La cuenta sigue arriba a la derecha').toBeVisible();
@@ -89,7 +97,7 @@ test('el menú lateral navega a cada sección', { tag: '@smoke' }, async ({ page
 });
 
 test('un jugador ve el dashboard sin el bloque de Administración', { tag: '@smoke' }, async ({ page }) => {
-  const cuenta = cuentaJugadorPrincipal();
+  const cuenta = cuentaJugadorSinAdmin();
 
   await test.step('entra como jugador', async () => {
     await aplicarSesion(page, cuenta.email, cuenta.password);
