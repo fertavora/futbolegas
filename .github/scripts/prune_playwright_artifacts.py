@@ -85,7 +85,7 @@ def request_json(url: str, token: str, method: str = "GET") -> tuple[int, dict |
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "litoral-artifact-prune",
+        "User-Agent": "futbolegas-artifact-prune",
     }
     req = urllib.request.Request(url, headers=headers, method=method)
     try:
@@ -184,7 +184,7 @@ def self_test() -> None:
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             parsed = urllib.parse.urlparse(self.path)
-            if parsed.path != "/repos/fertavora/litoral-beach-web/actions/artifacts":
+            if parsed.path != "/repos/fertavora/futbolegas/actions/artifacts":
                 self.send_response(404)
                 self.end_headers()
                 return
@@ -240,7 +240,7 @@ def self_test() -> None:
             self.wfile.write(body)
 
         def do_DELETE(self):
-            prefix = "/repos/fertavora/litoral-beach-web/actions/artifacts/"
+            prefix = "/repos/fertavora/futbolegas/actions/artifacts/"
             if not self.path.startswith(prefix):
                 self.send_response(404)
                 self.end_headers()
@@ -266,7 +266,7 @@ def self_test() -> None:
     env.update(
         {
             "GH_TOKEN": token,
-            "GITHUB_REPOSITORY": "fertavora/litoral-beach-web",
+            "GITHUB_REPOSITORY": "fertavora/futbolegas",
             "GITHUB_API": f"http://{host}:{port}",
         }
     )

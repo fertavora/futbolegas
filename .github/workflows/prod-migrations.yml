@@ -39,7 +39,7 @@ jobs:
     name: List pending production migrations
     # Not a pull_request workflow. PR code must not receive production secrets.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, vps]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
       pending: ${{ steps.classify.outputs.pending }}
@@ -137,7 +137,7 @@ jobs:
     name: Back up and apply production migrations
     needs: plan
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.pending == 'true'
-    runs-on: [self-hosted, vps]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     # Workflow permissions stay contents: read. The dump is stored on the
     # VPS disk, so this job does not upload an artifact.
@@ -150,6 +150,10 @@ jobs:
       SUPABASE_DB_USER: ${{ secrets.SUPABASE_DB_USER }}
       SUPABASE_DB_PORT: ${{ secrets.SUPABASE_DB_PORT }}
       SUPABASE_DB_NAME: ${{ secrets.SUPABASE_DB_NAME }}
+      HOBBY_SSH_HOST: ${{ secrets.HOBBY_SSH_HOST }}
+      HOBBY_SSH_USER: ${{ secrets.HOBBY_SSH_USER }}
+      HOBBY_SSH_KEY: ${{ secrets.HOBBY_SSH_KEY }}
+      HOBBY_SSH_KNOWN_HOSTS: ${{ secrets.HOBBY_SSH_KNOWN_HOSTS }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -204,7 +208,7 @@ jobs:
             -e PGPASSWORD \
             -e PGSSLMODE=require \
             -e PGCONNECT_TIMEOUT=30 \
-            -e PGAPPNAME=litoral-prod-migration \
+            -e PGAPPNAME=futbolegas-prod-migration \
             -e HOME=/tmp \
             -v "${backup_dir}:/backup" \
             -w /backup \
@@ -227,6 +231,11 @@ jobs:
           fi
           if ! prod_backup_commit "$partial"; then
             rm -f -- "$partial"
+            exit 1
+          fi
+          final_dump="$(find "$backup_dir" -maxdepth 1 -type f -name "prod-pre-migration-*-${GITHUB_RUN_ID}.dump" | head -n 1)"
+          if ! prod_backup_ship_to_vps "$final_dump"; then
+            echo "The production backup was not stored on the VPS. Migrations were not applied." >&2
             exit 1
           fi
 
@@ -269,7 +278,7 @@ jobs:
       always() &&
       needs.plan.result == 'success' &&
       (needs.migrate.result == 'success' || needs.migrate.result == 'skipped')
-    runs-on: [self-hosted, vps]
+    runs-on: ubuntu-latest
     # 15 minutes of polling, plus checkout, the hook, and git fetch.
     timeout-minutes: 25
     env:

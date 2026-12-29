@@ -1,5 +1,6 @@
 import { type Locator, type Page } from '@playwright/test';
 import { irA } from '../helpers/irA';
+import { rutaGrupo } from '../helpers/grupoPrueba';
 
 export class PartidosPage {
   readonly page: Page;
@@ -23,7 +24,7 @@ export class PartidosPage {
   }
 
   async goto() {
-    await irA(this.page, '/partidos');
+    await irA(this.page, rutaGrupo('/partidos'));
   }
 
   async isReady() {

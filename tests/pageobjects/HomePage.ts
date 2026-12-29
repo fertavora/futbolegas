@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { irA } from '../helpers/irA';
+import { rutaGrupo } from '../helpers/grupoPrueba';
 import { HeaderPage } from './HeaderPage';
 import { UltimoPartidoPage } from './UltimoPartidoPage';
 import { ClasificacionPage } from './ClasificacionPage';
@@ -40,7 +41,7 @@ export class HomePage {
   }
 
   async goto() {
-    await irA(this.page, '/');
+    await irA(this.page, rutaGrupo('/'));
   }
 
   async isReady() {

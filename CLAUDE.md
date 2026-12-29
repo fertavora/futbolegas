@@ -29,7 +29,7 @@ yarn dev              # 2. Start Next.js dev server on port 6300
 
 ## Testing
 
-Uses Playwright for E2E testing against a **local Supabase instance** (never production). Tests target `BASE_URL` (default `http://localhost:6300`) and require the dev server running, OR set `PR_TEST=1` so Playwright autostarts it (see `playwright.config.ts`). GitHub Actions Playwright jobs run on the self-hosted VPS runner and may target only that local dev server or `https://qa.example.com`. They never target production or Vercel.
+Uses Playwright for E2E testing against a **local Supabase instance** (never production). Tests target `BASE_URL` (default `http://localhost:6300`) and require the dev server running, OR set `PR_TEST=1` so Playwright autostarts it (see `playwright.config.ts`). GitHub Actions Playwright jobs run on `ubuntu-latest` and target the local Next server on port 6310. They never target production or Vercel.
 
 **Test environment isolation**: Both locally and in CI, tests run against a throwaway local Supabase instance started by `yarn setup:test`. The `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local` point to `localhost:55421` — the local Docker container — never to a remote or production project. Direct REST calls using the anon key in test helpers (e.g. cleanup functions) are therefore safe: they hit only the ephemeral local DB.
 
@@ -62,7 +62,7 @@ If the dev server isn't running, alternative: `PR_TEST=1 yarn test` (Playwright 
 
 ### Database Management
 
-Local scripts and the PR CI apply `supabase/migrations/` only to the Docker Supabase. A push to `develop` applies those files on the QA VPS (`.github/scripts/apply-qa-migrations.sh`) before the new app container starts. Production changes go through `.github/workflows/prod-migrations.yml` after a one-time history bootstrap. A push to `main` deploys only when no migration is pending; applying pending migrations is a manual run of that workflow on `main`. See `docs/prod-migrations.md`. QA history has to be bootstrapped once; see `docs/qa-vps.md`.
+Local scripts and the PR CI apply `supabase/migrations/` only to the Docker Supabase. Production changes go through `.github/workflows/prod-migrations.yml` after a one-time history bootstrap. A push to `main` deploys only when no migration is pending; applying pending migrations is a manual run of that workflow on `main`. See `docs/prod-migrations.md`.
 
 Do not point the QA script at production. Do not run these from a developer machine:
 
