@@ -34,8 +34,8 @@ commit_file() {
 
 mkdir -p "$tmp/workspace" "$tmp/home"
 dir="$(prepare "$tmp/home")"
-if [ "$dir" != "$tmp/home/backups/litoral-prod" ]; then
-  fail "prepare did not return ~/backups/litoral-prod"
+if [ "$dir" != "$tmp/home/backups/futbolegas-prod" ]; then
+  fail "prepare did not return ~/backups/futbolegas-prod"
 fi
 mode="$(stat -c '%a' "$dir")"
 if [ "$mode" != "700" ]; then
@@ -158,11 +158,11 @@ if [ "$outside_code" -eq 0 ]; then
   fail "commit accepted a file outside the backup directory"
 fi
 
-ln -s "${tmp}/elsewhere" "${tmp}/home/backups/litoral-linked"
+ln -s "${tmp}/elsewhere" "${tmp}/home/backups/futbolegas-linked"
 # Replace the real directory with a symlink via a fresh home.
 link_home="${tmp}/link-home"
 mkdir -p "${link_home}/backups" "$tmp/elsewhere"
-ln -s "$tmp/elsewhere" "${link_home}/backups/litoral-prod"
+ln -s "$tmp/elsewhere" "${link_home}/backups/futbolegas-prod"
 set +e
 link_code=0
 prepare "$link_home" >/dev/null 2>"$tmp/link.err" || link_code=$?
@@ -232,7 +232,7 @@ fi
 if ! grep -q 'name: supabase-backup' "$backup_workflow"; then
   fail "scheduled supabase backup artifact was removed"
 fi
-if ! grep -q 'backups/litoral-prod' "$doc" || ! grep -q 'pg_restore' "$doc"; then
+if ! grep -q 'backups/futbolegas-prod' "$doc" || ! grep -q 'pg_restore' "$doc"; then
   fail "prod migration docs do not say where the backup is or how to restore it"
 fi
 if ! grep -q '10' "$doc" || ! grep -q '700' "$doc" || ! grep -q '600' "$doc"; then

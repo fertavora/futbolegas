@@ -76,7 +76,7 @@ El backup usa el session pooler (IPv4), los mismos `SUPABASE_DB_HOST`, `SUPABASE
 
 El `pg_dump` de antes de migrar no se sube a Actions. El job corre en un runner de GitHub (`runs-on: ubuntu-latest`), escribe el custom dump en el runner y lo copia por SCP al VPS. El paso comprueba el fichero local y la copia remota antes de `supabase db push`. Si falta un secret SSH, falla la copia o el tamaño remoto no coincide, el job falla y no migra.
 
-- Directorio durable: `~/backups/litoral-prod/` del usuario SSH del VPS (`HOBBY_SSH_USER`).
+- Directorio durable: `~/backups/futbolegas-prod/` del usuario SSH del VPS (`HOBBY_SSH_USER`).
 - Nombre: `prod-pre-migration-<YYYYMMDD>T<HHMMSS>Z-<run_id>.dump`. La fecha es UTC. `<run_id>` es el id de la corrida de Actions.
 - Permisos: el directorio `700`, el fichero `600`. El log dice el nombre y el tamaño. No imprime el dump, ni el host, ni el usuario, ni la contraseña.
 - Rotación: se quedan como mucho **10** ficheros con ese nombre, y el que acaba de escribirse no se borra. Cada dump pesa unos cientos de KB; diez son unos pocos MB y cubren varios intentos manuales. Un fichero del directorio que no encaje en ese nombre no se toca.
@@ -84,13 +84,13 @@ El `pg_dump` de antes de migrar no se sube a Actions. El job corre en un runner 
 El job crea el directorio en el VPS (`mkdir` y `chmod 700`) por SSH. Solo hace falta crearlo a mano si ese usuario no puede escribir en su home. Hay que hacerlo como `HOBBY_SSH_USER`, no como root: un directorio de root con modo `700` el job no lo puede usar.
 
 ```bash
-mkdir -p ~/backups/litoral-prod
-chmod 700 ~/backups/litoral-prod
+mkdir -p ~/backups/futbolegas-prod
+chmod 700 ~/backups/futbolegas-prod
 ```
 
 ### Restaurar
 
-No hay un job que restaure. Restaurar pisa la base de destino. Desde el VPS, con los mismos secrets del session pooler ya en el entorno (no en la línea de comandos) y el fichero elegido con `ls -l ~/backups/litoral-prod`:
+No hay un job que restaure. Restaurar pisa la base de destino. Desde el VPS, con los mismos secrets del session pooler ya en el entorno (no en la línea de comandos) y el fichero elegido con `ls -l ~/backups/futbolegas-prod`:
 
 ```bash
 docker run --rm --network host \
@@ -98,7 +98,7 @@ docker run --rm --network host \
   --user "$(id -u):$(id -g)" \
   -e PGPASSWORD \
   -e PGSSLMODE=require \
-  -v "${HOME}/backups/litoral-prod:/backup:ro" \
+  -v "${HOME}/backups/futbolegas-prod:/backup:ro" \
   postgres:15 \
     --host="$SUPABASE_DB_HOST" \
     --port="$SUPABASE_DB_PORT" \
@@ -320,4 +320,4 @@ El esquema de producción no es el texto de las migraciones viejas. El repair la
 5. `supabase migration list --remote=…` y `supabase db push --dry-run --remote=…` tienen que quedar como dice «Comprobar».
 6. Mergear este PR entero a `develop` y después a `main`. El `vercel.json` y el workflow van juntos. No apagar el auto-deploy de `main` antes.
 7. En el primer push a `main`: si el dry-run está al día y la app cambió desde el último deployment correcto, el hook despliega y el job espera a `READY`. No hay backup. Si no cambió, no llama al hook y el run queda en verde con un aviso. Si el dry-run lista migraciones (por ejemplo solo `20261204140000`, o todo el historial porque faltó el repair), el job falla, no migra y no despliega. Con el dry-run ya limpio salvo lo que quieras aplicar, Actions → Production migrate and deploy → Run workflow → rama `main`. Ese lanzamiento manual despliega aunque no haya migraciones pendientes y aunque el commit de la punta no toque la app: `migrate` queda skipped y `deploy` llama al hook. Un verde después de llamar al hook significa que Vercel llegó a `READY`, o que canceló el build porque `ignoreCommand` no vio cambios de app desde el último deployment correcto.
-8. El backup previo a migrar lo copia el propio job a `~/backups/litoral-prod/` del usuario `HOBBY_SSH_USER` en el VPS. Hacen falta los secrets `HOBBY_SSH_HOST`, `HOBBY_SSH_USER`, `HOBBY_SSH_KEY` y `HOBBY_SSH_KNOWN_HOSTS`. No hace falta crear el directorio a mano salvo que ese usuario no pueda escribir en su home: entonces, como ese usuario y no como root, `mkdir -p ~/backups/litoral-prod` y `chmod 700 ~/backups/litoral-prod`. No borres a mano los artefactos viejos de Playwright: la siguiente corrida de `playwright-pr.yml` deja un solo `playwright-report`.
+8. El backup previo a migrar lo copia el propio job a `~/backups/futbolegas-prod/` del usuario `HOBBY_SSH_USER` en el VPS. Hacen falta los secrets `HOBBY_SSH_HOST`, `HOBBY_SSH_USER`, `HOBBY_SSH_KEY` y `HOBBY_SSH_KNOWN_HOSTS`. No hace falta crear el directorio a mano salvo que ese usuario no pueda escribir en su home: entonces, como ese usuario y no como root, `mkdir -p ~/backups/futbolegas-prod` y `chmod 700 ~/backups/futbolegas-prod`. No borres a mano los artefactos viejos de Playwright: la siguiente corrida de `playwright-pr.yml` deja un solo `playwright-report`.

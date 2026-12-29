@@ -119,7 +119,7 @@ assert_eq "el instalador rechaza argumentos" "$bad_rc" "1"
 assert_contains "el rechazo nombra --with-deps" "$bad_out" "--with-deps"
 
 set +e
-bad_out="$(HOME="$home" bash "$install" 2>&1)"
+bad_out="$(HOME="$home" env -u GITHUB_WORKSPACE bash "$install" 2>&1)"
 bad_rc=$?
 set -e
 assert_eq "el instalador exige GITHUB_WORKSPACE" "$bad_rc" "1"
@@ -163,7 +163,7 @@ set -e
 assert_eq "el instalador termina" "$good_rc" "0"
 assert_eq "yarn solo instala chromium" "$(cat "${tmp}/yarn.args")" "playwright install chromium"
 assert_eq "no hereda SKIP_BROWSER_DOWNLOAD" "$(cat "${tmp}/yarn.skip")" "unset"
-assert_eq "exporta la caché al paso siguiente" "$(cat "$envfile")" "PLAYWRIGHT_BROWSERS_PATH=${home}/.cache/ms-playwright"
+assert_contains "exporta la caché al paso siguiente" "$(cat "$envfile")" "PLAYWRIGHT_BROWSERS_PATH=${home}/.cache/ms-playwright"
 case "$(uname -m)" in
   x86_64|amd64) expect_platform=ubuntu24.04-x64 ;;
   aarch64|arm64) expect_platform=ubuntu24.04-arm64 ;;

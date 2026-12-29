@@ -208,7 +208,7 @@ jobs:
             -e PGPASSWORD \
             -e PGSSLMODE=require \
             -e PGCONNECT_TIMEOUT=30 \
-            -e PGAPPNAME=litoral-prod-migration \
+            -e PGAPPNAME=futbolegas-prod-migration \
             -e HOME=/tmp \
             -v "${backup_dir}:/backup" \
             -w /backup \

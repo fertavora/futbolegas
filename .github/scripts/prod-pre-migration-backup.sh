@@ -23,7 +23,7 @@ prod_backup_require_dir() {
     return 1
   fi
   parent="${HOME}/backups"
-  dir="${parent}/litoral-prod"
+  dir="${parent}/futbolegas-prod"
   if [ -L "$parent" ] || [ -L "$dir" ]; then
     prod_backup_die "Refusing to use a symlink for the production backup directory."
     return 1
@@ -137,7 +137,7 @@ prod_backup_rotate() {
     prod_backup_die "The new production backup is missing after rotation."
     return 1
   fi
-  echo "Keeping at most ${keep} production backups in ~/backups/litoral-prod."
+  echo "Keeping at most ${keep} production backups in ~/backups/futbolegas-prod."
 }
 
 # Move a non-empty partial dump to its final name, mode 600, then rotate.
@@ -168,7 +168,7 @@ prod_backup_commit() {
   dir="$(prod_backup_require_dir)" || return 1
   real_file="$(realpath "$partial")"
   if [ "$(dirname "$real_file")" != "$dir" ]; then
-    prod_backup_die "The production backup is not directly inside ~/backups/litoral-prod."
+    prod_backup_die "The production backup is not directly inside ~/backups/futbolegas-prod."
     return 1
   fi
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -189,7 +189,7 @@ prod_backup_commit() {
     return 1
   fi
   size="$(wc -c <"$final" | tr -d ' ')"
-  echo "Stored production backup ${name} (${size} bytes) in ~/backups/litoral-prod. Contents were not logged."
+  echo "Stored production backup ${name} (${size} bytes) in ~/backups/futbolegas-prod. Contents were not logged."
   prod_backup_rotate "$dir" "$final"
 }
 
@@ -237,13 +237,13 @@ prod_backup_ship_to_vps() {
     -o ConnectTimeout=20
   )
   if ! ssh "${ssh_opts[@]}" "${HOBBY_SSH_USER}@${HOBBY_SSH_HOST}" \
-    'umask 077; mkdir -p "$HOME/backups/litoral-prod"; chmod 700 "$HOME/backups/litoral-prod"'; then
+    'umask 077; mkdir -p "$HOME/backups/futbolegas-prod"; chmod 700 "$HOME/backups/futbolegas-prod"'; then
     rm -rf "$ssh_dir"
     prod_backup_die "Could not prepare the VPS backup directory."
     return 1
   fi
   if ! scp "${ssh_opts[@]}" "$local_file" \
-    "${HOBBY_SSH_USER}@${HOBBY_SSH_HOST}:backups/litoral-prod/${remote_name}"; then
+    "${HOBBY_SSH_USER}@${HOBBY_SSH_HOST}:backups/futbolegas-prod/${remote_name}"; then
     rm -rf "$ssh_dir"
     prod_backup_die "Could not copy the production backup to the VPS."
     return 1
@@ -251,7 +251,7 @@ prod_backup_ship_to_vps() {
   local_size="$(wc -c <"$local_file" | tr -d ' ')"
   remote_size="$(
     ssh "${ssh_opts[@]}" "${HOBBY_SSH_USER}@${HOBBY_SSH_HOST}" \
-      "chmod 600 \"\$HOME/backups/litoral-prod/${remote_name}\" && wc -c < \"\$HOME/backups/litoral-prod/${remote_name}\""
+      "chmod 600 \"\$HOME/backups/futbolegas-prod/${remote_name}\" && wc -c < \"\$HOME/backups/futbolegas-prod/${remote_name}\""
   )" || {
     rm -rf "$ssh_dir"
     prod_backup_die "Could not verify the production backup on the VPS."
@@ -266,7 +266,7 @@ prod_backup_ship_to_vps() {
   if ! ssh "${ssh_opts[@]}" "${HOBBY_SSH_USER}@${HOBBY_SSH_HOST}" \
     "KEEP=${PROD_BACKUP_KEEP} bash -s" <<'EOF'
 set -euo pipefail
-dir="${HOME}/backups/litoral-prod"
+dir="${HOME}/backups/futbolegas-prod"
 mapfile -t dumps < <(find "$dir" -maxdepth 1 -type f -name 'prod-pre-migration-*.dump' -printf '%T@\t%p\n' | sort -nr | cut -f2-)
 index=0
 for path in "${dumps[@]}"; do
