@@ -87,6 +87,7 @@ async function crearPartido(
       body: JSON.stringify({
         fecha: candidata,
         temporada_id: temporada.id,
+        grupo_id: temporada.grupo_id,
         equipo1_id: equipo1Id,
         equipo2_id: equipo2Id,
         equipo1_goles: goles?.equipo1 ?? null,

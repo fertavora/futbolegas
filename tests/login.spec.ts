@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures/baseFixture';
 import { fillControlado } from './helpers/fillControlado';
 import { irA } from './helpers/irA';
-import { rutaGrupo } from './helpers/grupoPrueba';
+import { esRutaAdministracion, rutaGrupo, SLUG_GRUPO_PRUEBA } from './helpers/grupoPrueba';
 import { AdministracionPage, HeaderPage } from './pageobjects';
 
 const AVISO_SIN_JUGADOR = 'Esta cuenta no tiene un jugador vinculado.';
@@ -43,9 +43,19 @@ test.describe('smoke de administración', () => {
     const administracion = new AdministracionPage(page);
 
     await test.step('el login de administración termina en /administracion', async () => {
+      const base = process.env.BASE_URL || 'http://localhost:6300';
+      await page.context().addCookies([{
+        name: 'futbolegas_grupo',
+        value: SLUG_GRUPO_PRUEBA,
+        url: base,
+        httpOnly: false,
+        secure: base.startsWith('https://'),
+        sameSite: 'Lax',
+      }]);
       await administracion.goto();
       await administracion.login(email, password);
-      await page.waitForURL((url) => url.pathname === '/administracion' || url.pathname === rutaGrupo('/administracion'), { waitUntil: 'domcontentloaded' });
+      await page.waitForURL((url) => esRutaAdministracion(url.pathname), { waitUntil: 'domcontentloaded' });
+      await expect(page, 'El login abre la administración del grupo de prueba').toHaveURL(new RegExp(`${rutaGrupo('/administracion')}$`));
       await expect(page.getByTestId('tituloAdministracion'), 'Se ve Administración').toBeVisible();
     });
 
@@ -99,7 +109,7 @@ test('el admin entra en administración y el menú le devuelve, sin el aviso de 
   await test.step('el login termina en administración', async () => {
     await admin.goto();
     await admin.login(email, password);
-    await page.waitForURL((url) => url.pathname === '/administracion' || url.pathname === rutaGrupo('/administracion'), { waitUntil: 'domcontentloaded' });
+    await page.waitForURL((url) => esRutaAdministracion(url.pathname), { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('perfilSinJugador'), 'No aparece el aviso de cuenta sin jugador').toHaveCount(0);
     await expect(page.getByText(AVISO_SIN_JUGADOR), 'Ese texto no se muestra').toHaveCount(0);
   });
@@ -111,7 +121,7 @@ test('el admin entra en administración y el menú le devuelve, sin el aviso de 
     await expect(header.menuAdministracion, 'El admin ve Administración').toBeVisible();
     await expect(header.menuMiPerfil, 'Sin ficha no se ofrece Mi perfil como si fuera jugador').toHaveCount(0);
     await header.menuAdministracion.click();
-    await page.waitForURL((url) => url.pathname === '/administracion' || url.pathname === rutaGrupo('/administracion'), { waitUntil: 'domcontentloaded' });
+    await page.waitForURL((url) => esRutaAdministracion(url.pathname), { waitUntil: 'domcontentloaded' });
     await expect(page.getByText(AVISO_SIN_JUGADOR), 'Volver a administración no enseña el aviso').toHaveCount(0);
   });
 });
@@ -124,7 +134,7 @@ test('un next a Mi perfil no deja al admin en el aviso de jugador', async ({ pag
     await page.goto(`/login?next=${encodeURIComponent('/mi-perfil')}`);
     await admin.waitForInteractive();
     await admin.login(email, password);
-    await page.waitForURL((url) => url.pathname === '/administracion' || url.pathname === rutaGrupo('/administracion'), { waitUntil: 'domcontentloaded' });
+    await page.waitForURL((url) => esRutaAdministracion(url.pathname), { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('perfilSinJugador'), 'No se muestra el aviso de cuenta sin jugador').toHaveCount(0);
     await expect(page.getByText(AVISO_SIN_JUGADOR), 'Ese texto no se muestra').toHaveCount(0);
   });
@@ -144,7 +154,7 @@ test('un next interno lleva al admin a esa pantalla y el menú sigue ofreciendo 
     await header.abrirMenu();
     await expect(header.menuAdministracion, 'El menú sigue ofreciendo Administración').toBeVisible();
     await header.menuAdministracion.click();
-    await page.waitForURL((url) => url.pathname === '/administracion' || url.pathname === rutaGrupo('/administracion'), { waitUntil: 'domcontentloaded' });
+    await page.waitForURL((url) => esRutaAdministracion(url.pathname), { waitUntil: 'domcontentloaded' });
   });
 });
 

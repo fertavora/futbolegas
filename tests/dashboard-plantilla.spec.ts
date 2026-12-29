@@ -36,6 +36,16 @@ async function crearJugador(nombre: string, dorsal: number) {
   expect(response.ok, `El jugador de prueba se crea (${response.status})`).toBeTruthy();
   const filas = await response.json() as { id: number }[];
   expect(filas.length, 'La alta devuelve el jugador creado').toBe(1);
+  const gruposRes = await adminRest('/rest/v1/grupos?select=id&slug=eq.ex-compis-uni');
+  expect(gruposRes.ok, `El grupo de prueba se puede leer (${gruposRes.status})`).toBeTruthy();
+  const grupos = await gruposRes.json() as { id: number }[];
+  expect(grupos.length, 'Existe el grupo de prueba').toBe(1);
+  const miembro = await adminRest('/rest/v1/grupo_miembros', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ grupo_id: grupos[0].id, jugador_id: filas[0].id, rol: 'jugador', activo: true }),
+  });
+  expect(miembro.ok, `El jugador de prueba entra en el grupo (${miembro.status})`).toBeTruthy();
   return filas[0].id;
 }
 
