@@ -218,9 +218,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   return new NextResponse(null, { status: 204 });
 }
 
-export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ partidoId: string }> }) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ partidoId: string }> }) {
   const session = await requireAdmin();
   if (!session.ok) return session.response;
+  const ctxGrupo = await requireMiembroGrupo(request);
 
   const { partidoId } = await params;
   const partidoNumero = Number(partidoId);
@@ -257,6 +258,8 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
       mensajePartidoCancelado(fecha),
       { tipo: 'partido_cancelado', apuntados },
       partidoNumero,
+      'general',
+      ctxGrupo.ok ? ctxGrupo.grupo.slug : null,
     ));
   }
 

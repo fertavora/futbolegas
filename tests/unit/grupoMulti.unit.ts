@@ -5,8 +5,10 @@ import {
   destinoInicio,
   destinoLegado,
   esRutaLegadoGrupo,
+  hrefEnGrupo,
   hrefGrupo,
   puedeAdministrarGrupo,
+  urlAvisoGrupo,
   rutaSinGrupo,
   slugDesdeRuta,
   slugGrupoValido,
@@ -28,6 +30,11 @@ describe('rutas con grupo', () => {
   it('arma /g/slug y lee el slug de la ruta', () => {
     assert.equal(hrefGrupo('ex-compis-uni'), '/g/ex-compis-uni');
     assert.equal(hrefGrupo('ex-compis-uni', '/clasificacion'), '/g/ex-compis-uni/clasificacion');
+    assert.equal(hrefEnGrupo('ex-compis-uni', '/proximoPartido'), '/g/ex-compis-uni/proximoPartido');
+    assert.equal(hrefEnGrupo(null, '/proximoPartido'), '/proximoPartido');
+    assert.equal(urlAvisoGrupo('compis-trabajo', '/partidoDetalle/9'), '/g/compis-trabajo/partidoDetalle/9');
+    assert.equal(urlAvisoGrupo('compis-trabajo', '/administracion'), '/g/compis-trabajo/administracion');
+    assert.equal(urlAvisoGrupo(null, '/proximoPartido'), '/proximoPartido');
     assert.equal(slugDesdeRuta('/g/compis-trabajo/partidos'), 'compis-trabajo');
     assert.equal(slugDesdeRuta('/clasificacion'), null);
     assert.equal(rutaSinGrupo('/g/ex-compis-uni/mi-perfil'), '/mi-perfil');

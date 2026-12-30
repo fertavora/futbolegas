@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import dayjs from '@/lib/dayjsConfig';
 import { LEAGUE_TIMEZONE } from '@/lib/dateUtils';
+import { hrefGrupo, slugGrupoValido } from '@/lib/grupo';
 
 // `partidos.fecha` is wall-clock time in Europe/Madrid, stored as timestamptz
 // in a UTC session. The clock fields are the league time; any Z or offset on
@@ -77,9 +78,12 @@ export function fechaDentroDePlazo(fecha: string, ahora: string, dias = 7): bool
   return limite.isValid() && !instante.isBefore(limite);
 }
 
-export function urlProximoPartido(appPublicUrl: string): string | null {
+export function urlProximoPartido(appPublicUrl: string, slug?: string | null): string | null {
   const base = appPublicUrl.trim().replace(/\/+$/, '');
   if (!base) return null;
+  if (slugGrupoValido(slug)) {
+    return `${base}${hrefGrupo(slug, '/proximoPartido')}`;
+  }
   return `${base}/proximoPartido`;
 }
 
@@ -92,9 +96,10 @@ export function formatearMensajePartido(fecha: string, url: string): string | nu
 export function construirAvisoPartidoCreado(
   partido: { id: number; fecha: string },
   appPublicUrl: string,
+  slug?: string | null,
 ): AvisoPartidoCreado | null {
   if (!Number.isInteger(partido.id)) return null;
-  const url = urlProximoPartido(appPublicUrl);
+  const url = urlProximoPartido(appPublicUrl, slug);
   if (!url) return null;
   const fecha = fechaIsoMadrid(partido.fecha);
   const mensaje = formatearMensajePartido(partido.fecha, url);
@@ -125,7 +130,7 @@ export function partidoCreadoDesdeInsert(data: unknown): { id: number; fecha: st
   return { id: idNumero, fecha };
 }
 
-export async function notificarPartidoCreado(partido: { id: number; fecha: string }): Promise<void> {
+export async function notificarPartidoCreado(partido: { id: number; fecha: string }, slug?: string | null): Promise<void> {
   const webhookUrl = valorEnv('NOTIFY_WEBHOOK_URL');
   if (!webhookUrl) return;
 
@@ -141,7 +146,7 @@ export async function notificarPartidoCreado(partido: { id: number; fecha: strin
     return;
   }
 
-  const aviso = construirAvisoPartidoCreado(partido, appPublicUrl);
+  const aviso = construirAvisoPartidoCreado(partido, appPublicUrl, slug);
   if (!aviso) {
     console.error('Notificación de partido omitida: no se pudo preparar el mensaje');
     return;

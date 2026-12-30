@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useTemporadas } from '@/hooks/useTemporadas';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
@@ -21,6 +22,7 @@ function CabeceraEstadistica({ corta, completa }: { corta: string; completa: str
 }
 
 export default function Clasificacion() {
+  const href = useHrefGrupo();
   const [apiClasificacion, setApiClasificacion] = useState<PosicionItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -116,14 +118,14 @@ export default function Clasificacion() {
                   {apiClasificacion.map((jugador, index) => (
                     <TableRow data-testid='jugadorRow' data-jugador-id={jugador.id} key={jugador.id} className="text-xs lg:text-sm">
                       <TableCell className="p-1 lg:px-3 lg:py-2.5">
-                        <Link href={`/jugadorDetalle/${jugador.id}`} className="flex items-center justify-center">
+                        <Link href={href(`/jugadorDetalle/${jugador.id}`)} className="flex items-center justify-center">
                           <span className="flex size-6 items-center justify-center text-sm">
                             {MEDALS[index] ?? <span className="text-[11px] font-bold text-muted-foreground">{index + 1}</span>}
                           </span>
                         </Link>
                       </TableCell>
                       <TableCell className="p-1 lg:px-3 lg:py-2.5">
-                        <Link href={`/jugadorDetalle/${jugador.id}`} className="block">
+                        <Link href={href(`/jugadorDetalle/${jugador.id}`)} className="block">
                           <div className="size-7 overflow-hidden rounded-full bg-muted ring-1 ring-border lg:size-8">
                             <JugadorImage
                               avatarImage={jugador.avatar_image}
@@ -136,37 +138,37 @@ export default function Clasificacion() {
                         </Link>
                       </TableCell>
                       <TableCell className="p-1 lg:px-3 lg:py-2.5 font-medium text-foreground">
-                        <Link href={`/jugadorDetalle/${jugador.id}`} className="block truncate">
+                        <Link href={href(`/jugadorDetalle/${jugador.id}`)} className="block truncate">
                           {jugador.nombre}
                         </Link>
                       </TableCell>
                       <TableCell className="p-1 lg:px-3 lg:py-2.5 text-center font-bold text-foreground">
-                        <Link href={`/jugadorDetalle/${jugador.id}`} className="block">
+                        <Link href={href(`/jugadorDetalle/${jugador.id}`)} className="block">
                           {jugador.puntos}
                         </Link>
                       </TableCell>
                       <TableCell className="p-1 lg:px-3 lg:py-2.5 text-center text-muted-foreground">
-                        <Link href={`/jugadorDetalle/${jugador.id}`} className="block">
+                        <Link href={href(`/jugadorDetalle/${jugador.id}`)} className="block">
                           {jugador.jugados}
                         </Link>
                       </TableCell>
                       <TableCell className="p-1 lg:px-3 lg:py-2.5 text-center text-muted-foreground">
-                        <Link href={`/jugadorDetalle/${jugador.id}`} className="block">
+                        <Link href={href(`/jugadorDetalle/${jugador.id}`)} className="block">
                           {jugador.ganados}
                         </Link>
                       </TableCell>
                       <TableCell className="p-1 lg:px-3 lg:py-2.5 text-center text-muted-foreground">
-                        <Link href={`/jugadorDetalle/${jugador.id}`} className="block">
+                        <Link href={href(`/jugadorDetalle/${jugador.id}`)} className="block">
                           {jugador.empatados}
                         </Link>
                       </TableCell>
                       <TableCell className="p-1 lg:px-3 lg:py-2.5 text-center text-muted-foreground">
-                        <Link href={`/jugadorDetalle/${jugador.id}`} className="block">
+                        <Link href={href(`/jugadorDetalle/${jugador.id}`)} className="block">
                           {jugador.perdidos}
                         </Link>
                       </TableCell>
                       <TableCell className="p-1 lg:px-3 lg:py-2.5 text-center text-muted-foreground">
-                        <Link href={`/jugadorDetalle/${jugador.id}`} className="block">
+                        <Link href={href(`/jugadorDetalle/${jugador.id}`)} className="block">
                           {jugador.sancionados}
                         </Link>
                       </TableCell>

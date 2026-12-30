@@ -1,6 +1,7 @@
 import { Jugador } from '@/types/Jugador';
 import Link from 'next/link';
 import JugadorImage from './JugadorImage';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 export default function JugadorIcon({
   jugador,
@@ -12,9 +13,10 @@ export default function JugadorIcon({
   anillo?: string | null;
 }) {
   const ring = destacado && anillo ? undefined : 'ring-2 ring-white/80';
+  const href = useHrefGrupo();
   return (
       <Link
-        href={`/jugadorDetalle/${jugador.id}`}
+        href={href(`/jugadorDetalle/${jugador.id}`)}
         data-testid="jugador-campo"
         data-jugador-id={jugador.id}
         data-destacado={destacado ? 'true' : 'false'}

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/authSession';
+import { requireMiembroGrupo } from '@/lib/grupoServidor';
 import { enviarPushDeEvento, programarPush } from '@/lib/pushEnvio';
 import { debeAvisarAdminConcedido, mensajeAdminConcedido } from '@/lib/pushMensajes';
 
@@ -27,6 +28,7 @@ function respuestaRpc(error: ErrorRpc) {
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ jugadorId: string }> }) {
   const session = await requireAdmin();
   if (!session.ok) return session.response;
+  const ctxGrupo = await requireMiembroGrupo(request);
 
   const { jugadorId } = await params;
   const id = Number(jugadorId);
@@ -74,6 +76,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         cliente,
         mensajeAdminConcedido(),
         { tipo: 'admin_concedido', jugadorId: id, userId },
+        undefined,
+        'general',
+        ctxGrupo.ok ? ctxGrupo.grupo.slug : null,
       ));
     } catch (fallo) {
       console.error(fallo instanceof Error ? fallo.message : 'aviso de administrador');

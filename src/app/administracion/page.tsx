@@ -40,6 +40,7 @@ import SelectorCampoPartido from '@/components/SelectorCampoPartido';
 import FilaCampoPartido from '@/components/FilaCampoPartido';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
 import { hrefGrupo } from '@/lib/grupo';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 type FichaAdmin = {
   id: number;
@@ -145,6 +146,7 @@ export default function Administracion() {
   const [resolviendoObjecion, setResolviendoObjecion] = useState<number | null>(null);
 
   const router = useRouter();
+  const href = useHrefGrupo();
   const grupoCtx = useGrupoOpcional();
   const slug = grupoCtx?.grupo?.slug ?? null;
   const hrefInvitaciones = slug ? hrefGrupo(slug, '/administracion/invitaciones') : '/administracion/invitaciones';
@@ -439,11 +441,11 @@ export default function Administracion() {
       return;
     }
     if (!isAdmin) {
-      router.push('/mi-perfil');
+      router.push(href('/mi-perfil'));
       return;
     }
     setLoading(false);
-  }, [listo, session, isAdmin, router]);
+  }, [listo, session, isAdmin, router, href]);
 
   useEffect(() => {
     void getNextGame();
@@ -457,7 +459,7 @@ export default function Administracion() {
 
   const dejarDeSerAdmin = async () => {
     await recargarPerfil();
-    router.push('/mi-perfil');
+    router.push(href('/mi-perfil'));
   };
 
   const revisarObjeciones = () => {

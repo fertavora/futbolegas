@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import PermisosJugador from '@/components/PermisosJugador';
 import { useSesionCuenta } from '@/components/SesionCuenta';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -126,6 +127,7 @@ function PanelEditar({
   onGuardado: () => Promise<void>;
 }) {
   const router = useRouter();
+  const href = useHrefGrupo();
   const { perfil, isSuperAdmin, recargarPerfil } = useSesionCuenta();
   const [nombre, setNombre] = useState(fila.nombre);
   const [dorsal, setDorsal] = useState(String(fila.dorsal));
@@ -281,7 +283,7 @@ function PanelEditar({
           }}
           onDejarDeSerAdmin={async () => {
             await recargarPerfil();
-            router.push('/mi-perfil');
+            router.push(href('/mi-perfil'));
           }}
         />
       </SheetContent>

@@ -10,10 +10,12 @@ import PartidoCard from "@/components/PartidoCard";
 import SeasonSelector from "@/components/SeasonSelector";
 import { useTemporadas } from '@/hooks/useTemporadas';
 import { Card, CardContent } from "@/components/ui/card";
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 export default function Partidos() {
   const nowLocalISO: string = nowInLeagueTimezone();
   const router = useRouter();
+  const href = useHrefGrupo();
   const [apiResponse, setApiResponse] = useState<SupabasePartidoResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +97,7 @@ export default function Partidos() {
                   data-testid="partido-card-item"
                   data-partido-id={partido.id}
                   className="cursor-pointer shadow-sm transition-shadow active:shadow-none lg:hover:shadow-md"
-                  onClick={() => router.push(`/partidoDetalle/${partido.id}`)}
+                  onClick={() => router.push(href(`/partidoDetalle/${partido.id}`))}
                 >
                   <CardContent className="p-4">
                     {index % 2 === 0 ? (

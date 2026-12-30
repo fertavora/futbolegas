@@ -22,6 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import FormularioCampo, { valoresCampoVacios, type FormularioCampoValores } from '@/components/FormularioCampo';
 import type { CampoGrupo } from '@/types/Campo';
 import { hrefGrupo } from '@/lib/grupo';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 const selectClassName = 'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
@@ -38,6 +39,7 @@ function nombreMiembro(fila: Miembro): string {
 
 export default function ConfiguracionGrupo() {
   const router = useRouter();
+  const href = useHrefGrupo();
   const { grupo, adminGrupo, recargar, listo } = useGrupo();
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +65,7 @@ export default function ConfiguracionGrupo() {
   const cargar = useCallback(async () => {
     const response = await fetch('/api/grupos/configuracion', { cache: 'no-store' });
     if (response.status === 403) {
-      router.replace('/mi-perfil');
+      router.replace(href('/mi-perfil'));
       return;
     }
     if (!response.ok) {
@@ -93,16 +95,16 @@ export default function ConfiguracionGrupo() {
     setCampos(Array.isArray(payload.campos) ? payload.campos as CampoGrupo[] : []);
     setCampoDefectoId(g.campo_defecto_id != null ? Number(g.campo_defecto_id) : null);
     setCargando(false);
-  }, [router]);
+  }, [router, href]);
 
   useEffect(() => {
     if (!listo) return;
     if (!adminGrupo) {
-      router.replace('/mi-perfil');
+      router.replace(href('/mi-perfil'));
       return;
     }
     void cargar();
-  }, [adminGrupo, cargar, listo, router]);
+  }, [adminGrupo, cargar, listo, router, href]);
 
   const guardarGeneral = async (event: React.FormEvent) => {
     event.preventDefault();

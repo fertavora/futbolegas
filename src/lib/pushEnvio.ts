@@ -11,8 +11,9 @@ import {
   type EventoPush,
   type MensajePush,
 } from '@/lib/pushMensajes';
+import { slugGrupoValido, urlAvisoGrupo } from '@/lib/grupo';
 
-type ClientePush = Pick<SupabaseClient, 'rpc'>;
+type ClientePush = Pick<SupabaseClient, 'rpc' | 'from'>;
 
 function valorEnv(nombre: string): string | undefined {
   const valor = process.env[nombre]?.trim();
@@ -123,12 +124,36 @@ export async function programarPush(
 
 export type FuentePush = 'general' | 'baja';
 
+function slugDeRelacion(valor: unknown): string | null {
+  const fila = Array.isArray(valor) ? valor[0] : valor;
+  if (!fila || typeof fila !== 'object') return null;
+  const slug = (fila as { slug?: unknown }).slug;
+  return slugGrupoValido(slug) ? slug : null;
+}
+
+async function slugDelAviso(
+  client: ClientePush,
+  partidoId: number | undefined,
+  slugGrupo: string | null | undefined,
+): Promise<string | null> {
+  if (slugGrupoValido(slugGrupo)) return slugGrupo;
+  if (!Number.isInteger(partidoId)) return null;
+  const fila = await client
+    .from('partidos')
+    .select('grupos!partidos_grupo_id_fkey(slug)')
+    .eq('id', partidoId)
+    .maybeSingle();
+  if (fila.error || !fila.data) return null;
+  return slugDeRelacion((fila.data as { grupos?: unknown }).grupos);
+}
+
 export async function enviarPushDeEvento(
   client: ClientePush,
   mensaje: MensajePush | null,
   evento: EventoPush,
   partidoId?: number,
   fuente: FuentePush = 'general',
+  slugGrupo?: string | null,
 ): Promise<void> {
   const etiqueta = etiquetaEvento(evento, partidoId);
   if (evento.tipo === 'alta') {
@@ -181,7 +206,9 @@ export async function enviarPushDeEvento(
   if (Array.isArray(data) && filas.length < data.length) {
     pushInfo(`${etiqueta} filas descartadas=${data.length - filas.length} (respuesta incompleta de la RPC)`);
   }
-  await entregar(elegidas, mensaje, async (endpoints) => {
+  const slug = await slugDelAviso(client, partidoId, slugGrupo);
+  const mensajeGrupo = slug ? { ...mensaje, url: urlAvisoGrupo(slug, mensaje.url) } : mensaje;
+  await entregar(elegidas, mensajeGrupo, async (endpoints) => {
     const { error: borrado } = await client.rpc('borrar_push_endpoints', { p_endpoints: endpoints });
     if (borrado) {
       pushError(`borrar caducadas falló (${detalleSeguro(borrado)})`);
