@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import DialogGuardarResultado from "@/components/DialogGuardarResultado";
 import InscripcionPartido from "@/components/InscripcionPartido";
 import { useRouter } from 'next/navigation';
+import { useSesionCuenta } from '@/components/SesionCuenta';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
 import { puedeEditarGrupo } from '@/lib/grupo';
 import FilaCampoPartido from '@/components/FilaCampoPartido';
@@ -31,6 +32,7 @@ export default function PartidoDetalle({ params }: {params: Promise<{ id: string
   const [alineacionNaranja, setAlineacionNaranja] = useState<Alineacion[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [isDialogGuardarResultadoOpen, setIsDialogGuardarResultadoOpen] = useState(false);
+  const { listo: authResuelta } = useSesionCuenta();
   const isAdmin = puedeEditarGrupo(useGrupoOpcional());
 
   const handleOpenDialogGuardarResultado = () => setIsDialogGuardarResultadoOpen(true);
