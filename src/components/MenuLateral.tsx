@@ -79,6 +79,12 @@ function EnlaceMenu({
       data-testid={testId}
       aria-label={etiquetaPendientes(label, cantidad ?? null)}
       aria-current={activo ? 'page' : undefined}
+      onClick={(event) => {
+        // Un Link a la ruta actual dispara otra navegación RSC. Si el
+        // siguiente clic llega antes de que termine, la URL cambia y el
+        // árbol anterior se queda montado.
+        if (activo) event.preventDefault();
+      }}
       className={cn(
         'flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium',
         activo ? 'bg-accent text-primary' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',

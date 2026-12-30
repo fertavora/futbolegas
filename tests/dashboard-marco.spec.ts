@@ -87,7 +87,13 @@ test('el menú lateral navega a cada sección', { tag: '@smoke' }, async ({ page
   for (const enlace of ENLACES) {
     await test.step(`abre ${enlace.nombre}`, async () => {
       const link = dashboard.navPrincipal.getByRole('link', { name: enlace.nombre, exact: true });
-      await link.click();
+      // El marco ya abre en Resumen. Pulsar el enlace actual arranca una
+      // navegación que la URL y el testid de Resumen dan por terminada, y el
+      // clic siguiente compite con ella.
+      if (await link.getAttribute('aria-current') !== 'page') {
+        await link.click();
+        await page.waitForURL(new RegExp(`${enlace.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+      }
       await expect(page, `La URL es ${enlace.href}`).toHaveURL(new RegExp(`${enlace.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
       await expect(link, `${enlace.nombre} queda marcado como página actual`).toHaveAttribute('aria-current', 'page');
       await expect(page.getByTestId(enlace.listo), `La sección ${enlace.nombre} está montada`).toBeVisible({ timeout: 30000 });
