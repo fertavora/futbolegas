@@ -135,6 +135,7 @@ jobs:
             NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ steps.anon.outputs.key }}
             NEXT_PUBLIC_APP_URL=${{ env.QA_APP_URL }}
             NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY=${{ secrets.QA_GOOGLE_MAPS_EMBED_KEY }}
+            NEXT_PUBLIC_REGISTRO_CERRADO=true
 
   deploy:
     name: Deploy QA web on the VPS
