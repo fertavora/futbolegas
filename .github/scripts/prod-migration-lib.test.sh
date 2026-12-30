@@ -395,6 +395,16 @@ fi
 if ! grep -q 'apply-vps-migrations.sh qa' "$qa_workflow"; then
   fail "QA workflow no longer applies QA migrations through the tunnel"
 fi
+if ! grep -q 'NEXT_PUBLIC_REGISTRO_CERRADO=true' "$qa_workflow"; then
+  fail "QA image build does not close registration"
+fi
+if ! grep -q 'ARG NEXT_PUBLIC_REGISTRO_CERRADO=' "${root}/Dockerfile" \
+  || ! grep -q 'NEXT_PUBLIC_REGISTRO_CERRADO=$NEXT_PUBLIC_REGISTRO_CERRADO' "${root}/Dockerfile"; then
+  fail "Dockerfile does not accept NEXT_PUBLIC_REGISTRO_CERRADO at build time"
+fi
+if grep -q 'NEXT_PUBLIC_REGISTRO_CERRADO' "$workflow" "${root}/.github/scripts/deploy-vercel-prod.sh"; then
+  fail "production deploy must not set the QA registration flag"
+fi
 if grep -q 'upload-artifact' "$workflow"; then
   fail "workflow still uploads the pre-migration backup"
 fi
@@ -1000,6 +1010,9 @@ if ! grep -q 'qa.futbolegas.app' "$env_doc" || ! grep -q 'inicio.futbolegas.app'
 fi
 if ! grep -q 'PLAYER_TEST_AUTH=1' "$env_doc"; then
   fail "environments docs do not mention the QA player test login"
+fi
+if ! grep -q 'NEXT_PUBLIC_REGISTRO_CERRADO=true' "$env_doc" || ! grep -q 'enable_signup=false' "$env_doc"; then
+  fail "environments docs do not mention closed registration on QA"
 fi
 if grep -q 'HEAD\^' "$root/vercel.json"; then
   fail "vercel.json ignoreCommand still diffs against HEAD^"
