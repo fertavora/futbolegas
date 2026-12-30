@@ -6,10 +6,12 @@ import { usePathname } from 'next/navigation';
 import CuentaHeader from '@/components/CuentaHeader';
 import SelectorGrupo from '@/components/SelectorGrupo';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 export default function Header() {
   const pathname = usePathname();
   const grupo = useGrupoOpcional();
+  const href = useHrefGrupo();
   const superadmin = pathname === '/superadmin' || pathname.startsWith('/superadmin/');
 
   if (superadmin) {
@@ -43,7 +45,7 @@ export default function Header() {
           {grupo?.grupos.length ? (
             <SelectorGrupo variante="movil" />
           ) : (
-            <Link href="/" data-testid="logoLink" className="flex min-w-0 items-center gap-2">
+            <Link href={href('/')} data-testid="logoLink" className="flex min-w-0 items-center gap-2">
               <Image
                 src="/futbolegas-logo.png"
                 alt="Futbolegas"
@@ -58,7 +60,7 @@ export default function Header() {
             </Link>
           )}
         </div>
-        <Link href="/" data-testid="logoLink" className="hidden min-w-0 items-center gap-2 lg:flex">
+        <Link href={href('/')} data-testid="logoLink" className="hidden min-w-0 items-center gap-2 lg:flex">
           <Image
             src="/futbolegas-logo.png"
             alt="Futbolegas"

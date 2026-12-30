@@ -6,11 +6,13 @@ import { mensajeObjecionCooldown, textoPosicion, etiquetaNivel, type AccionFicha
 import type { Posicion } from '@/lib/playerOptions';
 import { Badge } from '@/components/ui/badge';
 import { BotonObjetar, DialogObjetarNivel } from '@/components/DialogObjetarNivel';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 function EnlaceEditarPerfil() {
+  const href = useHrefGrupo();
   return (
     <Link
-      href="/mi-perfil"
+      href={href('/mi-perfil')}
       data-testid="enlace-editar-perfil"
       className="inline-flex min-h-[44px] items-center text-sm text-muted-foreground underline-offset-4 hover:underline"
     >

@@ -10,11 +10,13 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 type SortKey = 'nombre' | 'total_jugados';
 type SortDir = 'asc' | 'desc';
 
 function PlantillaMovil() {
+  const href = useHrefGrupo();
   const [apiResponse, setApiResponse] = useState<SupabaseJugadorResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [sortKey, setSortKey] = useState<SortKey>('total_jugados');
@@ -118,7 +120,7 @@ function PlantillaMovil() {
                     {jugadores.map((jugador: Jugador) => (
                       <TableRow data-testid="jugadores-row" key={jugador.id}>
                         <TableCell className="w-11 p-2">
-                          <Link href={`/jugadorDetalle/${jugador.id}`} className="block">
+                          <Link href={href(`/jugadorDetalle/${jugador.id}`)} className="block">
                             <div className="size-8 overflow-hidden rounded-full bg-muted ring-1 ring-border">
                               <JugadorImage
                                 avatarImage={jugador.avatar_image}
@@ -131,7 +133,7 @@ function PlantillaMovil() {
                           </Link>
                         </TableCell>
                         <TableCell className="p-2 font-medium text-foreground">
-                          <Link href={`/jugadorDetalle/${jugador.id}`} data-testid="jugadores-enlace" className="flex items-center gap-2">
+                          <Link href={href(`/jugadorDetalle/${jugador.id}`)} data-testid="jugadores-enlace" className="flex items-center gap-2">
                             <Badge variant="secondary" className="scoreboard-num shrink-0 min-w-[1.75rem] justify-center rounded-full text-xs font-bold">
                               {jugador.dorsal}
                             </Badge>
@@ -139,12 +141,12 @@ function PlantillaMovil() {
                           </Link>
                         </TableCell>
                         <TableCell data-testid="jugadores-temporadas" className="p-2 text-center text-muted-foreground">
-                          <Link href={`/jugadorDetalle/${jugador.id}`} className="block">
+                          <Link href={href(`/jugadorDetalle/${jugador.id}`)} className="block">
                             {jugador.temporadas ?? 0}
                           </Link>
                         </TableCell>
                         <TableCell data-testid="jugadores-total-jugados" className="p-2 text-center font-medium text-foreground">
-                          <Link href={`/jugadorDetalle/${jugador.id}`} className="block">
+                          <Link href={href(`/jugadorDetalle/${jugador.id}`)} className="block">
                             {jugador.total_jugados ?? 0}
                           </Link>
                         </TableCell>

@@ -13,10 +13,12 @@ import { EstrellasCampeon, TitulosCampeon } from '@/components/TitulosCampeon';
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AccionFichaObjecion } from '@/lib/objecionesNivel';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 export default function JugadorDetalle({ params }: {params: Promise<{ jugadorId: string }>}) {
   const nowLocalISO: string = nowInLeagueTimezone();
   const router = useRouter();
+  const href = useHrefGrupo();
   const [jugadorDetalleResponse, setJugadorDetalleResponse] = useState<SupabaseJugadorDetalleResponse | null>(null);
   const [jugadorAlineacionesResponse, setJugadorAlineacionesResponse] = useState<SupabaseJugadorAlineacionesResponse | null>(null);
   const [accionObjecion, setAccionObjecion] = useState<AccionFichaObjecion>('oculto');
@@ -110,7 +112,7 @@ export default function JugadorDetalle({ params }: {params: Promise<{ jugadorId:
                         data-testid="jugador-partido-row"
                         key={alineacion.id}
                         className="cursor-pointer shadow-sm transition-shadow active:shadow-none"
-                        onClick={() => router.push(`/partidoDetalle/${alineacion.partido.id}`)}
+                        onClick={() => router.push(href(`/partidoDetalle/${alineacion.partido.id}`))}
                       >
                         <CardContent className="p-4">
                           <PartidoCard

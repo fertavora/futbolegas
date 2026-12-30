@@ -29,9 +29,11 @@ import {
 import { toast } from "sonner";
 import FilaCampoPartido from '@/components/FilaCampoPartido';
 import SelectorCampoPartido from '@/components/SelectorCampoPartido';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 export default function FichaProximoPartido({ cromo = 'pagina' }: { cromo?: 'pagina' | 'columna' }) {
   const router = useRouter();
+  const href = useHrefGrupo();
   // DIALOG QUITAR JUGADOR
   const [alineacionQuitar, setAlineacionQuitar] = useState<Alineacion | undefined>();
   const [isDialogQuitarJugadorPartidoOpen, setIsDialogQuitarJugadorPartidoOpen] = useState(false);
@@ -65,7 +67,7 @@ export default function FichaProximoPartido({ cromo = 'pagina' }: { cromo?: 'pag
   const handleOpenDialogAgregarJugadorPartido = () => setIsDialogAgregarJugadorPartidoOpen(true);
 
   const goToArmar = (partidoId: number) => {
-    router.push(`/armarEquipos/${partidoId}`);
+    router.push(href(`/armarEquipos/${partidoId}`));
   }
 
   const { listo: authResuelta, isAdmin } = useSesionCuenta();

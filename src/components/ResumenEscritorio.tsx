@@ -28,6 +28,7 @@ import {
 } from '@/lib/resumenEscritorio';
 import type { Partido } from '@/types/Partido';
 import type { PosicionItem } from '@/types/PosicionItem';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
@@ -86,6 +87,7 @@ function MarcadorFila({ goles1, goles2 }: { goles1: unknown; goles2: unknown }) 
 
 function ResumenContenido() {
   const { listo: sesionLista, isAdmin } = useSesionCuenta();
+  const href = useHrefGrupo();
   const [datos, setDatos] = useState<DatosResumen | null>(null);
   const [partidoDialogo, setPartidoDialogo] = useState<PartidoFila | null>(null);
   const [carga, setCarga] = useState(0);
@@ -157,7 +159,7 @@ function ResumenContenido() {
                     <h2>Clasificación</h2>
                   </CardTitle>
                   <Link
-                    href="/clasificacion"
+                    href={href('/clasificacion')}
                     data-testid="ver-clasificacion-completa"
                     className="text-sm font-medium text-primary underline-offset-2 hover:underline"
                   >
@@ -215,7 +217,7 @@ function ResumenContenido() {
                         return (
                           <li key={partido.id}>
                             <Link
-                              href={`/partidoDetalle/${partido.id}`}
+                              href={href(`/partidoDetalle/${partido.id}`)}
                               data-testid="fila-ultimo-partido"
                               data-fecha={partido.fecha}
                               data-partido-id={partido.id}
@@ -264,7 +266,7 @@ function ResumenContenido() {
                       })}
                     </ul>
                     <Link
-                      href="/partidos"
+                      href={href('/partidos')}
                       data-testid="ver-todos-partidos"
                       className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline"
                     >

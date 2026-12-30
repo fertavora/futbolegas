@@ -1,0 +1,17 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { hrefEnGrupo, slugDesdeRuta } from '@/lib/grupo';
+
+/** Slug de la URL `/g/[slug]`; si aún no está, el del grupo en contexto. */
+export function useSlugGrupo(): string | null {
+  const pathname = usePathname();
+  const slugContexto = useGrupoOpcional()?.grupo?.slug ?? null;
+  return slugDesdeRuta(pathname) ?? slugContexto;
+}
+
+export function useHrefGrupo() {
+  const slug = useSlugGrupo();
+  return (ruta: string) => hrefEnGrupo(slug, ruta);
+}

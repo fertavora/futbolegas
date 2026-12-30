@@ -18,11 +18,13 @@ import InscripcionPartido from "@/components/InscripcionPartido";
 import { useRouter } from 'next/navigation';
 import { useSesionCuenta } from '@/components/SesionCuenta';
 import FilaCampoPartido from '@/components/FilaCampoPartido';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 dayjs.locale(es);
 
 export default function PartidoDetalle({ params }: {params: Promise<{ id: string }>}) {
   const router = useRouter();
+  const href = useHrefGrupo();
   const [apiResponse, setApiResponse] = useState<SupabasePartidoAlineacionesResponse | null>(null);
   const [alineacionBlanco, setAlineacionBlanco] = useState<Alineacion[]>([]);
   const [alineacionNaranja, setAlineacionNaranja] = useState<Alineacion[]>([]);
@@ -73,7 +75,7 @@ export default function PartidoDetalle({ params }: {params: Promise<{ id: string
   }, [id]);
 
   const goToArmar = (partidoId: number) => {
-    router.push(`/armarEquipos/${partidoId}`);
+    router.push(href(`/armarEquipos/${partidoId}`));
   }
 
   useEffect(() => {

@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { SupabasePartidoResponse } from "@/types/SupabasePartidoResponse";
 import { PosicionItem } from "@/types/PosicionItem";
 import { useSesionCuenta } from "./SesionCuenta";
+import { useHrefGrupo } from "@/hooks/useHrefGrupo";
 import AvisoNotificaciones from "./AvisoNotificaciones";
 import PartidoCard from "./PartidoCard";
 import ProximoPartidoVacio from "./ProximoPartidoVacio";
@@ -110,6 +111,7 @@ const MEDALS = ['🥇', '🥈', '🥉'];
 export default function HomeMain() {
   const nowLocalISO: string = nowInLeagueTimezone();
   const { listo: sesionLista, perfil } = useSesionCuenta();
+  const href = useHrefGrupo();
   const [apiPartidos, setApiPartidos] = useState<SupabasePartidoResponse | null>(null);
   const [apiUltimoPartido, setApiUltimoPartido] = useState<SupabasePartidoResponse | null>(null);
   const [apiClasificacion, setApiClasificacion] = useState<PosicionItem[]>([]);
@@ -232,7 +234,7 @@ export default function HomeMain() {
             <Link
               data-testid="proximoPartidoDiv"
               data-partido-id={partidoProximo.id}
-              href="/proximoPartido"
+              href={href('/proximoPartido')}
               aria-busy={!terceraLista}
               className="flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-left text-foreground transition hover:border-primary/40 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-primary/30 dark:bg-primary/10"
             >
@@ -286,7 +288,7 @@ export default function HomeMain() {
       { loading ? (
         <SkeletonUltimoPartido />
       ) : partidosPasados.length > 0 ? (
-            <Link data-testid="ultimoPartidoDiv" href={`/partidoDetalle/${partidosPasados[0].id}`}>
+            <Link data-testid="ultimoPartidoDiv" href={href(`/partidoDetalle/${partidosPasados[0].id}`)}>
               <Card className="shadow-sm transition-shadow active:shadow-none">
                 <CardHeader className="pb-1">
                   <CardTitle className="text-center font-poppins text-base">Último Partido</CardTitle>
@@ -315,7 +317,7 @@ export default function HomeMain() {
       { loading ? (
         <SkeletonClasificacion />
       ) : apiClasificacion && (
-        <Link href="/clasificacion" data-testid="clasificacionDiv">
+        <Link href={href('/clasificacion')} data-testid="clasificacionDiv">
           <Card className="shadow-sm transition-shadow active:shadow-none">
             <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="flex items-center gap-2 font-poppins text-base">
