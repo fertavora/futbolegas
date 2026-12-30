@@ -667,6 +667,16 @@ CROSS JOIN LATERAL (
 WHERE t.nombre = '23/24'
 ON CONFLICT DO NOTHING;
 
+-- Hash del token de desarrollo de la encuesta. El texto en claro no se
+-- guarda: es el mismo que usa web/ en local si falta ENCUESTA_RPC_TOKEN.
+-- QA y producción no usan este seed; el hash lo carga DevOps.
+INSERT INTO private.encuesta_config (id, token_hash)
+VALUES (
+  1,
+  encode(extensions.digest(convert_to('futbolegas-encuesta-rpc-dev', 'UTF8'), 'sha256'), 'hex')
+)
+ON CONFLICT (id) DO UPDATE SET token_hash = excluded.token_hash;
+
 -- Verify data
 SELECT 'Temporadas:', COUNT(*) FROM temporadas;
 SELECT 'Equipos:', COUNT(*) FROM equipos;
