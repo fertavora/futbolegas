@@ -162,9 +162,9 @@ jobs:
           partial="${backup_dir}/.prod-pre-migration-${GITHUB_RUN_ID}.partial"
           rm -f -- "$partial"
           dump_log="$(mktemp)"
-          docker pull postgres:15
-          pg_dump_bin=/usr/lib/postgresql/15/bin/pg_dump
-          echo "pg_dump via the session pooler, postgres:15 image, format=custom."
+          docker pull postgres:17
+          pg_dump_bin=/usr/lib/postgresql/17/bin/pg_dump
+          echo "pg_dump via the session pooler, postgres:17 image, format=custom."
           echo "Host, user, and the dump file are not printed."
           export PGPASSWORD="$SUPABASE_DB_PASSWORD"
           set +e
@@ -178,7 +178,7 @@ jobs:
             -e HOME=/tmp \
             -v "${backup_dir}:/backup" \
             -w /backup \
-            postgres:15 \
+            postgres:17 \
               --host="$SUPABASE_DB_HOST" \
               --port="$SUPABASE_DB_PORT" \
               --username="$SUPABASE_DB_USER" \
