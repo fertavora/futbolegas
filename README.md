@@ -21,7 +21,7 @@ yarn install
 yarn dev
 ```
 
-Queda en http://localhost:6301. `Ver la demo` usa `NEXT_PUBLIC_DEMO_URL` (por defecto `http://localhost:6300/demo`). `Crear mi grupo` usa `NEXT_PUBLIC_APP_URL` (por defecto `http://localhost:6300`). Con `NEXT_PUBLIC_REGISTRO_CERRADO=true` esos CTA pasan a un único «Probar la demo». En la app, `/demo` entra con la cuenta de demostración del seed, que administra el grupo de ejemplo. El despliegue `demo.futbolegas.app` usa `NEXT_PUBLIC_DEMO_MODE=true`.
+Queda en http://localhost:6301. `Ver la demo` usa `NEXT_PUBLIC_DEMO_URL` (por defecto `http://localhost:6300/demo`). `Crear mi grupo` usa `NEXT_PUBLIC_APP_URL` (por defecto `http://localhost:6300`). Con `NEXT_PUBLIC_REGISTRO_CERRADO=true` esos CTA pasan a un único «Probar la demo». En la app, `/demo` entra con la cuenta de demostración del seed, que administra el grupo de ejemplo. El despliegue `demo.futbolegas.app` usa `NEXT_PUBLIC_DEMO_MODE=true`. Esa demo se construye sin `NEXT_PUBLIC_REGISTRO_CERRADO`; con `NEXT_PUBLIC_REGISTRO_CERRADO_EN_INICIO=true` la franja deja de ofrecer «Crear mi grupo real».
 
 ## Base de datos local y usuarios de prueba
 

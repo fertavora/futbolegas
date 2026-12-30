@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { Home, CalendarDays, Trophy, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { useSesionCuenta } from '@/components/SesionCuenta';
 import { hrefGrupo, rutaSinGrupo } from '@/lib/grupo';
 
 const TABS = [
@@ -15,9 +16,14 @@ const TABS = [
 
 export default function BottomNav() {
   const pathname = usePathname();
+  const { listo, session } = useSesionCuenta();
   const grupo = useGrupoOpcional();
   const slug = grupo?.grupo?.slug ?? null;
   const actual = rutaSinGrupo(pathname);
+
+  if (!listo || !session || !grupo?.listo || !slug) {
+    return null;
+  }
 
   if (
     pathname === '/superadmin'
@@ -26,13 +32,17 @@ export default function BottomNav() {
     || pathname === '/crear-grupo'
     || pathname === '/registro'
     || pathname === '/completar-perfil'
+    || pathname === '/acceso-jugadores'
     || pathname.startsWith('/unirme/')
   ) {
     return null;
   }
 
   return (
-    <nav className="sticky bottom-0 left-0 z-20 w-full border-t border-border bg-card/95 backdrop-blur-sm pb-safe lg:hidden">
+    <nav
+      data-testid="barraInferior"
+      className="sticky bottom-0 left-0 z-20 w-full border-t border-border bg-card/95 backdrop-blur-sm pb-safe lg:hidden"
+    >
       <div className="mx-auto flex max-w-md items-stretch justify-between px-1">
         {TABS.map(({ href, label, icon: Icon, testId }) => {
           const destino = slug ? hrefGrupo(slug, href) : href;

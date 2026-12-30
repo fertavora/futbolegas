@@ -40,6 +40,8 @@ test('con el registro cerrado el acceso muestra la tarjeta y no Google', async (
     await expect(page.getByTestId('botonContinuarGoogle'), 'Con el registro cerrado no hay botón de Google').toHaveCount(0);
     await expect(page.getByTestId('accesoPruebaForm'), 'En local y QA siguen las cuentas de prueba').toBeVisible();
     await expect(page.getByTestId('linkAccesoAdmin'), 'No hay enlace visible a /login').toHaveCount(0);
+    await expect(page.getByTestId('barraInferior'), 'Sin sesión no hay barra inferior').toHaveCount(0);
+    await expect(page.getByTestId('linkEntrar'), 'En la home cerrada no hace falta Entrar').toHaveCount(0);
   });
 });
 
