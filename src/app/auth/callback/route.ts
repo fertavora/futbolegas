@@ -4,6 +4,7 @@ import { accesoPruebaHabilitado } from '@/lib/accesoPrueba';
 import { createClient } from '@/lib/supabaseAuthServer';
 import { COOKIE_INVITACION, opcionesCookieInvitacion, tokenInvitacionValido } from '@/lib/invitacion';
 import { origenPublico } from '@/lib/origenPublico';
+import { destinoTrasRegistroCerrado, errorOauthRegistroCerrado } from '@/lib/registroCerrado';
 import { resolverVinculo } from '@/lib/resolverVinculo';
 
 export const dynamic = 'force-dynamic';
@@ -25,14 +26,32 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   let user = null;
 
+  const falloOauth = {
+    error: url.searchParams.get('error'),
+    error_code: url.searchParams.get('error_code'),
+    error_description: url.searchParams.get('error_description'),
+  };
+
   if (code) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (error || !data.user) {
+      const falloIntercambio = error
+        ? errorOauthRegistroCerrado({
+          error: error.code ?? error.name,
+          error_code: error.code,
+          error_description: error.message,
+        })
+        : false;
+      if (errorOauthRegistroCerrado(falloOauth) || falloIntercambio) {
+        return limpiarInvitacion(NextResponse.redirect(new URL(destinoTrasRegistroCerrado({ token, next }), origen)));
+      }
       const destino = new URL('/acceso-jugadores', origen);
       destino.searchParams.set('estado', 'error');
       return limpiarInvitacion(NextResponse.redirect(destino));
     }
     user = data.user;
+  } else if (errorOauthRegistroCerrado(falloOauth)) {
+    return limpiarInvitacion(NextResponse.redirect(new URL(destinoTrasRegistroCerrado({ token, next }), origen)));
   } else if (prueba) {
     const sesion = await supabase.auth.getUser();
     user = sesion.data.user;

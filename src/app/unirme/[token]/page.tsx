@@ -1,16 +1,20 @@
 import { createClient } from '@/lib/supabaseAuthServer';
 import { tokenInvitacionValido } from '@/lib/invitacion';
 import { accesoPruebaHabilitado } from '@/lib/accesoPrueba';
+import { QUERY_REGISTRO_CERRADO, registroCerradoVisible } from '@/lib/registroCerrado';
 import { UnirmeClient, type VistaUnirme } from './UnirmeClient';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Unirme({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<{ cerrado?: string }>;
 }) {
   const { token } = await params;
+  const consulta = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -48,6 +52,7 @@ export default async function Unirme({
       tieneFicha={tieneFicha}
       yaMiembro={yaMiembro}
       accesoPrueba={accesoPruebaHabilitado()}
+      registroCerrado={registroCerradoVisible(consulta[QUERY_REGISTRO_CERRADO])}
     />
   );
 }
