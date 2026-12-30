@@ -1,9 +1,9 @@
-# Push to develop: apply supabase/migrations to the QA database on the VPS.
-# The QA app itself is built by Vercel's Git integration from develop.
+# Push to develop: migrate the QA database on the VPS, then build and deploy
+# the QA web image. Never touches Vercel production or Supabase Cloud.
 # GitHub-hosted runner. SSH local forward to the VPS-local Postgres port,
 # then supabase db push --db-url against localhost.
 # Secrets come from the qa environment (and repository SSH secrets).
-name: QA migrations
+name: QA
 
 on:
   push:
@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 concurrency:
   group: qa-migrations
@@ -20,6 +21,11 @@ concurrency:
 defaults:
   run:
     shell: bash
+
+env:
+  QA_WEB_IMAGE: ghcr.io/fertavora/futbolegas-qa-web
+  QA_SUPABASE_URL: https://supabase-futbolegas-qa.fitsoluciones.net
+  QA_APP_URL: https://qa.futbolegas.app
 
 jobs:
   migrate:
@@ -56,3 +62,118 @@ jobs:
 
       - name: Apply QA migrations through the SSH tunnel
         run: bash .github/scripts/apply-vps-migrations.sh qa
+
+  build:
+    name: Build and push QA image
+    needs: migrate
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: qa
+    outputs:
+      image_sha: ${{ steps.meta.outputs.sha }}
+      image_digest: ${{ steps.image.outputs.digest }}
+    env:
+      HOBBY_SSH_HOST: ${{ secrets.HOBBY_SSH_HOST }}
+      HOBBY_SSH_USER: ${{ secrets.HOBBY_SSH_USER }}
+      HOBBY_SSH_KEY: ${{ secrets.HOBBY_SSH_KEY }}
+      HOBBY_SSH_KNOWN_HOSTS: ${{ secrets.HOBBY_SSH_KNOWN_HOSTS }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Require develop
+        run: |
+          set -euo pipefail
+          # shellcheck source=.github/scripts/prod-migration-lib.sh
+          source .github/scripts/prod-migration-lib.sh
+          require_develop
+
+      - name: Resolve image tag
+        id: meta
+        run: echo "sha=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Read QA anon key from the VPS
+        id: anon
+        run: |
+          set -euo pipefail
+          key="$(bash .github/scripts/read-qa-anon-key.sh)"
+          if [ -z "$key" ]; then
+            echo "QA anon key is empty. The value was not printed." >&2
+            exit 1
+          fi
+          echo "::add-mask::${key}"
+          echo "key=${key}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push
+        id: image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          tags: |
+            ${{ env.QA_WEB_IMAGE }}:qa
+            ${{ env.QA_WEB_IMAGE }}:sha-${{ steps.meta.outputs.sha }}
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=${{ env.QA_SUPABASE_URL }}
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ steps.anon.outputs.key }}
+            NEXT_PUBLIC_APP_URL=${{ env.QA_APP_URL }}
+            NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY=${{ secrets.QA_GOOGLE_MAPS_EMBED_KEY }}
+
+  deploy:
+    name: Deploy QA web on the VPS
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: qa
+    env:
+      HOBBY_SSH_HOST: ${{ secrets.HOBBY_SSH_HOST }}
+      HOBBY_SSH_USER: ${{ secrets.HOBBY_SSH_USER }}
+      HOBBY_SSH_KEY: ${{ secrets.HOBBY_SSH_KEY }}
+      HOBBY_SSH_KNOWN_HOSTS: ${{ secrets.HOBBY_SSH_KNOWN_HOSTS }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Require develop
+        run: |
+          set -euo pipefail
+          # shellcheck source=.github/scripts/prod-migration-lib.sh
+          source .github/scripts/prod-migration-lib.sh
+          require_develop
+
+      - name: Deploy over SSH and smoke-check
+        run: bash .github/scripts/deploy-qa-web.sh
+
+  prune-ghcr:
+    name: Prune old GHCR versions
+    needs: [build, deploy]
+    if: ${{ github.event_name != 'pull_request' && needs.build.result == 'success' && needs.deploy.result == 'success' }}
+    uses: ./.github/workflows/prune-ghcr.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      image_sha: ${{ needs.build.outputs.image_sha }}
+      image_digest: ${{ needs.build.outputs.image_digest }}

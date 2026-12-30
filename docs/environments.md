@@ -5,18 +5,44 @@ Futbolegas tiene cuatro entornos. El código entra por `develop` y sale a produc
 | Entorno | Rama / origen | App | Base de datos |
 | --- | --- | --- | --- |
 | Local | checkout del desarrollador | http://localhost:6300 | Supabase Docker (`yarn setup:test`) |
-| QA | `develop` | https://qa.futbolegas.app | Supabase self-hosted en el VPS, proyecto `futbolegas-qa`, API `https://supabase-futbolegas-qa.fitsoluciones.net`. Postgres solo en `127.0.0.1` del VPS |
+| QA | `develop` | https://qa.futbolegas.app (contenedor en el VPS, Caddy → `127.0.0.1:3210`) | Supabase self-hosted en el VPS, proyecto `futbolegas-qa`, API `https://supabase-futbolegas-qa.fitsoluciones.net`. Postgres solo en `127.0.0.1` del VPS |
 | Demo | `main` (mismo commit que producción) | https://demo.futbolegas.app | Supabase self-hosted en el VPS, proyecto `futbolegas-demo`, `~/apps/futbolegas-demo` |
 | Producción | `main` | https://inicio.futbolegas.app | Supabase Cloud |
 
-La web comercial sigue en https://www.futbolegas.app (proyecto Vercel `futbolegas-web`) y conserva su auto-deploy de Git. No forma parte del workflow de release.
+La web comercial sigue en https://www.futbolegas.app (proyecto Vercel `futbolegas-web`) y conserva su auto-deploy de Git, salvo `develop`. No forma parte del workflow de release.
+
+Vercel ya no sirve QA. Un push o un merge a `develop` no despliega Vercel de producción ni toca Supabase Cloud.
 
 ## Ramas
 
 - Los PR de trabajo apuntan a `develop`.
-- Cada push a `develop` aplica `supabase/migrations/` a la base de QA (`.github/workflows/qa-migrations.yml`). La app de QA la construye la integración Git de Vercel desde `develop` (entorno Preview apuntando a QA). El workflow no despliega Vercel.
+- Cada push a `develop`, o un **Run workflow** manual sobre `develop`, ejecuta `.github/workflows/qa-migrations.yml`: aplica `supabase/migrations/` a la base de QA, construye la imagen `ghcr.io/fertavora/futbolegas-qa-web`, la publica en GHCR y la arranca en el VPS (`~/apps/futbolegas-qa-web`, puerto `127.0.0.1:3210`).
 - `main` solo se actualiza con el PR de release. El merge dispara `.github/workflows/release.yml`.
 - Playwright y los tests de migraciones corren en `pull_request` y en pushes a ramas que no son `main` (`develop` incluido). No corren en `main`.
+
+## QA (`develop`)
+
+El workflow de QA, en orden:
+
+1. Túnel SSH a Postgres de QA y `supabase db push --db-url`. El mismo camino que antes. No arranca ni para el stack de Supabase.
+2. Lee solo `QA_SUPABASE_ANON_KEY` en el VPS (`~/apps/futbolegas-qa/.secrets.env`) por SSH y la enmascara. El resto de ese fichero (service role, JWT, password de Postgres) no sale del VPS. Construye el `Dockerfile` del repo con `NEXT_PUBLIC_SUPABASE_URL=https://supabase-futbolegas-qa.fitsoluciones.net`, esa anon key, `NEXT_PUBLIC_APP_URL=https://qa.futbolegas.app` y, si existe, el secret opcional `QA_GOOGLE_MAPS_EMBED_KEY`.
+3. Publica `ghcr.io/fertavora/futbolegas-qa-web` con los tags `qa` y `sha-<sha>` usando `GITHUB_TOKEN`. Después borra las versiones viejas del paquete y deja la que acaba de subir. Si no puede demostrar cuál se publicó, no borra nada.
+4. En el VPS usa un `DOCKER_CONFIG` temporal, `docker login ghcr.io`, `docker compose up -d --wait` y comprueba `curl` a `http://127.0.0.1:3210/` (200 o 307). El contenedor solo escucha en loopback, con límite de memoria de 300M. No ejecuta `docker system prune` ni `image prune`.
+
+En `vercel.json` y `web/vercel.json`, `git.deploymentEnabled.develop` está en `false`, así que ningún proyecto de Vercel construye `develop`. El deploy de `main` no cambia: `futbolegas-app` y `futbolegas-demo` siguen con `main: false` y el release de la CLI; `futbolegas-web` sigue publicando `main`.
+
+### Caddy (lo añade el owner, con sudo)
+
+Este repo no cambia el Caddyfile. El bloque de QA, en el mismo estilo que el de la API:
+
+```
+qa.futbolegas.app {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3210
+}
+```
+
+Si el resto de hosts de QA usan basic auth, hay que dejar fuera las rutas estáticas de la PWA (`/manifest.webmanifest`, `/sw.js`, iconos), igual que en el README.
 
 ## Release (`main`)
 
@@ -53,10 +79,16 @@ Ya existentes, se reutilizan (repositorio o environment `production`):
 - `HOBBY_SSH_KNOWN_HOSTS`
 - `VERCEL_TOKEN`
 
-Nuevos, environment `qa`:
+Ya existentes, environment `qa`:
 
 - `QA_DB_PORT`
 - `QA_DB_PASSWORD`
+
+Opcional, environment `qa`:
+
+- `QA_GOOGLE_MAPS_EMBED_KEY`
+
+La anon key de QA no es un secret de GitHub: el workflow lee solo `QA_SUPABASE_ANON_KEY` en el VPS.
 
 Nuevos, environment `production`:
 
@@ -70,11 +102,11 @@ Usuario y base de los stacks self-hosted: `postgres` / `postgres`. El puerto es 
 
 ## Pasos fuera del repo
 
-Los hace DevOps / Fernando; este cambio no crea la rama ni toca Vercel, secretos ni producción:
+Los hace DevOps / Fernando:
 
-1. Crear `develop` desde `main`.
-2. Retarget del PR #12 a `develop`.
-3. En Vercel, variables de Preview de la app hacia QA.
-4. Dominio `qa.futbolegas.app` para la rama `develop`.
+1. Añadir el bloque de Caddy de QA y recargar Caddy.
+2. DNS de `qa.futbolegas.app` hacia el VPS, si aún apunta a Vercel.
+3. Quitar el dominio `qa.futbolegas.app` del proyecto Vercel cuando Caddy ya responda.
+4. Crear `QA_GOOGLE_MAPS_EMBED_KEY` en el environment `qa` si el mapa de campos debe usar la clave de Embed.
 5. Protección de `develop` y de `main`.
-6. Crear los environments y secrets de la lista anterior **antes** del primer push a `develop` o del primer merge a `main` con este workflow.
+6. En GHCR, el paquete `futbolegas-qa-web` lo crea el primer push del workflow. El `GITHUB_TOKEN` del job tiene que poder escribir packages.

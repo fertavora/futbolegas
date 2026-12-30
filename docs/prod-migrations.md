@@ -125,12 +125,13 @@ docker run --rm --network host \
 ```json
 "git": {
   "deploymentEnabled": {
-    "main": false
+    "main": false,
+    "develop": false
   }
 }
 ```
 
-Una rama que no esté en esa lista sigue en `true`. Los previews y `develop` no se apagan: QA en qa.futbolegas.app lo construye la integración Git de Vercel desde `develop`.
+`develop` también está en `false`: Vercel no construye QA. QA lo sirve el contenedor del VPS detrás de Caddy ([environments.md](environments.md)). Una rama que no esté en esa lista sigue en `true` (previews de PR).
 
 El release no usa deploy hook. El job `deploy` usa Node 26 y Vercel CLI 69.10.0, alineados con el Node 26.x de los proyectos. Tras migrar producción y demo, ejecuta para cada proyecto:
 

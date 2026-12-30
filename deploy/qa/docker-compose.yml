@@ -1,0 +1,35 @@
+# QA web on the VPS. The workflow copies this file to ~/apps/futbolegas-qa-web/.
+# Published only on loopback. Caddy terminates TLS for qa.futbolegas.app.
+services:
+  web:
+    image: ghcr.io/fertavora/futbolegas-qa-web:${QA_WEB_TAG:-qa}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3210:3000"
+    mem_limit: 300m
+    environment:
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      NODE_ENV: production
+      APP_PUBLIC_URL: https://qa.futbolegas.app
+      NEXT_PUBLIC_APP_URL: https://qa.futbolegas.app
+    env_file:
+      - .runtime.env
+    networks:
+      - hobby
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/').then(r=>process.exit(r.status===200||r.status===307?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 25s
+
+networks:
+  hobby:
+    external: true
