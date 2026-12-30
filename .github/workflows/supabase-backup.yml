@@ -44,9 +44,9 @@ jobs:
           if [ "$missing" -ne 0 ]; then
             exit 1
           fi
-          docker pull postgres:15
+          docker pull postgres:17
           docker run --rm --network host \
-            --entrypoint /usr/lib/postgresql/15/bin/pg_dump \
+            --entrypoint /usr/lib/postgresql/17/bin/pg_dump \
             --user "$(id -u):$(id -g)" \
             -e PGPASSWORD \
             -e PGSSLMODE=require \
@@ -55,7 +55,7 @@ jobs:
             -e HOME=/tmp \
             -v "$PWD:/backup" \
             -w /backup \
-            postgres:15 \
+            postgres:17 \
               --host="$SUPABASE_DB_HOST" \
               --port="$SUPABASE_DB_PORT" \
               --username="$SUPABASE_DB_USER" \
