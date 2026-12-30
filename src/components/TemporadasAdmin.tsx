@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import {
   nombreTemporadaPorDefecto,
+  rangoFechasTemporada,
   temporadaEstaActiva,
   type TemporadaGrupo,
 } from '@/lib/temporadas';
@@ -175,71 +176,81 @@ export default function TemporadasAdmin() {
       ) : null}
 
       <ul className="space-y-2" data-testid="listaTemporadasAdmin">
-        {temporadas.map((temporada) => {
-          const activa = temporadaEstaActiva(temporada);
-          return (
-            <li
-              key={temporada.id}
-              data-testid={`temporadaAdmin-${temporada.id}`}
-              className="space-y-2 rounded-xl border border-border bg-card p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span data-testid={`nombreTemporada-${temporada.id}`} className="text-sm font-medium">
-                  {temporada.nombre}
-                </span>
-                <Badge
-                  data-testid={`badgeTemporada-${temporada.id}`}
-                  variant={activa ? 'default' : 'secondary'}
-                >
-                  {activa ? 'Activa' : 'Cerrada'}
-                </Badge>
-              </div>
-              {editandoId === temporada.id ? (
-                <div className="flex gap-2">
-                  <Input
-                    data-testid={`inputRenombrarTemporada-${temporada.id}`}
-                    value={nombreEdicion}
-                    onChange={(event) => setNombreEdicion(event.target.value)}
-                  />
-                  <Button
-                    type="button"
-                    data-testid={`guardarNombreTemporada-${temporada.id}`}
-                    disabled={guardando}
-                    onClick={() => void renombrar(temporada.id)}
+        {[...temporadas]
+          .sort((a, b) => Number(temporadaEstaActiva(b)) - Number(temporadaEstaActiva(a)))
+          .map((temporada) => {
+            const activa = temporadaEstaActiva(temporada);
+            return (
+              <li
+                key={temporada.id}
+                data-testid={`temporadaAdmin-${temporada.id}`}
+                className="space-y-2 rounded-xl border border-border bg-card p-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span data-testid={`nombreTemporada-${temporada.id}`} className="text-sm font-medium">
+                      {temporada.nombre}
+                    </span>
+                    <p
+                      data-testid={`fechasTemporada-${temporada.id}`}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {rangoFechasTemporada(temporada)}
+                    </p>
+                  </div>
+                  <Badge
+                    data-testid={`badgeTemporada-${temporada.id}`}
+                    variant={activa ? 'default' : 'secondary'}
                   >
-                    Guardar
-                  </Button>
+                    {activa ? 'Activa' : 'Cerrada'}
+                  </Badge>
                 </div>
-              ) : (
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid={`renombrarTemporada-${temporada.id}`}
-                    onClick={() => {
-                      setEditandoId(temporada.id);
-                      setNombreEdicion(temporada.nombre);
-                    }}
-                  >
-                    Renombrar
-                  </Button>
-                  {activa ? (
+                {editandoId === temporada.id ? (
+                  <div className="flex gap-2">
+                    <Input
+                      data-testid={`inputRenombrarTemporada-${temporada.id}`}
+                      value={nombreEdicion}
+                      onChange={(event) => setNombreEdicion(event.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      data-testid={`guardarNombreTemporada-${temporada.id}`}
+                      disabled={guardando}
+                      onClick={() => void renombrar(temporada.id)}
+                    >
+                      Guardar
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      data-testid={`cerrarTemporada-${temporada.id}`}
-                      onClick={() => setConfirmacion({ tipo: 'cerrar', temporada })}
+                      data-testid={`renombrarTemporada-${temporada.id}`}
+                      onClick={() => {
+                        setEditandoId(temporada.id);
+                        setNombreEdicion(temporada.nombre);
+                      }}
                     >
-                      Cerrar
+                      Renombrar
                     </Button>
-                  ) : null}
-                </div>
-              )}
-            </li>
-          );
-        })}
+                    {activa ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        data-testid={`cerrarTemporada-${temporada.id}`}
+                        onClick={() => setConfirmacion({ tipo: 'cerrar', temporada })}
+                      >
+                        Cerrar
+                      </Button>
+                    ) : null}
+                  </div>
+                )}
+              </li>
+            );
+          })}
       </ul>
 
       <div className="space-y-2 rounded-xl border border-border bg-card p-4">

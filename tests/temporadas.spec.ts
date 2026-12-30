@@ -52,8 +52,18 @@ test('el admin gestiona temporadas desde Administración', async ({ page }) => {
   await test.step('la temporada inicial está activa y el alta sugiere el nombre por defecto', async () => {
     await expect(temporadas.lista.locator('[data-testid^="badgeTemporada-"]'), 'Hay un badge de estado').toHaveCount(1);
     await expect(temporadas.lista.locator('[data-testid^="badgeTemporada-"]'), 'La temporada inicial está activa').toHaveText('Activa');
+    await expect(temporadas.lista.locator('[data-testid^="fechasTemporada-"]'), 'La activa muestra solo la fecha de inicio').toHaveText(/^Desde el \d{2}\/\d{2}\/\d{4}$/);
     await expect(temporadas.nombreNueva, 'El formulario sugiere el nombre por defecto').toHaveValue(nombreTemporadaPorDefecto());
     await expect(page.locator('[data-testid^="cerrarTemporada-"]'), 'La temporada activa se puede cerrar').toHaveCount(1);
+
+    const listado = await page.request.get('/api/admin/temporadas', {
+      headers: { 'x-grupo-slug': slug },
+    });
+    expect(listado.ok(), 'La API de admin lista las temporadas').toBeTruthy();
+    const payload = await listado.json() as { data?: { fecha_inicio?: unknown; fecha_fin?: unknown }[] };
+    const fila = payload.data?.[0];
+    expect(typeof fila?.fecha_inicio, 'La API ya devuelve fecha_inicio').toBe('string');
+    expect(fila?.fecha_fin == null || typeof fila.fecha_fin === 'string', 'La API ya devuelve fecha_fin').toBeTruthy();
   });
 
   await test.step('renombrar actualiza el nombre creado en el test', async () => {
@@ -72,6 +82,9 @@ test('el admin gestiona temporadas desde Administración', async ({ page }) => {
     await expect(temporadas.lista.getByText(siguiente), 'La temporada nueva aparece').toBeVisible();
     await expect(temporadas.lista.locator('[data-testid^="badgeTemporada-"]').filter({ hasText: 'Activa' }), 'Solo queda una temporada activa').toHaveCount(1);
     await expect(temporadas.lista.locator('[data-testid^="badgeTemporada-"]').filter({ hasText: 'Cerrada' }), 'La anterior queda cerrada').toHaveCount(1);
+    await expect(temporadas.lista.locator('[data-testid^="badgeTemporada-"]').first(), 'La activa aparece la primera').toHaveText('Activa');
+    await expect(temporadas.lista.locator('li').first().locator('[data-testid^="fechasTemporada-"]'), 'La activa muestra Desde el y la fecha de inicio').toHaveText(/^Desde el \d{2}\/\d{2}\/\d{4}$/);
+    await expect(temporadas.lista.locator('li').nth(1).locator('[data-testid^="fechasTemporada-"]'), 'La cerrada muestra el rango de fechas').toHaveText(/^\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/);
     await expect(page.locator('[data-testid^="cerrarTemporada-"]'), 'Solo la activa muestra Cerrar').toHaveCount(1);
   });
 
@@ -107,6 +120,8 @@ test('el admin gestiona temporadas desde Administración', async ({ page }) => {
     await expect(temporadas.abrirAviso, 'El aviso ofrece abrir temporada').toBeVisible();
     await expect(page.locator('[data-testid^="cerrarTemporada-"]'), 'Las cerradas no muestran Cerrar').toHaveCount(0);
     await expect(temporadas.lista.locator('[data-testid^="badgeTemporada-"]').filter({ hasText: 'Cerrada' }), 'Todas las temporadas quedan cerradas').toHaveCount(2);
+    await expect(temporadas.lista.locator('[data-testid^="fechasTemporada-"]').nth(0), 'La primera cerrada muestra el rango').toHaveText(/^\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/);
+    await expect(temporadas.lista.locator('[data-testid^="fechasTemporada-"]').nth(1), 'La segunda cerrada muestra el rango').toHaveText(/^\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/);
   });
 
   await test.step('el grupo de la prueba se archiva al terminar', async () => {
