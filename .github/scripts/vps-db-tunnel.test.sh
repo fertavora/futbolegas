@@ -17,7 +17,6 @@ bash -n "$script"
 bash -n "$apply"
 bash -n "$reset"
 bash -n "$deploy"
-bash -n "${root}/.github/scripts/qa-anon-key.sh"
 bash -n "${root}/.github/scripts/read-qa-anon-key.sh"
 bash -n "${root}/.github/scripts/deploy-qa-web.sh"
 
@@ -71,12 +70,22 @@ if ! grep -q -- '--prebuilt --prod' "$deploy"; then
   fail "Vercel helper does not deploy --prebuilt --prod"
 fi
 
-anon_file="$(mktemp)"
-printf '%s\n' 'ANON_KEY=qa-anon-test-value' 'OTHER=1' >"$anon_file"
-parsed="$(bash "${root}/.github/scripts/qa-anon-key.sh" --from-file "$anon_file")"
-rm -f "$anon_file"
-if [ "$parsed" != 'qa-anon-test-value' ]; then
-  fail "qa anon key parser did not read ANON_KEY"
+read_anon="${root}/.github/scripts/read-qa-anon-key.sh"
+if [ -f "${root}/.github/scripts/qa-anon-key.sh" ]; then
+  fail "qa-anon-key.sh still copies or parses the whole dotenv file"
+fi
+if grep -q 'cat .*secrets.env\|cat .*secrets\.env' "$read_anon"; then
+  fail "read-qa-anon-key.sh still copies the whole secrets file"
+fi
+if ! grep -q "QA_SUPABASE_ANON_KEY" "$read_anon"; then
+  fail "read-qa-anon-key.sh does not look up QA_SUPABASE_ANON_KEY"
+fi
+if ! grep -q "sed -n 's/^QA_SUPABASE_ANON_KEY=//p'" "$read_anon"; then
+  fail "read-qa-anon-key.sh does not extract the anon key on the VPS"
+fi
+stripped="$(bash "$read_anon" --strip "$(printf '"qa-anon-test-value"\r')")"
+if [ "$stripped" != 'qa-anon-test-value' ]; then
+  fail "read-qa-anon-key.sh did not strip quotes and CR"
 fi
 
 echo "vps-db-tunnel tests ok"

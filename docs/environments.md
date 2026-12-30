@@ -25,7 +25,7 @@ Vercel ya no sirve QA. Un push o un merge a `develop` no despliega Vercel de pro
 El workflow de QA, en orden:
 
 1. Túnel SSH a Postgres de QA y `supabase db push --db-url`. El mismo camino que antes. No arranca ni para el stack de Supabase.
-2. Lee la anon key de QA en el VPS (`~/apps/futbolegas-qa/.secrets.env`) y la enmascara. Construye el `Dockerfile` del repo con `NEXT_PUBLIC_SUPABASE_URL=https://supabase-futbolegas-qa.fitsoluciones.net`, esa anon key, `NEXT_PUBLIC_APP_URL=https://qa.futbolegas.app` y, si existe, el secret opcional `QA_GOOGLE_MAPS_EMBED_KEY`.
+2. Lee solo `QA_SUPABASE_ANON_KEY` en el VPS (`~/apps/futbolegas-qa/.secrets.env`) por SSH y la enmascara. El resto de ese fichero (service role, JWT, password de Postgres) no sale del VPS. Construye el `Dockerfile` del repo con `NEXT_PUBLIC_SUPABASE_URL=https://supabase-futbolegas-qa.fitsoluciones.net`, esa anon key, `NEXT_PUBLIC_APP_URL=https://qa.futbolegas.app` y, si existe, el secret opcional `QA_GOOGLE_MAPS_EMBED_KEY`.
 3. Publica `ghcr.io/fertavora/futbolegas-qa-web` con los tags `qa` y `sha-<sha>` usando `GITHUB_TOKEN`. Después borra las versiones viejas del paquete y deja la que acaba de subir. Si no puede demostrar cuál se publicó, no borra nada.
 4. En el VPS usa un `DOCKER_CONFIG` temporal, `docker login ghcr.io`, `docker compose up -d --wait` y comprueba `curl` a `http://127.0.0.1:3210/` (200 o 307). El contenedor solo escucha en loopback, con límite de memoria de 300M. No ejecuta `docker system prune` ni `image prune`.
 
@@ -88,7 +88,7 @@ Opcional, environment `qa`:
 
 - `QA_GOOGLE_MAPS_EMBED_KEY`
 
-La anon key de QA no es un secret de GitHub: el workflow la lee en el VPS.
+La anon key de QA no es un secret de GitHub: el workflow lee solo `QA_SUPABASE_ANON_KEY` en el VPS.
 
 Nuevos, environment `production`:
 
