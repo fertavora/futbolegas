@@ -1,6 +1,7 @@
 -- El envío de la encuesta solo lo llama el route handler con la service role.
--- anon no puede invocar el RPC ni elegir el hash de IP. El tope horario
--- se serializa por hash con un advisory lock de transacción.
+-- anon no puede invocar el RPC ni elegir el hash de IP. El tope es 3 envíos
+-- por hash en 24 horas, serializado con un advisory lock de transacción.
+-- Un email ya guardado no inserta otra fila: la función devuelve null.
 
 CREATE OR REPLACE FUNCTION public.enviar_encuesta_respuesta(
   p_frecuencia text,
@@ -47,9 +48,9 @@ BEGIN
   SELECT count(*)::integer INTO v_recientes
   FROM public.encuesta_respuestas
   WHERE ip_hash = p_ip_hash
-    AND created_at > now() - interval '1 hour';
+    AND created_at > now() - interval '24 hours';
 
-  IF v_recientes >= 5 THEN
+  IF v_recientes >= 3 THEN
     RAISE EXCEPTION 'limite de envios' USING ERRCODE = 'P0001';
   END IF;
 
@@ -85,6 +86,12 @@ BEGIN
     END IF;
   ELSE
     v_consent := false;
+  END IF;
+
+  IF v_email IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.encuesta_respuestas e WHERE lower(e.email) = v_email
+  ) THEN
+    RETURN NULL;
   END IF;
 
   IF p_rol = 'juego' THEN
@@ -128,6 +135,9 @@ BEGIN
   END IF;
 
   RETURN v_id;
+EXCEPTION
+  WHEN unique_violation THEN
+    RETURN NULL;
 END;
 $$;
 
@@ -141,3 +151,27 @@ REVOKE ALL ON FUNCTION public.enviar_encuesta_respuesta(
 GRANT EXECUTE ON FUNCTION public.enviar_encuesta_respuesta(
   text, text, text, text[], text, text[], text, text, text, text, text, text, text, text, text, boolean, text
 ) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.encuesta_limite_alcanzado(p_ip_hash text)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF p_ip_hash IS NULL OR p_ip_hash !~ '^[a-f0-9]{64}$' THEN
+    RAISE EXCEPTION 'hash de IP no válido' USING ERRCODE = '22023';
+  END IF;
+  RETURN (
+    SELECT count(*) >= 3
+    FROM public.encuesta_respuestas
+    WHERE ip_hash = p_ip_hash
+      AND created_at > now() - interval '24 hours'
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.encuesta_limite_alcanzado(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.encuesta_limite_alcanzado(text) FROM anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.encuesta_limite_alcanzado(text) TO service_role;

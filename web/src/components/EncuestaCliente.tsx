@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TurnstileWidget } from '@/components/TurnstileWidget';
 import {
   FRECUENCIAS,
@@ -34,6 +34,36 @@ const OPCION =
 const CAMPO =
   'w-full rounded-[12px] border border-[#D4D4D8] bg-white px-3 py-3 text-base text-tinta';
 
+const CLAVE_PROGRESO = 'futbolegas-encuesta-progreso';
+const AVISO_LIMITE =
+  'Desde esta conexión ya se ha respondido varias veces hoy. Si compartís wifi, prueba con los datos del móvil';
+
+type ProgresoGuardado = {
+  fase: 'preguntas';
+  indice: number;
+  respuestas: RespuestasEncuesta;
+};
+
+function leerProgreso(): ProgresoGuardado | null {
+  try {
+    const bruto = sessionStorage.getItem(CLAVE_PROGRESO);
+    if (!bruto) return null;
+    const dato = JSON.parse(bruto) as ProgresoGuardado;
+    if (dato?.fase !== 'preguntas' || typeof dato.indice !== 'number' || !dato.respuestas) return null;
+    return dato;
+  } catch {
+    return null;
+  }
+}
+
+function borrarProgreso() {
+  try {
+    sessionStorage.removeItem(CLAVE_PROGRESO);
+  } catch {
+    // El almacenamiento puede estar bloqueado; el envío no depende de él.
+  }
+}
+
 function toggle<T extends string>(lista: T[], id: T): T[] {
   return lista.includes(id) ? lista.filter((item) => item !== id) : [...lista, id];
 }
@@ -45,9 +75,10 @@ export function EncuestaCliente({
   urlDemo: string;
   turnstileSiteKey: string;
 }) {
-  const [fase, setFase] = useState<'portada' | 'preguntas' | 'gracias'>('portada');
+  const [fase, setFase] = useState<'portada' | 'preguntas' | 'gracias' | 'limite'>('portada');
   const [indice, setIndice] = useState(0);
   const [respuestas, setRespuestas] = useState<RespuestasEncuesta>(RESPUESTAS_VACIAS);
+  const [comprobando, setComprobando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [avisoCopia, setAvisoCopia] = useState(false);
@@ -55,6 +86,23 @@ export function EncuestaCliente({
   const [turnstileReset, setTurnstileReset] = useState(0);
   const enviandoRef = useRef(false);
   const avanceTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    const guardado = leerProgreso();
+    if (!guardado) return;
+    setRespuestas({ ...RESPUESTAS_VACIAS, ...guardado.respuestas });
+    setIndice(guardado.indice);
+    setFase('preguntas');
+  }, []);
+
+  useEffect(() => {
+    if (fase !== 'preguntas') return;
+    try {
+      sessionStorage.setItem(CLAVE_PROGRESO, JSON.stringify({ fase, indice, respuestas }));
+    } catch {
+      // Sin almacenamiento se puede seguir; solo se pierde el reintento tras recargar.
+    }
+  }, [fase, indice, respuestas]);
 
   const pasos = useMemo(() => pasosDe(respuestas.rol), [respuestas.rol]);
   const paso = pasos[indice] ?? 'frecuencia';
@@ -99,6 +147,7 @@ export function EncuestaCliente({
         setTurnstileReset((n) => n + 1);
         return;
       }
+      borrarProgreso();
       setFase('gracias');
     } catch {
       setError('No se pudo enviar la encuesta');
@@ -136,6 +185,24 @@ export function EncuestaCliente({
     }
   };
 
+  const empezar = async () => {
+    setComprobando(true);
+    setError(null);
+    try {
+      const respuesta = await fetch('/api/encuesta', { cache: 'no-store' });
+      const json = await respuesta.json().catch(() => ({})) as { bloqueado?: boolean };
+      if (respuesta.ok && json.bloqueado) {
+        setFase('limite');
+        return;
+      }
+      setFase('preguntas');
+    } catch {
+      setFase('preguntas');
+    } finally {
+      setComprobando(false);
+    }
+  };
+
   const compartir = async () => {
     const url = `${window.location.origin}/encuesta`;
     const texto = `Encuesta de Futbolegas (2 minutos): ${url}`;
@@ -169,10 +236,25 @@ export function EncuestaCliente({
             type="button"
             data-testid="botonEmpezarEncuesta"
             className={`${BOTON} bg-[#125C30] text-white`}
-            onClick={() => setFase('preguntas')}
+            disabled={comprobando}
+            onClick={() => void empezar()}
           >
-            Empezar
+            {comprobando ? 'Comprobando…' : 'Empezar'}
           </button>
+        </main>
+      </div>
+    );
+  }
+
+  if (fase === 'limite') {
+    return (
+      <div className="flex min-h-screen flex-col bg-[#F6F5F1] text-tinta">
+        <header className="bg-verde-oscuro px-4 py-4 text-white">
+          <p className="font-poppins text-base font-bold uppercase tracking-wide">Futbolegas</p>
+        </header>
+        <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 py-8">
+          <h1 data-testid="tituloLimiteEncuesta" className="text-3xl leading-tight">Encuesta</h1>
+          <p data-testid="avisoLimiteEncuesta" className="text-base leading-relaxed">{AVISO_LIMITE}</p>
         </main>
       </div>
     );
@@ -543,6 +625,9 @@ function Pregunta({
           onChange={(event) => setRespuestas((prev) => ({ ...prev, email: event.target.value }))}
         />
       </label>
+      <p data-testid="avisoEmailRepetido" className="text-base text-secundario">
+        Si ya respondiste con este email, nos quedamos con tu primera respuesta
+      </p>
       {respuestas.email.trim() ? (
         <label className="flex items-start gap-3 text-base">
           <input

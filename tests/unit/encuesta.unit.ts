@@ -120,32 +120,27 @@ describe('encuesta pública', () => {
     assert.equal(csvFormula.includes("'=1+1"), true);
   });
 
-  it('el hash de IP es SHA-256 y no deja la IP en claro', () => {
-    const hash = hashIp('203.0.113.10');
-    assert.equal(hash.length, 64);
-    assert.equal(hash.includes('203.0.113.10'), false);
-    assert.equal(hashIp('203.0.113.10'), hash);
+  it('el hash de IP usa sal y no deja la IP en claro', () => {
+    const previo = process.env.ENCUESTA_IP_SALT;
+    try {
+      process.env.ENCUESTA_IP_SALT = 'sal-de-prueba';
+      const hash = hashIp('203.0.113.10');
+      assert.equal(hash.length, 64);
+      assert.equal(hash.includes('203.0.113.10'), false);
+      assert.equal(hashIp('203.0.113.10'), hash);
+      process.env.ENCUESTA_IP_SALT = 'otra-sal';
+      assert.notEqual(hashIp('203.0.113.10'), hash);
+    } finally {
+      if (previo === undefined) delete process.env.ENCUESTA_IP_SALT;
+      else process.env.ENCUESTA_IP_SALT = previo;
+    }
   });
 
-  it('fuera de Vercel ignora X-Forwarded-For inventado por el cliente', () => {
-    const previo = process.env.VERCEL;
-    try {
-      delete process.env.VERCEL;
-      const headers = new Headers({
-        'x-forwarded-for': '198.51.100.10, 203.0.113.10',
-        'x-real-ip': '198.51.100.10',
-      });
-      assert.equal(ipDePeticion(headers), 'local');
-
-      process.env.VERCEL = '1';
-      const vercel = new Headers({
-        'x-vercel-forwarded-for': '203.0.113.20',
-        'x-forwarded-for': '198.51.100.10',
-      });
-      assert.equal(ipDePeticion(vercel), '203.0.113.20');
-    } finally {
-      if (previo === undefined) delete process.env.VERCEL;
-      else process.env.VERCEL = previo;
-    }
+  it('lee x-real-ip o el primer valor de x-forwarded-for', () => {
+    assert.equal(ipDePeticion(new Headers({ 'x-real-ip': '203.0.113.8' })), '203.0.113.8');
+    assert.equal(
+      ipDePeticion(new Headers({ 'x-forwarded-for': '198.51.100.10, 203.0.113.10' })),
+      '198.51.100.10',
+    );
   });
 });

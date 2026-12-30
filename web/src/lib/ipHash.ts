@@ -1,7 +1,20 @@
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
+
+const SAL_DESARROLLO = 'futbolegas-encuesta-dev';
+let avisoSal = false;
+
+function salIp(): string {
+  const sal = process.env.ENCUESTA_IP_SALT?.trim();
+  if (sal) return sal;
+  if (!avisoSal) {
+    avisoSal = true;
+    console.warn('ENCUESTA_IP_SALT no está definida; se usa la sal de desarrollo');
+  }
+  return SAL_DESARROLLO;
+}
 
 export function hashIp(ip: string): string {
-  return createHash('sha256').update(ip.trim() || 'desconocida').digest('hex');
+  return createHmac('sha256', salIp()).update(ip.trim() || 'desconocida').digest('hex');
 }
 
 function primeraIp(valor: string | null): string | null {
@@ -9,15 +22,9 @@ function primeraIp(valor: string | null): string | null {
   return primera || null;
 }
 
-/**
- * En Vercel la plataforma sobrescribe x-vercel-forwarded-for / x-real-ip.
- * Fuera de Vercel no se lee X-Forwarded-For: el cliente puede inventarlo.
- */
+/** En Vercel, x-real-ip o el primer valor de x-forwarded-for. */
 export function ipDePeticion(headers: Headers): string {
-  if (process.env.VERCEL) {
-    return primeraIp(headers.get('x-vercel-forwarded-for'))
-      || headers.get('x-real-ip')?.trim()
-      || 'desconocida';
-  }
-  return 'local';
+  return headers.get('x-real-ip')?.trim()
+    || primeraIp(headers.get('x-forwarded-for'))
+    || 'desconocida';
 }

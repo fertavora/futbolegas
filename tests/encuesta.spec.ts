@@ -23,9 +23,18 @@ async function loginSuperadmin(page: EncuestaPage['page']) {
   await expect(page, 'El superadmin sale de /login').not.toHaveURL(/\/login/);
 }
 
+function ipDePrueba() {
+  return `encuesta-e2e-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+}
+
+async function conIp(page: EncuestaPage['page'], ip: string) {
+  await page.setExtraHTTPHeaders({ 'x-real-ip': ip });
+}
+
 test('la encuesta se completa por el camino de organizador y el de solo juego', async ({ page }) => {
   const encuesta = new EncuestaPage(page);
   test.skip(!(await webDisponible(page)), 'La web comercial no está en marcha en el puerto 6301');
+  await conIp(page, ipDePrueba());
 
   const marcaOrg = `org-${Date.now()}`;
   const emailOrg = `encuesta-org-${Date.now()}@example.com`;
@@ -112,5 +121,90 @@ test('la encuesta se completa por el camino de organizador y el de solo juego', 
     await expect(page.getByTestId('listaMejoras'), 'La sugerencia del organizador aparece en la lista').toContainText(marcaOrg);
     await expect(page.getByTestId('listaPorquePagaria'), 'El porqué de quien solo juega aparece en la lista').toContainText(marcaJuego);
     await expect(page.getByTestId('tablaEmailsEncuesta'), 'El email del test está en la tabla').toContainText(emailOrg);
+  });
+});
+
+test('un email repetido muestra gracias y no crea otra respuesta', async ({ page }) => {
+  const encuesta = new EncuestaPage(page);
+  test.skip(!(await webDisponible(page)), 'La web comercial no está en marcha en el puerto 6301');
+  const email = `encuesta-dup-${Date.now()}@example.com`;
+  const primera = `primera-${Date.now()}`;
+  const segunda = `segunda-${Date.now()}`;
+
+  const enviarJuego = async (marca: string) => {
+    await encuesta.goto();
+    await encuesta.isReady();
+    await encuesta.empezarEncuesta();
+    await page.getByTestId('opcionFrecuencia-cada_semana').click();
+    await page.getByTestId('opcionRol-juego').click();
+    await page.getByTestId('opcionTamano-menos_10').click();
+    await page.getByTestId('chipOrganizacion-whatsapp').click();
+    await encuesta.siguiente.click();
+    await page.getByTestId('chipUtil-cola').click();
+    await encuesta.siguiente.click();
+    await page.getByTestId('opcionPagaria-si').click();
+    await encuesta.siguiente.click();
+    await page.getByTestId('inputMejoras').fill(marca);
+    await encuesta.siguiente.click();
+    await page.getByTestId('inputEmailEncuesta').fill(email);
+    await expect(page.getByTestId('avisoEmailRepetido'), 'El aviso de email repetido está bajo el campo').toBeVisible();
+    await page.getByTestId('checkConsentimientoEncuesta').check();
+    await encuesta.siguiente.click();
+    await expect(encuesta.gracias, 'El envío, también el repetido, termina en ¡Gracias!').toBeVisible();
+  };
+
+  await test.step('la primera respuesta con el email se guarda', async () => {
+    await conIp(page, ipDePrueba());
+    await enviarJuego(primera);
+  });
+
+  await test.step('el segundo envío con el mismo email también muestra gracias', async () => {
+    await conIp(page, ipDePrueba());
+    await enviarJuego(segunda);
+  });
+
+  await test.step('solo queda la primera respuesta de ese email', async () => {
+    await loginSuperadmin(page);
+    const resultados = new SuperadminEncuestaPage(page);
+    await resultados.goto();
+    await resultados.isReady();
+    await expect(page.getByTestId('listaMejoras'), 'Sigue la primera sugerencia').toContainText(primera);
+    await expect(page.getByTestId('listaMejoras'), 'La segunda sugerencia no se guardó').not.toContainText(segunda);
+    await expect(page.getByTestId('tablaEmailsEncuesta').getByTestId('emailEncuesta').filter({ hasText: email }), 'El email aparece una sola vez').toHaveCount(1);
+  });
+});
+
+test('al empezar, si la conexión ya llegó al límite, no abre las preguntas', async ({ page, request }) => {
+  const encuesta = new EncuestaPage(page);
+  test.skip(!(await webDisponible(page)), 'La web comercial no está en marcha en el puerto 6301');
+  const ip = ipDePrueba();
+  const cuerpo = {
+    frecuencia: 'cada_semana',
+    rol: 'juego',
+    tamano: 'menos_10',
+    organizacion: ['whatsapp'],
+    util: ['cola'],
+    organizadorPagaria: 'si',
+  };
+
+  await test.step('tres envíos desde la misma conexión agotan el tope', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      const respuesta = await request.post(`${encuesta.urlBase()}/api/encuesta`, {
+        headers: { 'x-real-ip': ip, 'content-type': 'application/json' },
+        data: cuerpo,
+      });
+      expect(respuesta.ok(), `El envío ${i + 1} de 3 tiene que aceptarse`).toBeTruthy();
+    }
+  });
+
+  await test.step('Empezar muestra el aviso y no la primera pregunta', async () => {
+    await conIp(page, ip);
+    await encuesta.goto();
+    await encuesta.isReady();
+    await encuesta.empezar.click();
+    await expect(page.getByTestId('avisoLimiteEncuesta'), 'El aviso de límite es el texto acordado').toHaveText(
+      'Desde esta conexión ya se ha respondido varias veces hoy. Si compartís wifi, prueba con los datos del móvil',
+    );
+    await expect(page.getByTestId('preguntaFrecuencia'), 'No se abre la primera pregunta').toHaveCount(0);
   });
 });

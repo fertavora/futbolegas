@@ -55,11 +55,28 @@ export async function POST(request: Request) {
   if (rpc.error) {
     const mensaje = rpc.error.message || '';
     if (mensaje.includes('limite de envios')) {
-      return NextResponse.json({ error: 'Has enviado demasiadas respuestas. Prueba más tarde.' }, { status: 429 });
+      return NextResponse.json({
+        error: 'Desde esta conexión ya se ha respondido varias veces hoy. Si compartís wifi, prueba con los datos del móvil',
+      }, { status: 429 });
     }
     console.error('encuesta rpc', rpc.error.message);
     return NextResponse.json({ error: 'No se pudo guardar la respuesta' }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true });
+}
+
+export async function GET(request: Request) {
+  const supabase = clienteSupabaseServicio();
+  if (!supabase) {
+    return NextResponse.json({ error: 'La encuesta no está configurada' }, { status: 503 });
+  }
+  const rpc = await supabase.rpc('encuesta_limite_alcanzado', {
+    p_ip_hash: hashIp(ipDePeticion(request.headers)),
+  });
+  if (rpc.error) {
+    console.error('encuesta limite', rpc.error.message);
+    return NextResponse.json({ error: 'No se pudo comprobar el límite' }, { status: 500 });
+  }
+  return NextResponse.json({ bloqueado: rpc.data === true });
 }

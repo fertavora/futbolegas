@@ -96,7 +96,11 @@ CREATE TABLE public.encuesta_respuestas (
 );
 
 COMMENT ON TABLE public.encuesta_respuestas IS
-  'Respuestas de la encuesta pública /encuesta. ip_hash es SHA-256 de la IP; la IP en claro no se guarda.';
+  'Respuestas de la encuesta pública /encuesta. ip_hash es HMAC de la IP con sal de servidor; la IP en claro no se guarda.';
+
+CREATE UNIQUE INDEX encuesta_respuestas_email_unico
+  ON public.encuesta_respuestas (lower(email))
+  WHERE email IS NOT NULL;
 
 CREATE INDEX encuesta_respuestas_ip_hash_created_at_idx
   ON public.encuesta_respuestas (ip_hash, created_at DESC);
@@ -205,9 +209,9 @@ BEGIN
   SELECT count(*)::integer INTO v_recientes
   FROM public.encuesta_respuestas
   WHERE ip_hash = p_ip_hash
-    AND created_at > now() - interval '1 hour';
+    AND created_at > now() - interval '24 hours';
 
-  IF v_recientes >= 5 THEN
+  IF v_recientes >= 3 THEN
     RAISE EXCEPTION 'limite de envios' USING ERRCODE = 'P0001';
   END IF;
 
@@ -243,6 +247,13 @@ BEGIN
     END IF;
   ELSE
     v_consent := false;
+  END IF;
+
+  -- Email repetido: se ignora el envío nuevo y no se toca la respuesta anterior.
+  IF v_email IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.encuesta_respuestas e WHERE lower(e.email) = v_email
+  ) THEN
+    RETURN NULL;
   END IF;
 
   IF p_rol = 'juego' THEN
@@ -286,6 +297,9 @@ BEGIN
   END IF;
 
   RETURN v_id;
+EXCEPTION
+  WHEN unique_violation THEN
+    RETURN NULL;
 END;
 $$;
 
