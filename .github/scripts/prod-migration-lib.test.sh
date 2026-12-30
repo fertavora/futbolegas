@@ -374,6 +374,21 @@ fi
 if grep -q 'self-hosted' "$qa_workflow"; then
   fail "QA workflow must not use a self-hosted runner"
 fi
+if ! grep -q 'ghcr.io/fertavora/futbolegas-qa-web' "$qa_workflow"; then
+  fail "QA workflow does not publish the QA web image"
+fi
+if ! grep -q 'packages: write' "$qa_workflow"; then
+  fail "QA workflow is missing packages: write"
+fi
+if grep -q 'docker system prune\|docker image prune' "$qa_workflow" "${root}/.github/scripts/deploy-qa-web.sh"; then
+  fail "QA deploy must not prune Docker"
+fi
+if ! grep -q '127.0.0.1:3210' "${root}/deploy/qa/docker-compose.yml"; then
+  fail "QA compose does not publish 127.0.0.1:3210"
+fi
+if ! grep -q 'apply-vps-migrations.sh qa' "$qa_workflow"; then
+  fail "QA workflow no longer applies QA migrations through the tunnel"
+fi
 if grep -q 'upload-artifact' "$workflow"; then
   fail "workflow still uploads the pre-migration backup"
 fi
@@ -505,8 +520,8 @@ import json
 import sys
 doc = json.load(open(sys.argv[1]))
 enabled = doc["git"]["deploymentEnabled"]
-if enabled != {"main": False}:
-    raise SystemExit(f"deploymentEnabled must disable only main, got {enabled!r}")
+if enabled != {"main": False, "develop": False}:
+    raise SystemExit(f"deploymentEnabled must disable main and develop, got {enabled!r}")
 command = doc["ignoreCommand"]
 if not command.startswith("bash .github/scripts/vercel-ignore-build.sh "):
     raise SystemExit(f"ignoreCommand must call vercel-ignore-build.sh, got {command!r}")
