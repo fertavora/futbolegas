@@ -62,7 +62,7 @@ export function AccesoPruebaForm({ token, next }: { token?: string; next?: strin
       data-hydrated={hydrated ? 'true' : 'false'}
       className="space-y-3 rounded-lg border border-dashed border-border p-3"
     >
-      <p className="text-xs text-muted-foreground">Acceso de prueba (local y QA)</p>
+      <p className="text-xs text-muted-foreground">Cuentas de prueba</p>
       <div>
         <Label htmlFor="cuentaPrueba" className="mb-2 block text-foreground">Jugador del seed</Label>
         <select

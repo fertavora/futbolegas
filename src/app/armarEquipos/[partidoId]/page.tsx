@@ -355,7 +355,7 @@ export default function ArmarEquipos({ params }: {params: Promise<{ partidoId: s
 
   useEffect(() => {
     if (!listo) return;
-    if (!session) router.push('/login');
+    if (!session) router.push('/acceso-jugadores');
     else if (!isAdmin) router.push('/mi-perfil');
   }, [listo, session, isAdmin, router]);
 

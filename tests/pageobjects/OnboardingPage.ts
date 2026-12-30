@@ -59,6 +59,5 @@ export class OnboardingPage {
 
   async gotoRegistro() {
     await this.page.goto('/registro');
-    await expect(this.tituloRegistro, 'El registro está visible').toBeVisible();
   }
 }

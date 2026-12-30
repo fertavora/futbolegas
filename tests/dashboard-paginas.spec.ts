@@ -338,7 +338,7 @@ test('objeciones e invitaciones son solo de admin', { tag: '@smoke' }, async ({ 
     expect(objeciones.status(), 'Sin sesión las objeciones responden 401').toBe(401);
     expect(invitaciones.status(), 'Sin sesión las invitaciones responden 401').toBe(401);
     await irA(page, '/administracion/objeciones');
-    await expect(page, 'Sin sesión va al login').toHaveURL(/\/login/);
+    await expect(page, 'Sin sesión va al acceso de jugadores').toHaveURL(/\/acceso-jugadores/);
     await expect(page.getByTestId('objecion-nivel-desde'), 'Sin sesión no se ve el nivel').toHaveCount(0);
   });
 
