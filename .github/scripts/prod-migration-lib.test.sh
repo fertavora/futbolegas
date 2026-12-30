@@ -450,13 +450,13 @@ sanitized="$(
 if [[ "$sanitized" == *'p@ss:word/1'* ]] || [[ "$sanitized" == *'p%40ss%3Aword%2F1'* ]] || [[ "$sanitized" == *'aws-0-eu-west-3.pooler.supabase.com'* ]]; then
   fail "show_prod_log printed the pooler URL or password"
 fi
-if ! grep -q 'postgres:15' "$workflow"; then
-  fail "pg_dump client is not pinned to the postgres:15 image"
+if ! grep -q 'postgres:17' "$workflow"; then
+  fail "pg_dump client is not pinned to the postgres:17 image"
 fi
 if grep -q 'sudo apt-get' "$workflow"; then
   fail "workflow still uses sudo apt-get"
 fi
-if ! grep -q '/usr/lib/postgresql/15/bin/pg_dump' "$workflow"; then
+if ! grep -q '/usr/lib/postgresql/17/bin/pg_dump' "$workflow"; then
   fail "workflow does not call the PostgreSQL 15 pg_dump binary"
 fi
 
