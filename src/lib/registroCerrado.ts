@@ -33,6 +33,11 @@ export function registroCerradoVisible(pedido?: string | null): boolean {
   return registroCerrado() || registroCerradoPedido(pedido);
 }
 
+/** En /acceso-jugadores con el alta cerrada, Entrar solo repetiría la misma tarjeta. */
+export function ocultarEntrarEnAccesoCerrado(pathname: string, pedido?: string | null): boolean {
+  return pathname === '/acceso-jugadores' && registroCerradoVisible(pedido);
+}
+
 function textoDe(error: unknown): string {
   if (!error) return '';
   if (typeof error === 'string') return error;

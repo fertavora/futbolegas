@@ -9,6 +9,17 @@ export function modoDemoActivo(): boolean {
   return process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 }
 
+/**
+ * La demo se construye sin NEXT_PUBLIC_REGISTRO_CERRADO. Este flag propio
+ * indica que inicio.futbolegas.app tiene el alta cerrada: la franja deja
+ * de ofrecer «Crear mi grupo real».
+ */
+export function registroCerradoEnInicio(): boolean {
+  return process.env.NEXT_PUBLIC_REGISTRO_CERRADO_EN_INICIO === 'true';
+}
+
+export const TEXTO_FRANJA_CUENTAS_PRONTO = 'Las cuentas nuevas abren pronto';
+
 export function emailCuentaDemo(): string {
   const desdeEnv = process.env.NEXT_PUBLIC_DEMO_EMAIL || process.env.DEMO_EMAIL;
   const email = (desdeEnv || EMAIL_DEMO_POR_DEFECTO).trim().toLowerCase();
