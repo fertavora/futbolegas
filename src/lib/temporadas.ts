@@ -27,6 +27,22 @@ export function temporadaEstaActiva(temporada: { fecha_fin: string | null }): bo
   return temporada.fecha_fin == null;
 }
 
+/** YYYY-MM-DD → DD/MM/AAAA, sin interpretar zona horaria. */
+function fechaDiaMesAnio(fechaISO: string): string {
+  const [anio, mes, dia] = fechaISO.slice(0, 10).split('-');
+  return `${dia}/${mes}/${anio}`;
+}
+
+/** Activa: «Desde el DD/MM/AAAA». Cerrada: «DD/MM/AAAA – DD/MM/AAAA». */
+export function rangoFechasTemporada(temporada: {
+  fecha_inicio: string;
+  fecha_fin: string | null;
+}): string {
+  const inicio = fechaDiaMesAnio(temporada.fecha_inicio);
+  if (temporada.fecha_fin == null) return `Desde el ${inicio}`;
+  return `${inicio} – ${fechaDiaMesAnio(temporada.fecha_fin)}`;
+}
+
 export function parseNombreTemporada(valor: unknown, fallback = true): string | null {
   if (typeof valor === 'string' && valor.trim()) return valor.trim();
   if (fallback && (valor == null || valor === '')) return nombreTemporadaPorDefecto();
