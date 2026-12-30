@@ -16,5 +16,6 @@ export { InscripcionPartidoPage } from './InscripcionPartidoPage';
 export { ObjecionesPage } from './ObjecionesPage';
 export { InvitacionesPage } from './InvitacionesPage';
 export { OnboardingPage } from './OnboardingPage';
+export { RegistroPage } from './RegistroPage';
 export { CampoPage } from './CampoPage';
 export { TemporadasPage } from './TemporadasPage';

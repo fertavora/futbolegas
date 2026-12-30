@@ -5,12 +5,20 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabaseAuthClient';
 import { mensajeErrorAuth } from '@/lib/mensajeErrorAuth';
+import { esErrorRegistroCerrado } from '@/lib/registroCerrado';
+import { AvisoRegistroCerrado } from '@/components/AvisoRegistroCerrado';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
-export function RegistroClient() {
+export function RegistroClient({
+  cerradoInicial,
+  nextInicial,
+}: {
+  cerradoInicial: boolean;
+  nextInicial: string | null;
+}) {
   const supabase = createClient();
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -18,6 +26,7 @@ export function RegistroClient() {
   const [error, setError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [cerrado, setCerrado] = useState(cerradoInicial);
 
   useEffect(() => {
     setHydrated(true);
@@ -29,6 +38,11 @@ export function RegistroClient() {
     setEnviando(true);
     const { error: fallo } = await supabase.auth.signUp({ email, password });
     if (fallo) {
+      if (esErrorRegistroCerrado(fallo)) {
+        setCerrado(true);
+        setEnviando(false);
+        return;
+      }
       setError(mensajeErrorAuth(fallo));
       setEnviando(false);
       return;
@@ -39,6 +53,14 @@ export function RegistroClient() {
       : '/completar-perfil';
     router.push(destino);
   };
+
+  if (cerrado) {
+    return (
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 overflow-y-auto p-4" data-testid="paginaRegistro">
+        <AvisoRegistroCerrado next={nextInicial} />
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 overflow-y-auto p-4" data-testid="paginaRegistro">

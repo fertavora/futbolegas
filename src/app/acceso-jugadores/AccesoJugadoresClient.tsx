@@ -82,10 +82,12 @@ export function AccesoJugadoresClient({
   accesoPrueba,
   estado,
   email,
+  registroCerrado,
 }: {
   accesoPrueba: boolean;
   estado: string | null;
   email: string | null;
+  registroCerrado: boolean;
 }) {
   const [supabase] = useState(() => createClient());
   const router = useRouter();
@@ -198,13 +200,17 @@ export function AccesoJugadoresClient({
                     onClick={() => void google()}
                   />
                   <p data-testid="notaInvitacion" className="text-sm text-muted-foreground">
-                    ¿Es tu primera vez? Crea una cuenta o entra con un enlace de invitación.
+                    {registroCerrado
+                      ? '¿Es tu primera vez? Entra con un enlace de invitación.'
+                      : '¿Es tu primera vez? Crea una cuenta o entra con un enlace de invitación.'}
                   </p>
-                  <Button asChild variant="outline" className="w-full">
-                    <Link href="/registro" data-testid="linkRegistro">
-                      Crear cuenta
-                    </Link>
-                  </Button>
+                  {registroCerrado ? null : (
+                    <Button asChild variant="outline" className="w-full">
+                      <Link href="/registro" data-testid="linkRegistro">
+                        Crear cuenta
+                      </Link>
+                    </Button>
+                  )}
                 </>
               )}
               {estado === 'error' ? (

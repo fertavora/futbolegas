@@ -10,6 +10,7 @@ import { useGrupoOpcional } from '@/components/GrupoContexto';
 import { AvisoWebView } from '@/components/AvisoWebView';
 import { AccesoPruebaForm } from '@/components/AccesoPruebaForm';
 import { modoDemoActivo } from '@/lib/demo';
+import { TEXTOS_REGISTRO_CERRADO, URL_DEMO_PUBLICA } from '@/lib/registroCerrado';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -33,6 +34,7 @@ export function UnirmeClient({
   tieneFicha,
   yaMiembro,
   accesoPrueba,
+  registroCerrado,
 }: {
   token: string;
   vista: VistaUnirme;
@@ -40,6 +42,7 @@ export function UnirmeClient({
   tieneFicha: boolean;
   yaMiembro: boolean;
   accesoPrueba: boolean;
+  registroCerrado: boolean;
 }) {
   const router = useRouter();
   const grupoCtx = useGrupoOpcional();
@@ -124,6 +127,12 @@ export function UnirmeClient({
                     <p data-testid="avisoDemoSinRegistro" className="text-sm text-muted-foreground">
                       En modo demo no se pueden crear cuentas nuevas. Entra con la cuenta de administrador de ejemplo.
                     </p>
+                  ) : registroCerrado ? (
+                    <p data-testid="avisoRegistroCerradoUnirme" className="text-sm text-muted-foreground">
+                      {TEXTOS_REGISTRO_CERRADO.unirmeAntes}
+                      <b data-testid="nombreGrupoInvitacionCerrado">{vista.nombre}</b>
+                      {TEXTOS_REGISTRO_CERRADO.unirmeDespues}
+                    </p>
                   ) : (
                     <Button asChild className="w-full">
                       <Link href={`/registro?next=${encodeURIComponent(`/unirme/${token}`)}`} data-testid="botonRegistroUnirme">
@@ -131,11 +140,20 @@ export function UnirmeClient({
                       </Link>
                     </Button>
                   )}
-                  <Button asChild variant="outline" className="w-full">
+                  <Button asChild variant={registroCerrado && !modoDemo ? 'default' : 'outline'} className="w-full">
                     <Link href={`/acceso-jugadores?next=${encodeURIComponent(`/unirme/${token}`)}`} data-testid="botonLoginUnirme">
                       Iniciar sesión
                     </Link>
                   </Button>
+                  {registroCerrado && !modoDemo ? (
+                    <a
+                      href={URL_DEMO_PUBLICA}
+                      data-testid="linkDemoUnirme"
+                      className="text-sm text-muted-foreground underline"
+                    >
+                      {TEXTOS_REGISTRO_CERRADO.enlaceDemo}
+                    </a>
+                  ) : null}
                 </>
               ) : !tieneFicha && vista.tipo === 'grupo' ? (
                 <Button asChild className="w-full">
