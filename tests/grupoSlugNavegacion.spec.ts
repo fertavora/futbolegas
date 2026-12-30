@@ -72,7 +72,7 @@ test('la tarjeta de inicio mantiene el slug aunque la cookie apunte a otro grupo
 
       await page.getByTestId('proximoPartidoDiv').click();
       await expect(page, 'La vista del partido sigue en el grupo de la tarjeta').toHaveURL(new RegExp(`/g/${slugActual}/proximoPartido`));
-      await expect(page.getByTestId('proximo-partido').or(page.getByTestId('proximo-partido-ficha')), 'La ficha del próximo partido carga').toBeVisible({ timeout: 30000 });
+      await expect(page.getByTestId('proximo-partido'), 'La ficha del próximo partido carga').toBeVisible({ timeout: 30000 });
     });
 
     await test.step('si el partido tiene campo, la ficha lo muestra en las rutas con slug', async () => {

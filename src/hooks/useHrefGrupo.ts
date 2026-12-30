@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
 import { hrefEnGrupo, slugDesdeRuta } from '@/lib/grupo';
@@ -13,5 +14,5 @@ export function useSlugGrupo(): string | null {
 
 export function useHrefGrupo() {
   const slug = useSlugGrupo();
-  return (ruta: string) => hrefEnGrupo(slug, ruta);
+  return useCallback((ruta: string) => hrefEnGrupo(slug, ruta), [slug]);
 }
