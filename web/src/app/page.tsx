@@ -1,7 +1,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { BotonCrearGrupo, BotonVerDemo } from '@/components/Botones';
+import { BotonCrearGrupo, BotonProbarDemo, BotonVerDemo } from '@/components/Botones';
 import { Movil } from '@/components/Movil';
+import { registroCerrado } from '@/lib/registroCerrado';
 
 const FUNCIONES = [
   {
@@ -64,6 +65,8 @@ const PREGUNTAS = [
 ] as const;
 
 export default function InicioComercial() {
+  const cerrado = registroCerrado();
+
   return (
     <div className="min-h-screen bg-fondo text-tinta">
       <header className="sticky top-0 z-20 bg-verde-oscuro text-white">
@@ -78,8 +81,14 @@ export default function InicioComercial() {
             <a href="#preguntas" data-testid="enlacePreguntas" className="text-white/80 hover:text-white">Preguntas</a>
           </nav>
           <div className="flex items-center gap-2">
-            <BotonVerDemo testId="botonVerDemoCabecera" className="hidden md:inline-flex" />
-            <BotonCrearGrupo testId="botonCrearGrupoCabecera" />
+            {cerrado ? (
+              <BotonProbarDemo testId="botonProbarDemoCabecera" />
+            ) : (
+              <>
+                <BotonVerDemo testId="botonVerDemoCabecera" className="hidden md:inline-flex" />
+                <BotonCrearGrupo testId="botonCrearGrupoCabecera" />
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -98,12 +107,23 @@ export default function InicioComercial() {
                 Partidos, inscripciones, equipos y clasificación en un solo sitio. Desde el móvil, sin instalar nada.
               </p>
               <div className="flex flex-col gap-3 sm:flex-row">
-                <BotonVerDemo testId="botonVerDemo" />
-                <BotonCrearGrupo testId="botonCrearGrupo" />
+                {cerrado ? (
+                  <BotonProbarDemo testId="botonProbarDemo" />
+                ) : (
+                  <>
+                    <BotonVerDemo testId="botonVerDemo" />
+                    <BotonCrearGrupo testId="botonCrearGrupo" />
+                  </>
+                )}
               </div>
               <p data-testid="notaDemoPortada" className="text-sm text-white/70">
                 La demo abre un grupo de ejemplo. No hace falta cuenta.
               </p>
+              {cerrado ? (
+                <p data-testid="notaCuentasPronto" className="text-sm text-white/70">
+                  Las cuentas nuevas abren pronto.
+                </p>
+              ) : null}
             </div>
             <div className="relative mx-auto hidden h-[540px] w-full max-w-[460px] md:block" data-testid="portadaMoviles">
               <Movil
@@ -171,11 +191,16 @@ export default function InicioComercial() {
 
         <section id="demo" data-testid="seccionDemo" className="bg-verde-oscuro text-white">
           <div className="mx-auto flex max-w-sitio flex-col items-start gap-5 px-4 py-16">
-            <h2 className="text-3xl">Míralo antes de crear tu grupo</h2>
+            <h2 className="text-3xl">
+              {cerrado ? 'Míralo en un grupo de ejemplo' : 'Míralo antes de crear tu grupo'}
+            </h2>
             <p className="max-w-2xl text-white/80">
               Entra en un grupo de ejemplo y recorre partidos, plantilla y clasificación.
             </p>
-            <BotonVerDemo testId="botonVerDemoSeccion" />
+            <BotonVerDemo
+              testId="botonVerDemoSeccion"
+              etiqueta={cerrado ? 'Probar la demo' : 'Ver la demo'}
+            />
           </div>
         </section>
 
@@ -196,10 +221,18 @@ export default function InicioComercial() {
         <section data-testid="seccionCierre" className="bg-verde px-4 py-16 text-white">
           <div className="mx-auto flex max-w-sitio flex-col gap-5">
             <h2 className="text-3xl">Empieza con tu grupo</h2>
-            <p className="text-white/80">Crea el grupo o mira primero la demo.</p>
+            <p className="text-white/80">
+              {cerrado ? 'Mira primero la demo.' : 'Crea el grupo o mira primero la demo.'}
+            </p>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <BotonVerDemo testId="botonVerDemoCierre" />
-              <BotonCrearGrupo testId="botonCrearGrupoCierre" />
+              {cerrado ? (
+                <BotonProbarDemo testId="botonProbarDemoCierre" />
+              ) : (
+                <>
+                  <BotonVerDemo testId="botonVerDemoCierre" />
+                  <BotonCrearGrupo testId="botonCrearGrupoCierre" />
+                </>
+              )}
             </div>
           </div>
         </section>
