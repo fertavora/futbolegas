@@ -6,6 +6,7 @@ declare global {
   interface Window {
     turnstile?: {
       render: (el: HTMLElement, options: { sitekey: string; callback: (token: string) => void }) => string;
+      reset: (id: string) => void;
       remove: (id: string) => void;
     };
   }

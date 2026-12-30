@@ -226,13 +226,16 @@ export default function SesionCuentaProvider({ children }: { children: ReactNode
     }
 
     setSuperadminListo(false);
+    let activo = true;
     void fetch('/api/grupos', { cache: 'no-store' })
       .then(async (response) => (response.ok ? response.json() : null))
       .then((payload: { superadmin?: boolean } | null) => {
+        if (!activo || sessionRef.current?.user.id !== userId) return;
         setSuperadminDb(payload?.superadmin === true);
         setSuperadminListo(true);
       })
       .catch(() => {
+        if (!activo || sessionRef.current?.user.id !== userId) return;
         setSuperadminDb(false);
         setSuperadminListo(true);
       });
@@ -245,6 +248,9 @@ export default function SesionCuentaProvider({ children }: { children: ReactNode
       setPerfilListo(false);
     }
     void refrescarPerfil({ forzar: true });
+    return () => {
+      activo = false;
+    };
   }, [sesionResuelta, rolResuelto, userId, refrescarPerfil]);
 
   useEffect(() => {

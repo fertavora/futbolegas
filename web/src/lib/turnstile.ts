@@ -1,16 +1,32 @@
-export function turnstileConfigurado(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()
-    && process.env.TURNSTILE_SECRET_KEY?.trim(),
-  );
+function siteKey(): string {
+  return process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || '';
+}
+
+function secretKey(): string {
+  return process.env.TURNSTILE_SECRET_KEY?.trim() || '';
+}
+
+/** Las dos vacías: local sin captcha. Una sola: configuración incompleta. */
+export function turnstileEstado(): 'omitido' | 'activo' | 'incompleto' {
+  const site = Boolean(siteKey());
+  const secret = Boolean(secretKey());
+  if (!site && !secret) return 'omitido';
+  if (site && secret) return 'activo';
+  return 'incompleto';
+}
+
+export function turnstileSiteKeyPublica(): string {
+  return turnstileEstado() === 'omitido' ? '' : siteKey();
 }
 
 export async function verificarTurnstile(token: unknown, ip: string): Promise<boolean> {
-  if (!turnstileConfigurado()) return true;
+  const estado = turnstileEstado();
+  if (estado === 'omitido') return true;
+  if (estado === 'incompleto') return false;
   if (typeof token !== 'string' || !token.trim()) return false;
 
   const cuerpo = new URLSearchParams();
-  cuerpo.set('secret', process.env.TURNSTILE_SECRET_KEY!.trim());
+  cuerpo.set('secret', secretKey());
   cuerpo.set('response', token.trim());
   if (ip && ip !== 'desconocida') cuerpo.set('remoteip', ip);
 

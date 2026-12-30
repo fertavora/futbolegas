@@ -116,6 +116,8 @@ describe('encuesta pública', () => {
     const csv = csvEncuesta(filas);
     assert.equal(csv.includes('unico-test@example.com'), true);
     assert.equal(csv.includes('ip_hash'), false);
+    const csvFormula = csvEncuesta([{ ...filas[0], mejoras: '=1+1' }]);
+    assert.equal(csvFormula.includes("'=1+1"), true);
   });
 
   it('el hash de IP es SHA-256 y no deja la IP en claro', () => {

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { hashIp, ipDePeticion } from '@/lib/ipHash';
-import { clienteSupabaseWeb } from '@/lib/supabase';
+import { clienteSupabaseServicio } from '@/lib/supabase';
 import { validarPayload } from '@/lib/encuesta';
 import { verificarTurnstile } from '@/lib/turnstile';
 
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'No se pudo verificar el captcha' }, { status: 400 });
   }
 
-  const supabase = clienteSupabaseWeb();
+  const supabase = clienteSupabaseServicio();
   if (!supabase) {
     return NextResponse.json({ error: 'La encuesta no está configurada' }, { status: 503 });
   }

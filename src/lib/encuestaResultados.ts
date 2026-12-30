@@ -135,8 +135,9 @@ export function agregarEncuesta(filas: FilaEncuesta[]) {
 }
 
 function csvCelda(valor: string): string {
-  if (/[",\n\r]/.test(valor)) return `"${valor.replace(/"/g, '""')}"`;
-  return valor;
+  const seguro = /^[=+\-@\t\r]/.test(valor) ? `'${valor}` : valor;
+  if (/[",\n\r]/.test(seguro)) return `"${seguro.replace(/"/g, '""')}"`;
+  return seguro;
 }
 
 export function csvEncuesta(filas: FilaEncuesta[]): string {

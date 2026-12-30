@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { TurnstileWidget } from '@/components/TurnstileWidget';
 import {
   FRECUENCIAS,
@@ -52,6 +52,9 @@ export function EncuestaCliente({
   const [error, setError] = useState<string | null>(null);
   const [avisoCopia, setAvisoCopia] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const enviandoRef = useRef(false);
+  const avanceTimer = useRef<number | null>(null);
 
   const pasos = useMemo(() => pasosDe(respuestas.rol), [respuestas.rol]);
   const paso = pasos[indice] ?? 'frecuencia';
@@ -62,12 +65,22 @@ export function EncuestaCliente({
     setTurnstileToken(token);
   }, []);
 
+  const cancelarAvance = () => {
+    if (avanceTimer.current != null) {
+      window.clearTimeout(avanceTimer.current);
+      avanceTimer.current = null;
+    }
+  };
+
   const irA = (siguiente: number) => {
+    cancelarAvance();
     setError(null);
     setIndice(siguiente);
   };
 
   const enviar = async (datos: RespuestasEncuesta) => {
+    if (enviandoRef.current) return;
+    enviandoRef.current = true;
     setEnviando(true);
     setError(null);
     try {
@@ -82,12 +95,17 @@ export function EncuestaCliente({
       const json = await respuesta.json().catch(() => ({})) as { error?: string };
       if (!respuesta.ok) {
         setError(json.error || 'No se pudo enviar la encuesta');
+        setTurnstileToken('');
+        setTurnstileReset((n) => n + 1);
         return;
       }
       setFase('gracias');
     } catch {
       setError('No se pudo enviar la encuesta');
+      setTurnstileToken('');
+      setTurnstileReset((n) => n + 1);
     } finally {
+      enviandoRef.current = false;
       setEnviando(false);
     }
   };
@@ -109,7 +127,9 @@ export function EncuestaCliente({
     setRespuestas(siguientes);
     setError(null);
     if (avanceAutomatico(paso)) {
-      window.setTimeout(() => {
+      cancelarAvance();
+      avanceTimer.current = window.setTimeout(() => {
+        avanceTimer.current = null;
         if (indice >= pasosDe(siguientes.rol).length - 1) return;
         setIndice((actual) => actual + 1);
       }, 120);
@@ -215,7 +235,7 @@ export function EncuestaCliente({
           elegirUnica={elegirUnica}
         />
         {paso === 'email' && turnstileSiteKey ? (
-          <TurnstileWidget siteKey={turnstileSiteKey} onToken={onTurnstile} />
+          <TurnstileWidget key={turnstileReset} siteKey={turnstileSiteKey} onToken={onTurnstile} />
         ) : null}
         {error ? <p data-testid="errorEncuesta" className="text-base text-red-700">{error}</p> : null}
       </main>
@@ -227,6 +247,7 @@ export function EncuestaCliente({
             data-testid="botonAtrasEncuesta"
             className={`${BOTON} border border-[#125C30] bg-white text-[#125C30]`}
             onClick={() => {
+              cancelarAvance();
               if (indice === 0) {
                 setFase('portada');
                 return;

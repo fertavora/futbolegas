@@ -1,4 +1,5 @@
 import { EncuestaCliente } from '@/components/EncuestaCliente';
+import { turnstileSiteKeyPublica } from '@/lib/turnstile';
 import { urlDemoApp } from '@/lib/urls';
 
 export const metadata = {
@@ -7,12 +8,10 @@ export const metadata = {
 };
 
 export default function EncuestaPage() {
-  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || '';
-  const secret = process.env.TURNSTILE_SECRET_KEY?.trim() || '';
   return (
     <EncuestaCliente
       urlDemo={urlDemoApp()}
-      turnstileSiteKey={siteKey && secret ? siteKey : ''}
+      turnstileSiteKey={turnstileSiteKeyPublica()}
     />
   );
 }
