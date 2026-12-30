@@ -386,6 +386,12 @@ fi
 if ! grep -q '127.0.0.1:3210' "${root}/deploy/qa/docker-compose.yml"; then
   fail "QA compose does not publish 127.0.0.1:3210"
 fi
+if ! grep -q 'PLAYER_TEST_AUTH=1' "${root}/.github/scripts/deploy-qa-web.sh"; then
+  fail "QA deploy does not write PLAYER_TEST_AUTH=1 into the runtime env"
+fi
+if grep -q 'PLAYER_TEST_AUTH' "${root}/.github/scripts/deploy-vercel-prod.sh" "$workflow" "${root}/.github/scripts/reset-demo-db.sh"; then
+  fail "production or demo deploy must not enable PLAYER_TEST_AUTH"
+fi
 if ! grep -q 'apply-vps-migrations.sh qa' "$qa_workflow"; then
   fail "QA workflow no longer applies QA migrations through the tunnel"
 fi
@@ -991,6 +997,9 @@ if [ ! -f "$env_doc" ]; then
 fi
 if ! grep -q 'qa.futbolegas.app' "$env_doc" || ! grep -q 'inicio.futbolegas.app' "$env_doc"; then
   fail "environments docs do not name the QA and production URLs"
+fi
+if ! grep -q 'PLAYER_TEST_AUTH=1' "$env_doc"; then
+  fail "environments docs do not mention the QA player test login"
 fi
 if grep -q 'HEAD\^' "$root/vercel.json"; then
   fail "vercel.json ignoreCommand still diffs against HEAD^"
