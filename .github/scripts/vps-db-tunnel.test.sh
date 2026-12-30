@@ -17,6 +17,9 @@ bash -n "$script"
 bash -n "$apply"
 bash -n "$reset"
 bash -n "$deploy"
+bash -n "${root}/.github/scripts/qa-anon-key.sh"
+bash -n "${root}/.github/scripts/read-qa-anon-key.sh"
+bash -n "${root}/.github/scripts/deploy-qa-web.sh"
 
 # shellcheck source=.github/scripts/vps-db-tunnel.sh
 source "$script"
@@ -66,6 +69,14 @@ if ! grep -q 'reset-demo.sh' "$reset"; then
 fi
 if ! grep -q -- '--prebuilt --prod' "$deploy"; then
   fail "Vercel helper does not deploy --prebuilt --prod"
+fi
+
+anon_file="$(mktemp)"
+printf '%s\n' 'ANON_KEY=qa-anon-test-value' 'OTHER=1' >"$anon_file"
+parsed="$(bash "${root}/.github/scripts/qa-anon-key.sh" --from-file "$anon_file")"
+rm -f "$anon_file"
+if [ "$parsed" != 'qa-anon-test-value' ]; then
+  fail "qa anon key parser did not read ANON_KEY"
 fi
 
 echo "vps-db-tunnel tests ok"

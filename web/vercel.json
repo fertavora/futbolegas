@@ -1,4 +1,9 @@
 {
   "regions": ["cdg1"],
+  "git": {
+    "deploymentEnabled": {
+      "develop": false
+    }
+  },
   "ignoreCommand": "exit 1"
 }

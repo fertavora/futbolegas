@@ -8,10 +8,13 @@ on:
       - ".github/scripts/**"
       - ".github/workflows/release.yml"
       - ".github/workflows/qa-migrations.yml"
+      - ".github/workflows/prune-ghcr.yml"
       - ".github/workflows/prod-migration-script.yml"
       - "docs/prod-migrations.md"
       - "docs/environments.md"
       - "vercel.json"
+      - "web/vercel.json"
+      - "deploy/**"
       - "supabase/migrations/**"
   push:
     branches-ignore: [main]
@@ -19,10 +22,13 @@ on:
       - ".github/scripts/**"
       - ".github/workflows/release.yml"
       - ".github/workflows/qa-migrations.yml"
+      - ".github/workflows/prune-ghcr.yml"
       - ".github/workflows/prod-migration-script.yml"
       - "docs/prod-migrations.md"
       - "docs/environments.md"
       - "vercel.json"
+      - "web/vercel.json"
+      - "deploy/**"
       - "supabase/migrations/**"
 
 permissions:
