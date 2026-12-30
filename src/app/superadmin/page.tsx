@@ -130,6 +130,11 @@ export default function SuperadminPage() {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 overflow-y-auto p-4" data-testid="paginaSuperadmin">
       <h1 data-testid="tituloSuperadmin" className="font-poppins text-xl font-semibold">Panel Superadmin</h1>
+      <p>
+        <a href="/superadmin/encuesta" data-testid="enlaceSuperadminEncuesta" className="text-sm underline">
+          Resultados de la encuesta
+        </a>
+      </p>
       {error ? <p data-testid="superadminError" className="text-sm text-destructive">{error}</p> : null}
       <div className="grid gap-3 sm:grid-cols-3">
         <Card>

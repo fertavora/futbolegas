@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  pasosDe,
+  puedeAvanzar,
+  RESPUESTAS_VACIAS,
+  totalPreguntas,
+  validarPayload,
+} from '../../web/src/lib/encuesta.ts';
+import { agregarEncuesta, csvEncuesta, type FilaEncuesta } from '../../src/lib/encuestaResultados.ts';
+import { hashIp } from '../../web/src/lib/ipHash.ts';
+
+describe('encuesta pública', () => {
+  it('el camino de quien solo juega cambia el total y las preguntas 6 y 7', () => {
+    assert.equal(totalPreguntas(null), 9);
+    assert.equal(totalPreguntas('organizo'), 9);
+    assert.deepEqual(pasosDe('juego'), [
+      'frecuencia', 'rol', 'tamano', 'organizacion', 'util', 'pagaria', 'mejoras', 'email',
+    ]);
+    assert.equal(totalPreguntas('juego'), 8);
+  });
+
+  it('valida el salto por rol y el consentimiento del email', () => {
+    const base = {
+      frecuencia: 'cada_semana',
+      rol: 'organizo',
+      tamano: 'entre_10_15',
+      organizacion: ['whatsapp'],
+      util: ['apuntarse'],
+      precioBarato: '0_10',
+      precioCaro: '20_30',
+      precioDemasiadoCaro: 'mas_50',
+      creariaGrupo: 'si',
+    };
+    const ok = validarPayload(base);
+    assert.equal(ok.ok, true);
+
+    const juego = validarPayload({
+      frecuencia: 'cada_semana',
+      rol: 'juego',
+      tamano: 'menos_10',
+      organizacion: ['excel'],
+      util: ['cola'],
+      organizadorPagaria: 'quiza',
+    });
+    assert.equal(juego.ok, true);
+
+    const sinPrecio = validarPayload({ ...base, precioBarato: null });
+    assert.equal(sinPrecio.ok, false);
+
+    const emailSinConsentir = validarPayload({ ...base, email: 'hola@example.com', consentimiento: false });
+    assert.equal(emailSinConsentir.ok, false);
+
+    const emailOk = validarPayload({ ...base, email: 'Hola@Example.com', consentimiento: true });
+    assert.equal(emailOk.ok, true);
+    if (emailOk.ok) assert.equal(emailOk.data.email, 'hola@example.com');
+  });
+
+  it('el email solo exige consentimiento si está relleno', () => {
+    assert.equal(puedeAvanzar('email', RESPUESTAS_VACIAS), true);
+    assert.equal(puedeAvanzar('email', { ...RESPUESTAS_VACIAS, email: 'a@b.c' }), false);
+    assert.equal(puedeAvanzar('email', { ...RESPUESTAS_VACIAS, email: 'a@b.c', consentimiento: true }), true);
+  });
+
+  it('agrega conteos, textos y CSV sin depender del orden', () => {
+    const filas: FilaEncuesta[] = [
+      {
+        id: 'b',
+        created_at: '2026-12-30T10:00:00Z',
+        frecuencia: 'cada_semana',
+        rol: 'juego',
+        tamano: 'menos_10',
+        organizacion: ['whatsapp', 'nada'],
+        organizacion_otra: null,
+        util: ['avisos'],
+        precio_barato: null,
+        precio_caro: null,
+        precio_demasiado_caro: null,
+        crearia_grupo: null,
+        crearia_grupo_porque: null,
+        organizador_pagaria: 'no',
+        organizador_pagaria_porque: 'No lo veo',
+        mejoras: 'Más campos',
+        email: null,
+        consentimiento: false,
+        consentimiento_at: null,
+      },
+      {
+        id: 'a',
+        created_at: '2026-12-30T11:00:00Z',
+        frecuencia: 'una_vez_al_mes',
+        rol: 'organizo',
+        tamano: 'mas_20',
+        organizacion: ['otra'],
+        organizacion_otra: 'App propia',
+        util: ['apuntarse', 'equipos'],
+        precio_barato: '10_20',
+        precio_caro: '30_50',
+        precio_demasiado_caro: 'mas_50',
+        crearia_grupo: 'si',
+        crearia_grupo_porque: 'Ahorra líos',
+        organizador_pagaria: null,
+        organizador_pagaria_porque: null,
+        mejoras: null,
+        email: 'unico-test@example.com',
+        consentimiento: true,
+        consentimiento_at: '2026-12-30T11:00:00Z',
+      },
+    ];
+    const resumen = agregarEncuesta(filas);
+    assert.equal(resumen.total, 2);
+    assert.equal(resumen.porRol.opciones.find((item) => item.id === 'juego')?.n, 1);
+    assert.equal(resumen.emailsConConsentimiento, 1);
+    assert.equal(resumen.emails[0]?.email, 'unico-test@example.com');
+    assert.equal(resumen.mejoras.some((item) => item.texto === 'Más campos'), true);
+    const csv = csvEncuesta(filas);
+    assert.equal(csv.includes('unico-test@example.com'), true);
+    assert.equal(csv.includes('ip_hash'), false);
+  });
+
+  it('el hash de IP es SHA-256 y no deja la IP en claro', () => {
+    const hash = hashIp('203.0.113.10');
+    assert.equal(hash.length, 64);
+    assert.equal(hash.includes('203.0.113.10'), false);
+    assert.equal(hashIp('203.0.113.10'), hash);
+  });
+});

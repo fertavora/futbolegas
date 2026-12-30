@@ -57,6 +57,7 @@ export default function SesionCuentaProvider({ children }: { children: ReactNode
   const [usuario, setUsuario] = useState<User | null>(null);
   const [rolListo, setRolListo] = useState(false);
   const [superadminDb, setSuperadminDb] = useState(false);
+  const [superadminListo, setSuperadminListo] = useState(false);
 
   useEffect(() => {
     let activo = true;
@@ -220,15 +221,21 @@ export default function SesionCuentaProvider({ children }: { children: ReactNode
       setPerfil(null);
       setPerfilListo(true);
       setSuperadminDb(false);
+      setSuperadminListo(true);
       return;
     }
 
+    setSuperadminListo(false);
     void fetch('/api/grupos', { cache: 'no-store' })
       .then(async (response) => (response.ok ? response.json() : null))
       .then((payload: { superadmin?: boolean } | null) => {
         setSuperadminDb(payload?.superadmin === true);
+        setSuperadminListo(true);
       })
-      .catch(() => setSuperadminDb(false));
+      .catch(() => {
+        setSuperadminDb(false);
+        setSuperadminListo(true);
+      });
 
     // Cambiar de cuenta no puede seguir mostrando la ficha anterior.
     // El mismo usuario se refresca sin ocultar el header: listo a false
@@ -277,7 +284,7 @@ export default function SesionCuentaProvider({ children }: { children: ReactNode
     return true;
   }, [pathname, router, supabase]);
 
-  const listo = sesionResuelta && rolResuelto && perfilListo;
+  const listo = sesionResuelta && rolResuelto && perfilListo && superadminListo;
 
   const valor = useMemo<SesionCuentaValor>(() => ({
     listo,

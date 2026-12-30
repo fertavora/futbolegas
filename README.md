@@ -13,7 +13,7 @@ yarn dev
 
 `yarn dev` ejecuta `next dev -p 6300`. La app queda en http://localhost:6300.
 
-La web comercial vive en `web/` y es un Next.js aparte, sin claves de Supabase:
+La web comercial vive en `web/` y es un Next.js aparte. La encuesta pública (`/encuesta`) habla con Supabase mediante `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (ver `web/.env.example`):
 
 ```bash
 cd web

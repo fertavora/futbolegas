@@ -19,3 +19,5 @@ export { OnboardingPage } from './OnboardingPage';
 export { RegistroPage } from './RegistroPage';
 export { CampoPage } from './CampoPage';
 export { TemporadasPage } from './TemporadasPage';
+export { EncuestaPage } from './EncuestaPage';
+export { SuperadminEncuestaPage } from './SuperadminEncuestaPage';
