@@ -42,7 +42,7 @@ export default function CompletarPerfil() {
         return;
       }
       const next = new URLSearchParams(window.location.search).get('next');
-      router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/mis-grupos');
+      router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/crear-grupo');
     } catch {
       setError('No se pudo guardar el perfil');
       setEnviando(false);

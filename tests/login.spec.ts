@@ -21,13 +21,7 @@ test('Sin sesión, Entrar abre el acceso de jugadores', { tag: '@smoke' }, async
     await expect(page.getByTestId('tituloAccesoJugadores'), 'El título de acceso jugadores está visible').toBeVisible();
     await expect(page.getByTestId('botonContinuarGoogle'), 'El botón de Google está visible').toBeVisible();
     await expect(page.getByTestId('inputTelefonoJugador'), 'No hay campo de teléfono').toHaveCount(0);
-  });
-
-  await test.step('desde el acceso de jugadores se llega al login de administración', async () => {
-    await page.getByTestId('linkAccesoAdmin').click();
-    await expect(page, 'La URL es el login de administración').toHaveURL(/\/login$/);
-    await expect(page.getByTestId('userField'), 'El campo de email está visible').toBeVisible();
-    await expect(page.getByTestId('passwordField'), 'El campo de contraseña está visible').toBeVisible();
+    await expect(page.getByTestId('linkAccesoAdmin'), 'El acceso de jugadores no enlaza a /login').toHaveCount(0);
   });
 });
 
@@ -149,12 +143,64 @@ test('un next interno lleva al admin a esa pantalla y el menú sigue ofreciendo 
     await page.goto(`/login?next=${encodeURIComponent('/clasificacion')}`);
     await admin.waitForInteractive();
     await admin.login(email, password);
-    await page.waitForURL((url) => url.pathname === '/clasificacion', { waitUntil: 'domcontentloaded' });
+    await page.waitForURL((url) => url.pathname === '/clasificacion' || url.pathname.endsWith('/clasificacion'), { waitUntil: 'domcontentloaded' });
     await header.waitForCuenta();
     await header.abrirMenu();
     await expect(header.menuAdministracion, 'El menú sigue ofreciendo Administración').toBeVisible();
     await header.menuAdministracion.click();
     await page.waitForURL((url) => esRutaAdministracion(url.pathname), { waitUntil: 'domcontentloaded' });
+  });
+});
+
+test('un admin de grupo no entra por /login y el superadmin sí', async ({ page }) => {
+  const administracion = new AdministracionPage(page);
+  const grupoAdmin = {
+    email: process.env.TEST_PLAYER_EMAIL || 'jugador1@futbolegas.com',
+    password: process.env.TEST_PLAYER_PASSWORD || 'password123',
+  };
+  const superadmin = {
+    email: process.env.TEST_SUPERADMIN_EMAIL || 'superadmin@futbolegas.com',
+    password: process.env.TEST_SUPERADMIN_PASSWORD || 'password123',
+  };
+
+  await test.step('/login lleva noindex y no aparece enlazado', async () => {
+    await page.goto('/acceso-jugadores');
+    await expect(page.getByTestId('linkAccesoAdmin'), 'No hay enlace visible a /login').toHaveCount(0);
+    const html = await (await page.request.get('/login')).text();
+    expect(html, '/login pide no indexar').toMatch(/noindex/i);
+  });
+
+  await test.step('un admin de grupo recibe un error genérico y no queda sesión', async () => {
+    await administracion.goto();
+    await administracion.login(grupoAdmin.email, grupoAdmin.password);
+    await expect(page.getByTestId('loginError'), 'El error no revela el motivo').toHaveText('No se pudo iniciar sesión.');
+    await expect(page, 'Sigue en /login').toHaveURL(/\/login/);
+    await page.goto('/administracion');
+    await expect(page, 'La sesión del admin de grupo no queda abierta').toHaveURL(/\/acceso-jugadores/);
+  });
+
+  await test.step('el superadmin de la tabla entra por /login', async () => {
+    await administracion.goto();
+    await administracion.login(superadmin.email, superadmin.password);
+    await page.waitForURL((url) => url.pathname.includes('/administracion') || url.pathname === '/', { waitUntil: 'domcontentloaded' });
+    await expect(page, 'El superadmin no se queda en /login').not.toHaveURL(/\/login/);
+  });
+});
+
+test('el admin de grupo del seed entra por el acceso de prueba', async ({ page }) => {
+  const grupoAdmin = {
+    email: process.env.TEST_PLAYER_EMAIL || 'jugador1@futbolegas.com',
+    password: process.env.TEST_PLAYER_PASSWORD || 'password123',
+  };
+
+  await test.step('la cuenta de prueba deja entrar al admin de grupo', async () => {
+    await page.goto('/acceso-jugadores');
+    await expect(page.getByTestId('accesoPruebaForm'), 'El acceso de prueba está hidratado').toHaveAttribute('data-hydrated', 'true');
+    await fillControlado(page.getByTestId('inputEmailPrueba'), grupoAdmin.email);
+    await fillControlado(page.getByTestId('inputPasswordPrueba'), grupoAdmin.password);
+    await page.getByTestId('buttonEntrarPrueba').click();
+    await page.waitForURL((url) => url.pathname !== '/acceso-jugadores', { waitUntil: 'domcontentloaded' });
+    await expect(page, 'El admin de grupo entra con su cuenta de prueba').not.toHaveURL(/\/acceso-jugadores/);
   });
 });
 

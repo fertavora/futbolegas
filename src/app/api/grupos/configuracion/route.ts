@@ -4,6 +4,11 @@ import { parseCupoTitulares } from '@/lib/crearGrupo';
 import { parseSistemaPuntos, sistemaPuntosCambio } from '@/lib/sistemaPuntos';
 import { confirmacionEliminarGrupo } from '@/lib/grupo';
 import { parseCampoId } from '@/lib/camposGrupo';
+import {
+  abrirTemporadaGrupo,
+  cerrarTemporadaGrupo,
+  listarTemporadasGrupo,
+} from '@/lib/temporadasGrupo';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,11 +41,7 @@ export async function GET(request: NextRequest) {
     .eq('activo', true)
     .order('rol');
 
-  const temporadas = await ctx.supabase
-    .from('temporadas')
-    .select('id, nombre, fecha_inicio, fecha_fin')
-    .eq('grupo_id', ctx.grupo.id)
-    .order('fecha_inicio', { ascending: false });
+  const temporadas = await listarTemporadasGrupo(ctx.supabase, ctx.grupo.id);
 
   const campos = await ctx.supabase
     .from('campos')
@@ -52,7 +53,7 @@ export async function GET(request: NextRequest) {
     grupo: grupo.data,
     camisetas: camisetas.data ?? [],
     miembros: miembros.data ?? [],
-    temporadas: temporadas.data ?? [],
+    temporadas,
     campos: campos.data ?? [],
   });
 }
@@ -178,37 +179,18 @@ export async function PATCH(request: NextRequest) {
 
   if (fila.seccion === 'temporada') {
     const accion = fila.accion;
-    const hoy = new Date().toISOString().slice(0, 10);
-    if (accion === 'cerrar') {
-      const temporadaId = Number(fila.temporada_id);
-      if (!Number.isInteger(temporadaId)) {
-        return NextResponse.json({ error: 'Temporada no válida' }, { status: 400 });
-      }
-      const { error } = await ctx.supabase
-        .from('temporadas')
-        .update({ fecha_fin: hoy })
-        .eq('id', temporadaId)
-        .eq('grupo_id', ctx.grupo.id);
-      if (error) return NextResponse.json({ error: 'No se pudo cerrar la temporada' }, { status: 500 });
-      return NextResponse.json({ ok: true });
+    const resultado = accion === 'cerrar'
+      ? await cerrarTemporadaGrupo(ctx.supabase, ctx.grupo.id, Number(fila.temporada_id), fila.confirmar === true)
+      : accion === 'abrir'
+        ? await abrirTemporadaGrupo(ctx.supabase, ctx.grupo.id, fila.nombre, fila.confirmar_cierre === true)
+        : { ok: false as const, status: 400, error: 'Acción no válida' };
+    if (!resultado.ok) {
+      return NextResponse.json(
+        { error: resultado.error, codigo: resultado.codigo },
+        { status: resultado.status },
+      );
     }
-    if (accion === 'abrir') {
-      const nombre = typeof fila.nombre === 'string' && fila.nombre.trim()
-        ? fila.nombre.trim()
-        : `Temporada ${hoy.slice(0, 4)}`;
-      const fin = `${Number(hoy.slice(0, 4)) + 1}-06-30`;
-      const { error } = await ctx.supabase
-        .from('temporadas')
-        .insert({
-          nombre,
-          fecha_inicio: hoy,
-          fecha_fin: fin,
-          grupo_id: ctx.grupo.id,
-        });
-      if (error) return NextResponse.json({ error: 'No se pudo abrir la temporada' }, { status: 500 });
-      return NextResponse.json({ ok: true });
-    }
-    return NextResponse.json({ error: 'Acción no válida' }, { status: 400 });
+    return NextResponse.json({ ok: true, temporada: resultado.temporada });
   }
 
   if (fila.seccion === 'archivar') {

@@ -11,7 +11,7 @@ export type TituloOrdenable = TituloCampeon & {
 type TemporadaTitulo = {
   nombre: string;
   fecha_inicio: string;
-  fecha_fin: string;
+  fecha_fin: string | null;
 };
 
 export type FilaTituloCampeon = {
@@ -43,7 +43,7 @@ export function titulosDesdeFilas(filas: readonly FilaTituloCampeon[] | null | u
       temporadaId: fila.temporada_id,
       nombre: temporada.nombre,
       fechaInicio: temporada.fecha_inicio,
-      fechaFin: temporada.fecha_fin,
+      fechaFin: temporada.fecha_fin ?? temporada.fecha_inicio,
     });
   }
   return ordenarTitulos(planos).map(({ temporadaId, nombre }) => ({ temporadaId, nombre }));

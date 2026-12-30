@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
   CalendarClock,
   CalendarDays,
+  CalendarRange,
   LayoutDashboard,
   Mail,
   Scale,
@@ -78,6 +79,12 @@ function EnlaceMenu({
       data-testid={testId}
       aria-label={etiquetaPendientes(label, cantidad ?? null)}
       aria-current={activo ? 'page' : undefined}
+      onClick={(event) => {
+        // Un Link a la ruta actual dispara otra navegación RSC. Si el
+        // siguiente clic llega antes de que termine, la URL cambia y el
+        // árbol anterior se queda montado.
+        if (activo) event.preventDefault();
+      }}
       className={cn(
         'flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium',
         activo ? 'bg-accent text-primary' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
@@ -100,7 +107,7 @@ function EnlaceMenu({
 
 export default function MenuLateral() {
   const pathname = usePathname();
-  const { listo, isAdmin, session } = useSesionCuenta();
+  const { listo, session } = useSesionCuenta();
   const grupoCtx = useGrupoOpcional();
   const slug = grupoCtx?.grupo?.slug ?? null;
   const [pendientes, setPendientes] = useState<Pendientes | null>(null);
@@ -110,7 +117,7 @@ export default function MenuLateral() {
   }));
 
   useEffect(() => {
-    if (!listo || !(grupoCtx?.adminGrupo ?? isAdmin)) {
+    if (!listo || !grupoCtx?.adminGrupo) {
       setPendientes(null);
       return;
     }
@@ -132,12 +139,13 @@ export default function MenuLateral() {
       controlador.abort();
       window.removeEventListener(EVENTO_PENDIENTES, cargar);
     };
-  }, [listo, isAdmin, grupoCtx?.adminGrupo, pathname]);
+  }, [listo, grupoCtx?.adminGrupo, pathname]);
 
   if (!listo || !session) return null;
-  const mostrarAdmin = listo && (grupoCtx?.adminGrupo ?? isAdmin);
+  const mostrarAdmin = listo && Boolean(grupoCtx?.adminGrupo);
   const hrefObjeciones = slug ? hrefGrupo(slug, '/administracion/objeciones') : '/administracion/objeciones';
   const hrefInvitaciones = slug ? hrefGrupo(slug, '/administracion/invitaciones') : '/administracion/invitaciones';
+  const hrefTemporadas = slug ? hrefGrupo(slug, '/administracion/temporadas') : '/administracion/temporadas';
   const hrefConfiguracion = slug ? hrefGrupo(slug, '/configuracion') : '/configuracion';
 
   return (
@@ -186,6 +194,13 @@ export default function MenuLateral() {
             activo={activoEn(pathname, hrefInvitaciones)}
             cantidad={pendientes?.invitaciones ?? null}
             contadorTestId="contadorInvitaciones"
+          />
+          <EnlaceMenu
+            href={hrefTemporadas}
+            label="Temporadas"
+            icon={CalendarRange}
+            testId="linkTemporadas"
+            activo={activoEn(pathname, hrefTemporadas)}
           />
           <EnlaceMenu
             href={hrefConfiguracion}

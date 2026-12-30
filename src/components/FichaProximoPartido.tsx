@@ -10,6 +10,8 @@ import CrearPartidoButton from '@/components/CrearPartidoButton';
 import ProximoPartidoVacio from '@/components/ProximoPartidoVacio';
 import { tieneResultadoGuardado } from '@/lib/marcadorPartido';
 import { useSesionCuenta } from '@/components/SesionCuenta';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { puedeEditarGrupo } from '@/lib/grupo';
 import { mostrarCrearPartido } from '@/lib/crearPartido';
 import { accionesAdminProximoPartido } from '@/lib/equiposArmados';
 import { Alineacion } from '@/types/Alineacion';
@@ -29,9 +31,11 @@ import {
 import { toast } from "sonner";
 import FilaCampoPartido from '@/components/FilaCampoPartido';
 import SelectorCampoPartido from '@/components/SelectorCampoPartido';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 export default function FichaProximoPartido({ cromo = 'pagina' }: { cromo?: 'pagina' | 'columna' }) {
   const router = useRouter();
+  const href = useHrefGrupo();
   // DIALOG QUITAR JUGADOR
   const [alineacionQuitar, setAlineacionQuitar] = useState<Alineacion | undefined>();
   const [isDialogQuitarJugadorPartidoOpen, setIsDialogQuitarJugadorPartidoOpen] = useState(false);
@@ -65,10 +69,11 @@ export default function FichaProximoPartido({ cromo = 'pagina' }: { cromo?: 'pag
   const handleOpenDialogAgregarJugadorPartido = () => setIsDialogAgregarJugadorPartidoOpen(true);
 
   const goToArmar = (partidoId: number) => {
-    router.push(`/armarEquipos/${partidoId}`);
+    router.push(href(`/armarEquipos/${partidoId}`));
   }
 
-  const { listo: authResuelta, isAdmin } = useSesionCuenta();
+  const { listo: authResuelta } = useSesionCuenta();
+  const isAdmin = puedeEditarGrupo(useGrupoOpcional());
   const [apiResponse, setApiResponse] = useState<SupabasePartidoAlineacionesResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [editDate, setEditDate] = useState<Date | null>(null);

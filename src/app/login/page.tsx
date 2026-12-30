@@ -4,13 +4,20 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { createClient } from '@/lib/supabaseAuthClient';
-import { esAdmin } from '@/lib/roles';
-import { destinoTrasLogin, esPrimerAcceso, faltaPosicionPrincipal, nextPidePerfil } from '@/lib/destinoLogin';
+import { destinoTrasLogin, nextPidePerfil } from '@/lib/destinoLogin';
+import { ERROR_LOGIN_GENERICO } from '@/lib/accesoCuenta';
 import { mensajeErrorAuth } from '@/lib/mensajeErrorAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+
+async function cuentaEsSuperadmin(
+  supabase: ReturnType<typeof createClient>,
+): Promise<boolean> {
+  const rpc = await supabase.rpc('es_superadmin');
+  return rpc.data === true;
+}
 
 export default function Login() {
   const supabase = createClient();
@@ -19,9 +26,6 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Pasa a true después de hidratar. Los tests no escriben antes: el input es
-  // controlado y el primer render del cliente vacía lo que se hubiera tecleado
-  // sobre el HTML. No quitar el atributo aunque en la app no se lea.
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -31,58 +35,26 @@ export default function Login() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const { data, error } = await supabase.auth.signInWithPassword({
+    const { data, error: fallo } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
-    if (error) {
-      setError(mensajeErrorAuth(error));
+    if (fallo) {
+      setError(mensajeErrorAuth(fallo));
       return;
     }
 
     setError(null);
     const { data: { user } } = await supabase.auth.getUser();
     const autenticado = user ?? data.user;
-    const token = data.session?.access_token;
-    const next = new URLSearchParams(window.location.search).get('next');
-    if (!esAdmin(autenticado, token)) {
-      let ficha: { es_admin?: boolean; posicion_principal?: unknown } | null = null;
-      try {
-        const perfil = await fetch('/api/perfil', { cache: 'no-store' });
-        if (perfil.ok) {
-          const payload = await perfil.json();
-          ficha = payload.data ?? null;
-        }
-      } catch {
-        ficha = null;
-      }
-      if (ficha?.es_admin === true) {
-        router.push(destinoTrasLogin({
-          esAdmin: true,
-          primerAcceso: esPrimerAcceso(autenticado),
-          faltaPosicion: faltaPosicionPrincipal(ficha.posicion_principal),
-          sinJugador: false,
-          next,
-        }));
-        return;
-      }
-      if (!ficha) {
-        router.push(next && next.startsWith('/') && !next.startsWith('//')
-          ? `/completar-perfil?next=${encodeURIComponent(next)}`
-          : '/completar-perfil');
-        return;
-      }
-      router.push(destinoTrasLogin({
-        esAdmin: false,
-        primerAcceso: esPrimerAcceso(autenticado),
-        faltaPosicion: faltaPosicionPrincipal(ficha.posicion_principal),
-        sinJugador: false,
-        next,
-      }));
+    if (!autenticado || !(await cuentaEsSuperadmin(supabase))) {
+      await supabase.auth.signOut();
+      setError(ERROR_LOGIN_GENERICO);
       return;
     }
 
+    const next = new URLSearchParams(window.location.search).get('next');
     let sinJugador = true;
     if (nextPidePerfil(next)) {
       const perfil = await fetch('/api/perfil', { cache: 'no-store' });

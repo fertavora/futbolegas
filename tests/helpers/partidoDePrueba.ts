@@ -1,7 +1,12 @@
 import { expect, type Page } from '@playwright/test';
 import { nowInLeagueTimezone } from '@/lib/dateUtils';
 
-type Temporada = { id: number; fecha_inicio: string; fecha_fin: string; grupo_id: number };
+type Temporada = { id: number; fecha_inicio: string; fecha_fin: string | null; grupo_id: number };
+
+function cubreFecha(temporada: Pick<Temporada, 'fecha_inicio' | 'fecha_fin'>, dia: string): boolean {
+  if (dia < temporada.fecha_inicio) return false;
+  return temporada.fecha_fin == null || dia <= temporada.fecha_fin;
+}
 type Equipo = { id: number };
 
 let secuenciaFecha = 0;
@@ -165,7 +170,7 @@ export function fechaPasadaEnTemporada(
   const ahoraSeg = hora * 3600 + minuto * 60 + segundo;
 
   let dia = temporada.fecha_inicio;
-  if (dia > temporada.fecha_fin) dia = temporada.fecha_fin;
+  if (temporada.fecha_fin && dia > temporada.fecha_fin) dia = temporada.fecha_fin;
   if (dia > hoy) dia = hoy;
 
   const tope = dia === hoy ? Math.max(ahoraSeg, 1) : 86400;
@@ -197,8 +202,9 @@ export async function equiposYTemporadaActual(page: Page): Promise<{
   expect(temporadasRes.ok, `El listado de temporadas debe responder OK (${temporadasRes.status} ${temporadasBody})`).toBeTruthy();
   const temporadas = JSON.parse(temporadasBody) as Temporada[];
   const hoy = nowInLeagueTimezone().slice(0, 10);
-  const temporada = temporadas.find((item) => item.fecha_inicio <= hoy && item.fecha_fin >= hoy);
-  expect(temporada, 'Debe haber una temporada que cubra la fecha de hoy').toBeTruthy();
+  const temporada = temporadas.find((item) => item.fecha_fin == null)
+    ?? temporadas.find((item) => cubreFecha(item, hoy));
+  expect(temporada, 'Debe haber una temporada activa').toBeTruthy();
 
   return {
     equipo1Id: equipos[0].id,
@@ -209,7 +215,7 @@ export async function equiposYTemporadaActual(page: Page): Promise<{
 
 function assertFechaDePrueba(fecha: string, temporada: Pick<Temporada, 'fecha_inicio' | 'fecha_fin'>) {
   expect(fecha.slice(0, 10) >= temporada.fecha_inicio, 'La fecha del partido debe caer dentro de la temporada').toBeTruthy();
-  expect(fecha.slice(0, 10) <= temporada.fecha_fin, 'La fecha del partido no puede pasar del fin de temporada').toBeTruthy();
+  expect(cubreFecha(temporada, fecha.slice(0, 10)), 'La fecha del partido no puede pasar del fin de temporada').toBeTruthy();
   expect(fecha < nowInLeagueTimezone(), 'La fecha del partido de prueba debe ser anterior a ahora').toBeTruthy();
 }
 

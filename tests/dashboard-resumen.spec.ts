@@ -35,7 +35,7 @@ test('en escritorio el inicio es el resumen, en solo lectura', { tag: '@smoke' }
   const resumen = await abrirResumen(page);
 
   await test.step('el logo y Resumen apuntan al inicio, y /resumen vuelve ahí', async () => {
-    await expect(resumen.logo, 'El logo abre el inicio').toHaveAttribute('href', '/');
+    await expect(resumen.logo, 'El logo abre el inicio').toHaveAttribute('href', /\/g\/[^/]+$/);
     await expect(resumen.linkResumen, 'La entrada Resumen abre el inicio').toHaveAttribute('href', /\/g\/[^/]+$/);
     await expect(resumen.linkResumen, 'Resumen es la página actual').toHaveAttribute('aria-current', 'page');
 
@@ -76,7 +76,7 @@ test('en escritorio el inicio es el resumen, en solo lectura', { tag: '@smoke' }
     const total = Array.isArray(cuerpo.data) ? cuerpo.data.length : 0;
     await expect(resumen.filasClasificacion, 'Hay como mucho cinco filas').toHaveCount(Math.min(5, total));
     await expect(resumen.verCompleta, 'El enlace se llama Ver completa').toHaveText('Ver completa');
-    await expect(resumen.verCompleta, 'Ver completa abre la clasificación').toHaveAttribute('href', '/clasificacion');
+    await expect(resumen.verCompleta, 'Ver completa abre la clasificación').toHaveAttribute('href', /\/g\/[^/]+\/clasificacion$/);
     await resumen.verCompleta.click();
     await expect(page, 'Ver completa abre la clasificación').toHaveURL(/\/clasificacion$/);
     await expect(page.getByTestId('clasificacionTable'), 'La clasificación completa está montada').toBeVisible();
@@ -142,7 +142,7 @@ test('en escritorio el inicio es el resumen, en solo lectura', { tag: '@smoke' }
       expect(Math.abs(primero!.width - segundo!.width), 'Los marcadores tienen el mismo ancho').toBeLessThan(2);
     }
     await expect(resumen.verTodos, 'El enlace se llama Ver todos').toHaveText('Ver todos');
-    await expect(resumen.verTodos, 'Ver todos abre Partidos').toHaveAttribute('href', '/partidos');
+    await expect(resumen.verTodos, 'Ver todos abre Partidos').toHaveAttribute('href', /\/g\/[^/]+\/partidos$/);
   });
 
   await test.step('una fila abre el detalle y Ver todos abre Partidos', async () => {

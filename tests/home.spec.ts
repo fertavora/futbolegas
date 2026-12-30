@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures/baseFixture';
 import { type ClasificacionPage } from './pageobjects/ClasificacionPage';
 import { type UltimoPartidoPage } from './pageobjects/UltimoPartidoPage';
+import { rutaGrupo } from './helpers/grupoPrueba';
 
 test('Home - Próximo partido', { tag: '@smoke' }, async ({ homePage }) => {
   const tarjeta = homePage.divProximoPartido;
@@ -12,7 +13,7 @@ test('Home - Próximo partido', { tag: '@smoke' }, async ({ homePage }) => {
 
   if (await tarjeta.count()) {
     await test.step('la tarjeta compacta enlaza al partido sin hrs.', async () => {
-      await expect(tarjeta, 'La tarjeta es el enlace al próximo partido').toHaveAttribute('href', '/proximoPartido');
+      await expect(tarjeta, 'La tarjeta es el enlace al próximo partido').toHaveAttribute('href', rutaGrupo('/proximoPartido'));
       await expect(homePage.proximoPartidoKicker, 'El eyebrow nombra el próximo partido').toContainText('Próximo partido');
       await expect(homePage.proximoPartidoCuando, 'La fecha y la hora van en una línea, sin hrs.').not.toContainText('hrs.');
       await expect(homePage.proximoPartidoEstado, 'La tercera línea muestra el estado o la llamada a la acción').toBeVisible();

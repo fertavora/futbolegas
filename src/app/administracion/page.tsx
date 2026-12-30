@@ -28,6 +28,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { SupabasePartidoResponse } from '@/types/SupabasePartidoResponse';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import dayjs from '@/lib/dayjsConfig';
@@ -37,6 +38,9 @@ import { EnlaceGrupoAdmin } from '@/components/EnlaceGrupoAdmin';
 import { etiquetaNivel } from '@/lib/objecionesNivel';
 import SelectorCampoPartido from '@/components/SelectorCampoPartido';
 import FilaCampoPartido from '@/components/FilaCampoPartido';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { hrefGrupo, puedeEditarGrupo } from '@/lib/grupo';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 type FichaAdmin = {
   id: number;
@@ -109,7 +113,7 @@ export default function Administracion() {
   const [loading, setLoading] = useState<boolean>(true);
   const [loadingRequest, setLoadingRequest] = useState<boolean>(true);
   const [nextGameResponse, setNextGameResponse] = useState<SupabasePartidoResponse | null>(null);
-  const { listo, session, isAdmin, isSuperAdmin, perfil, recargarPerfil } = useSesionCuenta();
+  const { listo, session, isSuperAdmin, perfil, recargarPerfil } = useSesionCuenta();
 
   const [nombre, setNombre] = useState('');
   const [dorsal, setDorsal] = useState('');
@@ -142,6 +146,14 @@ export default function Administracion() {
   const [resolviendoObjecion, setResolviendoObjecion] = useState<number | null>(null);
 
   const router = useRouter();
+  const href = useHrefGrupo();
+  const grupoCtx = useGrupoOpcional();
+  const grupoListo = Boolean(grupoCtx?.listo);
+  const autorizado = puedeEditarGrupo(grupoCtx);
+  const slug = grupoCtx?.grupo?.slug ?? null;
+  const hrefInvitaciones = slug ? hrefGrupo(slug, '/administracion/invitaciones') : '/administracion/invitaciones';
+  const hrefObjeciones = slug ? hrefGrupo(slug, '/administracion/objeciones') : '/administracion/objeciones';
+  const hrefTemporadas = slug ? hrefGrupo(slug, '/administracion/temporadas') : '/administracion/temporadas';
 
   const getNextGame = useCallback(async () => {
     try {
@@ -425,23 +437,24 @@ export default function Administracion() {
   };
 
   useEffect(() => {
-    if (!listo) return;
+    if (!listo || !grupoListo) return;
     if (!session) {
-      router.push('/login');
+      router.push('/acceso-jugadores');
       return;
     }
-    if (!isAdmin) {
-      router.push('/mi-perfil');
+    if (!autorizado) {
+      router.push(href('/mi-perfil'));
       return;
     }
     setLoading(false);
-  }, [listo, session, isAdmin, router]);
+  }, [listo, grupoListo, session, autorizado, router, href]);
 
   useEffect(() => {
+    if (!autorizado) return;
     void getNextGame();
     void cargarFichas();
     void cargarObjeciones();
-  }, [getNextGame, cargarFichas, cargarObjeciones]);
+  }, [autorizado, getNextGame, cargarFichas, cargarObjeciones]);
 
   const aplicarPermiso = (id: number, esAdminFicha: boolean) => {
     setFichas((prev) => prev.map((ficha) => ficha.id === id ? { ...ficha, es_admin: esAdminFicha } : ficha));
@@ -449,7 +462,7 @@ export default function Administracion() {
 
   const dejarDeSerAdmin = async () => {
     await recargarPerfil();
-    router.push('/mi-perfil');
+    router.push(href('/mi-perfil'));
   };
 
   const revisarObjeciones = () => {
@@ -547,6 +560,30 @@ export default function Administracion() {
         </h1>
         <p data-testid="emailAdministracion" className="truncate text-xs text-muted-foreground">{session?.user.email}</p>
       </header>
+
+      <nav data-testid="enlacesAdministracion" aria-label="Secciones de administración" className="grid grid-cols-3 gap-2">
+        <Link
+          href={hrefInvitaciones}
+          data-testid="enlaceAdminInvitaciones"
+          className="rounded-lg border border-border bg-card px-2 py-2 text-center text-xs font-medium text-foreground"
+        >
+          Invitaciones
+        </Link>
+        <Link
+          href={hrefObjeciones}
+          data-testid="enlaceAdminObjeciones"
+          className="rounded-lg border border-border bg-card px-2 py-2 text-center text-xs font-medium text-foreground"
+        >
+          Objeciones
+        </Link>
+        <Link
+          href={hrefTemporadas}
+          data-testid="enlaceAdminTemporadas"
+          className="rounded-lg border border-border bg-card px-2 py-2 text-center text-xs font-medium text-foreground"
+        >
+          Temporadas
+        </Link>
+      </nav>
 
       <BannerObjeciones cantidad={objeciones.length} onRevisar={revisarObjeciones} />
 

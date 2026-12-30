@@ -87,7 +87,13 @@ test('el menú lateral navega a cada sección', { tag: '@smoke' }, async ({ page
   for (const enlace of ENLACES) {
     await test.step(`abre ${enlace.nombre}`, async () => {
       const link = dashboard.navPrincipal.getByRole('link', { name: enlace.nombre, exact: true });
-      await link.click();
+      // El marco ya abre en Resumen. Pulsar el enlace actual arranca una
+      // navegación que la URL y el testid de Resumen dan por terminada, y el
+      // clic siguiente compite con ella.
+      if (await link.getAttribute('aria-current') !== 'page') {
+        await link.click();
+        await page.waitForURL(new RegExp(`${enlace.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+      }
       await expect(page, `La URL es ${enlace.href}`).toHaveURL(new RegExp(`${enlace.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
       await expect(link, `${enlace.nombre} queda marcado como página actual`).toHaveAttribute('aria-current', 'page');
       await expect(page.getByTestId(enlace.listo), `La sección ${enlace.nombre} está montada`).toBeVisible({ timeout: 30000 });
@@ -111,6 +117,7 @@ test('un jugador ve el dashboard sin el bloque de Administración', { tag: '@smo
     await expect(dashboard.bloqueAdministracion, 'El jugador no ve Administración').toHaveCount(0);
     await expect(dashboard.linkObjeciones, 'No hay enlace a Objeciones').toHaveCount(0);
     await expect(dashboard.linkInvitaciones, 'No hay enlace a Invitaciones').toHaveCount(0);
+    await expect(dashboard.linkTemporadas, 'No hay enlace a Temporadas').toHaveCount(0);
   });
 
   await test.step('el contador de pendientes no responde al jugador', async () => {

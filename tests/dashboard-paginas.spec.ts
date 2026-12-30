@@ -78,7 +78,7 @@ async function crearProximoSiFalta(page: Page): Promise<number | null> {
   if (await ficha.count()) return null;
 
   const { equipo1Id, equipo2Id, temporada } = await equiposYTemporadaActual(page);
-  const fin = dayjs.utc(`${temporada.fecha_fin}T23:59:59`);
+  const fin = dayjs.utc(`${temporada.fecha_fin ?? '9999-12-31'}T23:59:59`);
   let cursor = dayjs.utc(nowInLeagueTimezone()).add(2, 'hour');
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   expect(url, 'Hay URL local de Supabase').toBeTruthy();
@@ -338,7 +338,7 @@ test('objeciones e invitaciones son solo de admin', { tag: '@smoke' }, async ({ 
     expect(objeciones.status(), 'Sin sesión las objeciones responden 401').toBe(401);
     expect(invitaciones.status(), 'Sin sesión las invitaciones responden 401').toBe(401);
     await irA(page, '/administracion/objeciones');
-    await expect(page, 'Sin sesión va al login').toHaveURL(/\/login/);
+    await expect(page, 'Sin sesión va al acceso de jugadores').toHaveURL(/\/acceso-jugadores/);
     await expect(page.getByTestId('objecion-nivel-desde'), 'Sin sesión no se ve el nivel').toHaveCount(0);
   });
 

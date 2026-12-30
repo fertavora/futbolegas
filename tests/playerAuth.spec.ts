@@ -2,11 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { irA } from './helpers/irA';
 import { esperarSesionAsentada } from './helpers/esperarSesionAsentada';
 import { fillControlado } from './helpers/fillControlado';
-import { cuentaJugadorPrincipal } from './helpers/cuentasJugador';
+import { cuentaJugadorSinAdmin } from './helpers/cuentasJugador';
 import { AccesoJugadoresPage, HeaderPage, PerfilPage } from './pageobjects';
 import { adminRest } from './helpers/adminRest';
 
-const cuenta = cuentaJugadorPrincipal();
+const cuenta = cuentaJugadorSinAdmin();
 
 type JugadorPrueba = {
   id: number;
@@ -17,14 +17,14 @@ type JugadorPrueba = {
 
 async function jugadoresVinculados(): Promise<JugadorPrueba[]> {
   const response = await adminRest(
-    '/rest/v1/jugadores?select=id,nombre,dorsal,nivel&user_id=not.is.null&order=id.asc&limit=2'
+    '/rest/v1/jugadores?select=id,nombre,dorsal,nivel&user_id=not.is.null&order=id.asc&limit=3'
   );
   if (!response.ok) {
     throw new Error(`No se pudieron leer los jugadores de prueba (${response.status})`);
   }
   const rows = await response.json();
-  if (!rows[0] || !rows[1]) {
-    throw new Error('Faltan los dos jugadores de prueba vinculados');
+  if (!rows[0] || !rows[1] || !rows[2]) {
+    throw new Error('Faltan los jugadores de prueba vinculados');
   }
   return rows;
 }
@@ -58,7 +58,9 @@ test.describe.serial('Acceso jugadores', () => {
   let ajeno: JugadorPrueba;
 
   test.beforeAll(async () => {
-    [propio, ajeno] = await jugadoresVinculados();
+    const vinculados = await jugadoresVinculados();
+    propio = vinculados[2];
+    ajeno = vinculados[1];
     await resetJugador(propio.id, {
       nombre: propio.nombre,
       posicion_principal: 'defensa',
@@ -276,7 +278,7 @@ test.describe.serial('Acceso jugadores', () => {
       await expect(page.getByTestId('confirmacionCerrarSesion'), 'Cerrar sesión pide confirmación').toBeVisible();
       await page.getByTestId('buttonConfirmarCerrarSesion').click();
       await expect(page.getByTestId('linkEntrar'), 'Al cerrar sesión vuelve Entrar').toBeVisible();
-      await page.waitForURL((url) => url.pathname === '/');
+      await page.waitForURL((url) => url.pathname === '/' || url.pathname === '/acceso-jugadores');
 
       await acceso.goto();
       await acceso.entrar(cuenta.email, cuenta.password);

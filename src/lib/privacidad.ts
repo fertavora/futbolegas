@@ -28,15 +28,7 @@ export function esApiProtegida(pathname: string): boolean {
 }
 
 export function pantallaLoginPara(pathname: string): '/login' | '/acceso-jugadores' {
-  if (
-    pathname === '/login'
-    || pathname.startsWith('/administracion')
-    || pathname.startsWith('/armarEquipos')
-    || pathname.startsWith('/superadmin')
-    || pathname.includes('/administracion')
-    || pathname.includes('/armarEquipos')
-    || pathname.includes('/configuracion')
-  ) {
+  if (pathname === '/login' || pathname.startsWith('/superadmin')) {
     return '/login';
   }
   return '/acceso-jugadores';

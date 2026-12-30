@@ -33,8 +33,11 @@ describe('privacidad sin sesión', () => {
 
   it('redirige al login conservando un next interno', () => {
     assert.equal(destinoLoginSinSesion('/clasificacion'), '/acceso-jugadores?next=%2Fclasificacion');
-    assert.equal(destinoLoginSinSesion('/administracion'), '/login?next=%2Fadministracion');
+    assert.equal(destinoLoginSinSesion('/administracion'), '/acceso-jugadores?next=%2Fadministracion');
+    assert.equal(pantallaLoginPara('/administracion'), '/acceso-jugadores');
+    assert.equal(pantallaLoginPara('/armarEquipos/1'), '/acceso-jugadores');
     assert.equal(pantallaLoginPara('/superadmin'), '/login');
+    assert.equal(destinoLoginSinSesion('/superadmin'), '/login?next=%2Fsuperadmin');
     assert.equal(destinoLoginSinSesion('https://evil.example'), '/acceso-jugadores');
   });
 

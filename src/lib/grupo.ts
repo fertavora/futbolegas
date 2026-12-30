@@ -40,6 +40,21 @@ export function hrefGrupo(slug: string, ruta = '/'): string {
   return `/g/${slug}${limpia}`;
 }
 
+/** Con slug de grupo, la ruta cuelga de `/g/[slug]`. Sin slug se deja igual. */
+export function hrefEnGrupo(slug: string | null | undefined, ruta: string): string {
+  return slugGrupoValido(slug) ? hrefGrupo(slug, ruta) : ruta;
+}
+
+/** Reescribe un aviso (`/proximoPartido`, `/partidoDetalle/1`) al grupo del partido. */
+export function urlAvisoGrupo(slug: string | null | undefined, url: string): string {
+  if (!url.startsWith('/') || url.startsWith('//') || url.startsWith('/g/')) return url;
+  const corte = url.indexOf('?');
+  const path = corte === -1 ? url : url.slice(0, corte);
+  const query = corte === -1 ? '' : url.slice(corte);
+  if (path !== '/' && !esRutaLegadoGrupo(path)) return url;
+  return `${hrefEnGrupo(slug, path)}${query}`;
+}
+
 export function slugDesdeRuta(pathname: string): string | null {
   const partes = pathname.split('/').filter(Boolean);
   if (partes[0] !== 'g' || !partes[1]) return null;
@@ -82,6 +97,18 @@ export function puedeAdministrarGrupo(opciones: {
   rol: RolGrupo | null | undefined;
 }): boolean {
   return opciones.superadmin || opciones.rol === 'admin';
+}
+
+/** Puede editar pantallas de gestión según el rol del grupo en contexto. */
+export function puedeEditarGrupo(contexto: {
+  superadmin: boolean;
+  grupo: { rol: RolGrupo | null } | null;
+} | null | undefined): boolean {
+  if (!contexto) return false;
+  return puedeAdministrarGrupo({
+    superadmin: contexto.superadmin,
+    rol: contexto.grupo?.rol ?? null,
+  });
 }
 
 export function confirmacionEliminarGrupo(nombreGrupo: string, escrito: string): boolean {

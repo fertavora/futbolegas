@@ -68,7 +68,7 @@ test.describe('Partidos', () => {
       for (const partido of partidosData) {
         const fecha = partido.fecha.split('T')[0];
         expect(fecha >= targetSeason.fecha_inicio, `La fecha ${fecha} debe ser >= ${targetSeason.fecha_inicio}`).toBe(true);
-        expect(fecha <= targetSeason.fecha_fin, `La fecha ${fecha} debe ser <= ${targetSeason.fecha_fin}`).toBe(true);
+        expect(targetSeason.fecha_fin == null || fecha <= targetSeason.fecha_fin, `La fecha ${fecha} no pasa del fin de temporada`).toBe(true);
       }
     });
   });

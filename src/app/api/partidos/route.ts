@@ -228,7 +228,7 @@ export async function POST(request: NextRequest) {
     // A failed notification must not fail the insert. Sin claves VAPID el push
     // no se envía y el partido se crea igual.
     after(() =>
-      notificarPartidoCreado(creado).catch(() => {
+      notificarPartidoCreado(creado, ctx.grupo.slug).catch(() => {
         console.error('Notificación de partido falló');
       }),
     );

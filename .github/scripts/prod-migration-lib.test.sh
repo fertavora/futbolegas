@@ -374,6 +374,37 @@ fi
 if grep -q 'self-hosted' "$qa_workflow"; then
   fail "QA workflow must not use a self-hosted runner"
 fi
+if ! grep -q 'ghcr.io/fertavora/futbolegas-qa-web' "$qa_workflow"; then
+  fail "QA workflow does not publish the QA web image"
+fi
+if ! grep -q 'packages: write' "$qa_workflow"; then
+  fail "QA workflow is missing packages: write"
+fi
+if grep -q 'docker system prune\|docker image prune' "$qa_workflow" "${root}/.github/scripts/deploy-qa-web.sh"; then
+  fail "QA deploy must not prune Docker"
+fi
+if ! grep -q '127.0.0.1:3210' "${root}/deploy/qa/docker-compose.yml"; then
+  fail "QA compose does not publish 127.0.0.1:3210"
+fi
+if ! grep -q 'PLAYER_TEST_AUTH=1' "${root}/.github/scripts/deploy-qa-web.sh"; then
+  fail "QA deploy does not write PLAYER_TEST_AUTH=1 into the runtime env"
+fi
+if grep -q 'PLAYER_TEST_AUTH' "${root}/.github/scripts/deploy-vercel-prod.sh" "$workflow" "${root}/.github/scripts/reset-demo-db.sh"; then
+  fail "production or demo deploy must not enable PLAYER_TEST_AUTH"
+fi
+if ! grep -q 'apply-vps-migrations.sh qa' "$qa_workflow"; then
+  fail "QA workflow no longer applies QA migrations through the tunnel"
+fi
+if ! grep -q 'NEXT_PUBLIC_REGISTRO_CERRADO=true' "$qa_workflow"; then
+  fail "QA image build does not close registration"
+fi
+if ! grep -q 'ARG NEXT_PUBLIC_REGISTRO_CERRADO=' "${root}/Dockerfile" \
+  || ! grep -q 'NEXT_PUBLIC_REGISTRO_CERRADO=$NEXT_PUBLIC_REGISTRO_CERRADO' "${root}/Dockerfile"; then
+  fail "Dockerfile does not accept NEXT_PUBLIC_REGISTRO_CERRADO at build time"
+fi
+if grep -q 'NEXT_PUBLIC_REGISTRO_CERRADO' "$workflow" "${root}/.github/scripts/deploy-vercel-prod.sh"; then
+  fail "production deploy must not set the QA registration flag"
+fi
 if grep -q 'upload-artifact' "$workflow"; then
   fail "workflow still uploads the pre-migration backup"
 fi
@@ -505,8 +536,8 @@ import json
 import sys
 doc = json.load(open(sys.argv[1]))
 enabled = doc["git"]["deploymentEnabled"]
-if enabled != {"main": False}:
-    raise SystemExit(f"deploymentEnabled must disable only main, got {enabled!r}")
+if enabled != {"main": False, "develop": False}:
+    raise SystemExit(f"deploymentEnabled must disable main and develop, got {enabled!r}")
 command = doc["ignoreCommand"]
 if not command.startswith("bash .github/scripts/vercel-ignore-build.sh "):
     raise SystemExit(f"ignoreCommand must call vercel-ignore-build.sh, got {command!r}")
@@ -976,6 +1007,12 @@ if [ ! -f "$env_doc" ]; then
 fi
 if ! grep -q 'qa.futbolegas.app' "$env_doc" || ! grep -q 'inicio.futbolegas.app' "$env_doc"; then
   fail "environments docs do not name the QA and production URLs"
+fi
+if ! grep -q 'PLAYER_TEST_AUTH=1' "$env_doc"; then
+  fail "environments docs do not mention the QA player test login"
+fi
+if ! grep -q 'NEXT_PUBLIC_REGISTRO_CERRADO=true' "$env_doc" || ! grep -q 'enable_signup=false' "$env_doc"; then
+  fail "environments docs do not mention closed registration on QA"
 fi
 if grep -q 'HEAD\^' "$root/vercel.json"; then
   fail "vercel.json ignoreCommand still diffs against HEAD^"

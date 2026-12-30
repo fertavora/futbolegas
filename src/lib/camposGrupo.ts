@@ -17,9 +17,92 @@ export function coordsValidas(lat: number | null, lng: number | null): boolean {
   return lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
 }
 
+export const ERROR_ENLACE_MAPS = 'El enlace de Google Maps no es válido';
+export const ERROR_UBICACION_MAPS = 'No encontramos la ubicación en este enlace. En Google Maps, abre el campo, pulsa Compartir y pega aquí el enlace';
+
+const HOSTS_MAPS_CUALQUIER_RUTA = new Set(['maps.app.goo.gl', 'goo.gl', 'maps.google.com']);
+const HOSTS_MAPS_RUTA_MAPS = new Set(['google.com', 'www.google.com']);
+
+function rutaGoogleMaps(pathname: string): boolean {
+  return pathname === '/maps' || pathname.startsWith('/maps/');
+}
+
+/** Solo HTTPS de Google Maps. google.com y www.google.com exigen ruta /maps. */
+export function urlMapsPermitida(valor: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(valor.trim());
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:') return false;
+  if (url.username || url.password) return false;
+  if (url.port && url.port !== '443') return false;
+  const host = url.hostname.toLowerCase();
+  if (HOSTS_MAPS_CUALQUIER_RUTA.has(host)) return true;
+  if (HOSTS_MAPS_RUTA_MAPS.has(host)) return rutaGoogleMaps(url.pathname);
+  return false;
+}
+
+const ID_LUGAR_MAPS = /0x[0-9a-fA-F]+:0x[0-9a-fA-F]+/;
+
+export function idLugarMaps(url: string): string | null {
+  const match = textoMapsDecodificado(url).match(ID_LUGAR_MAPS);
+  return match ? match[0] : null;
+}
+
+/** El preview de Maps devuelve lng,lat en el primer triple. */
+export function coordsDesdePreviewMaps(texto: string): { lat: number; lng: number } | null {
+  const match = texto.match(/\[\[(?:-?\d+(?:\.\d+)?),(-?\d+\.\d+),(-?\d+\.\d+)\]/);
+  if (!match) return coordsDesdeMapsUrl(texto);
+  const lng = Number(match[1]);
+  const lat = Number(match[2]);
+  if (!coordsValidas(lat, lng) || lat == null || lng == null) return null;
+  return { lat, lng };
+}
+
+export function urlPreviewLugarMaps(idLugar: string): string | null {
+  if (!ID_LUGAR_MAPS.test(idLugar)) return null;
+  const pb = `!1m14!1s${idLugar}!3m12!1m3!1d1000!2d0!3d0!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1`;
+  return `https://www.google.com/maps/preview/place?authuser=0&hl=en&gl=us&q=${encodeURIComponent(idLugar)}&pb=${encodeURIComponent(pb)}&ucbcb=1`;
+}
+
+/** Lee el continue de consent.google.com sin pedir ese host. */
+export function continuarDesdeConsentimiento(valor: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(valor.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  if (url.username || url.password) return null;
+  if (url.hostname.toLowerCase() !== 'consent.google.com') return null;
+  const destino = url.searchParams.get('continue')?.trim();
+  return destino || null;
+}
+
+export function urlMapsParaPedir(valor: string): string {
+  const url = new URL(valor);
+  const host = url.hostname.toLowerCase();
+  if ((host === 'google.com' || host === 'www.google.com' || host === 'maps.google.com') && !url.searchParams.has('ucbcb')) {
+    url.searchParams.set('ucbcb', '1');
+  }
+  return url.href;
+}
+
+function textoMapsDecodificado(url: string): string {
+  const texto = url.trim();
+  try {
+    return decodeURIComponent(texto);
+  } catch {
+    return texto;
+  }
+}
+
 /** Extrae lat/lng de un enlace de Google Maps, si el texto las trae. */
 export function coordsDesdeMapsUrl(url: string): { lat: number; lng: number } | null {
-  const texto = url.trim();
+  const texto = textoMapsDecodificado(url);
   if (!texto) return null;
 
   const patrones = [
@@ -27,6 +110,7 @@ export function coordsDesdeMapsUrl(url: string): { lat: number; lng: number } | 
     new RegExp(`[?&](?:q|query|destination)=${COORD},${COORD}`),
     new RegExp(`!3d${COORD}!4d${COORD}`),
     new RegExp(`!2d${COORD}!3d${COORD}`),
+    new RegExp(`[?&]ll=${COORD},${COORD}`),
   ];
 
   for (const patron of patrones) {
@@ -56,9 +140,25 @@ export function urlComoLlegar(campo: Pick<CampoResumen, 'lat' | 'lng' | 'direcci
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destinoComoLlegar(campo))}`;
 }
 
-/** Embed clásico de Google Maps: no pide API key. */
-export function urlMapaEmbebido(campo: Pick<CampoResumen, 'lat' | 'lng' | 'direccion' | 'google_maps_url' | 'nombre'>): string {
-  return `https://maps.google.com/maps?q=${encodeURIComponent(destinoComoLlegar(campo))}&z=16&output=embed`;
+export function campoTieneCoords(campo: Pick<CampoResumen, 'lat' | 'lng'>): boolean {
+  return campo.lat != null && campo.lng != null && coordsValidas(campo.lat, campo.lng);
+}
+
+/**
+ * Mapa embebido con coordenadas. Con NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY usa la Maps Embed API
+ * oficial, que llena la caja. Sin key (CI, entornos sin configurar) cae al embed clásico.
+ */
+export function urlMapaEmbebido(
+  campo: Pick<CampoResumen, 'lat' | 'lng'>,
+  apiKey: string | undefined = process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY,
+): string | null {
+  if (!campoTieneCoords(campo) || campo.lat == null || campo.lng == null) return null;
+  const coords = encodeURIComponent(`${campo.lat},${campo.lng}`);
+  const key = apiKey?.trim();
+  if (key) {
+    return `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(key)}&q=${coords}&zoom=16&language=es`;
+  }
+  return `https://maps.google.com/maps?q=${coords}&z=16&output=embed`;
 }
 
 export function urlMapsBusqueda(campo: Pick<CampoResumen, 'lat' | 'lng' | 'direccion' | 'nombre'>): string {
@@ -91,8 +191,8 @@ export function parseCampoEntrada(body: unknown): { ok: true; value: CampoEntrad
     ? fila.google_maps_url.trim()
     : null;
 
-  if (googleMapsUrl && !/^https?:\/\//i.test(googleMapsUrl)) {
-    return { ok: false, error: 'El enlace de Google Maps no es válido' };
+  if (googleMapsUrl && !urlMapsPermitida(googleMapsUrl)) {
+    return { ok: false, error: ERROR_ENLACE_MAPS };
   }
 
   let lat = parseNumeroCoord(fila.lat);

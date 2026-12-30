@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import CamisetaEquipo from '@/components/CamisetaEquipo';
 import { ControlModoCamisetas } from '@/components/ControlModoCamisetas';
@@ -20,6 +21,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import FormularioCampo, { valoresCampoVacios, type FormularioCampoValores } from '@/components/FormularioCampo';
 import type { CampoGrupo } from '@/types/Campo';
+import { hrefGrupo } from '@/lib/grupo';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 const selectClassName = 'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
@@ -29,8 +32,6 @@ type Miembro = {
   jugadores: { id: number; nombre: string } | { id: number; nombre: string }[];
 };
 
-type Temporada = { id: number; nombre: string; fecha_inicio: string; fecha_fin: string };
-
 function nombreMiembro(fila: Miembro): string {
   const jugador = Array.isArray(fila.jugadores) ? fila.jugadores[0] : fila.jugadores;
   return jugador?.nombre ?? `Jugador ${fila.jugador_id}`;
@@ -38,6 +39,7 @@ function nombreMiembro(fila: Miembro): string {
 
 export default function ConfiguracionGrupo() {
   const router = useRouter();
+  const href = useHrefGrupo();
   const { grupo, adminGrupo, recargar, listo } = useGrupo();
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,8 +53,6 @@ export default function ConfiguracionGrupo() {
   const [confirmarPuntos, setConfirmarPuntos] = useState(false);
   const [camisetas, setCamisetas] = useState<CamisetaGrupo[]>([]);
   const [miembros, setMiembros] = useState<Miembro[]>([]);
-  const [temporadas, setTemporadas] = useState<Temporada[]>([]);
-  const [nombreTemporada, setNombreTemporada] = useState('');
   const [confirmarArchivo, setConfirmarArchivo] = useState('');
   const [nuevaCamiseta, setNuevaCamiseta] = useState('Nueva');
   const [modoColores, setModoColores] = useState<'con' | 'sin'>('con');
@@ -65,7 +65,7 @@ export default function ConfiguracionGrupo() {
   const cargar = useCallback(async () => {
     const response = await fetch('/api/grupos/configuracion', { cache: 'no-store' });
     if (response.status === 403) {
-      router.replace('/mi-perfil');
+      router.replace(href('/mi-perfil'));
       return;
     }
     if (!response.ok) {
@@ -92,20 +92,19 @@ export default function ConfiguracionGrupo() {
     setModoColores(esSinColores(camisetasCargadas) ? 'sin' : 'con');
     setCamisetasPrevias(null);
     setMiembros(Array.isArray(payload.miembros) ? payload.miembros : []);
-    setTemporadas(Array.isArray(payload.temporadas) ? payload.temporadas : []);
     setCampos(Array.isArray(payload.campos) ? payload.campos as CampoGrupo[] : []);
     setCampoDefectoId(g.campo_defecto_id != null ? Number(g.campo_defecto_id) : null);
     setCargando(false);
-  }, [router]);
+  }, [router, href]);
 
   useEffect(() => {
     if (!listo) return;
     if (!adminGrupo) {
-      router.replace('/mi-perfil');
+      router.replace(href('/mi-perfil'));
       return;
     }
     void cargar();
-  }, [adminGrupo, cargar, listo, router]);
+  }, [adminGrupo, cargar, listo, router, href]);
 
   const guardarGeneral = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -471,46 +470,22 @@ export default function ConfiguracionGrupo() {
 
       <Card>
         <CardHeader>
-          <CardTitle data-testid="tituloConfigTemporadas" className="text-base">Temporadas y gestión</CardTitle>
+          <CardTitle data-testid="tituloConfigTemporadas" className="text-base">Temporadas</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Button asChild className="w-full" data-testid="enlaceConfigTemporadas">
+            <Link href={grupo?.slug ? hrefGrupo(grupo.slug, '/administracion/temporadas') : '/administracion/temporadas'}>
+              Gestionar temporadas
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle data-testid="tituloConfigGestion" className="text-base">Administradores y archivo</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <ul className="space-y-2" data-testid="listaTemporadasConfig">
-            {temporadas.map((temporada) => (
-              <li key={temporada.id} className="flex items-center justify-between gap-2 text-sm" data-testid={`temporadaConfig-${temporada.id}`}>
-                <span>{temporada.nombre}</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  data-testid={`cerrarTemporada-${temporada.id}`}
-                  onClick={() => {
-                    void fetch('/api/grupos/configuracion', {
-                      method: 'PATCH',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ seccion: 'temporada', accion: 'cerrar', temporada_id: temporada.id }),
-                    }).then(() => cargar());
-                  }}
-                >
-                  Cerrar
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <Input data-testid="nombreNuevaTemporada" value={nombreTemporada} onChange={(e) => setNombreTemporada(e.target.value)} placeholder="Nombre de la nueva temporada" />
-          <Button
-            type="button"
-            className="w-full"
-            data-testid="abrirTemporada"
-            onClick={() => {
-              void fetch('/api/grupos/configuracion', {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ seccion: 'temporada', accion: 'abrir', nombre: nombreTemporada }),
-              }).then(() => cargar());
-            }}
-          >
-            Abrir temporada
-          </Button>
           <ul className="space-y-2" data-testid="listaAdminsGrupo">
             {miembros.map((miembro) => (
               <li key={miembro.jugador_id} className="flex items-center justify-between gap-2 text-sm" data-testid={`miembroConfig-${miembro.jugador_id}`}>

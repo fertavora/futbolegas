@@ -9,6 +9,9 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { useRouter } from 'next/navigation';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { puedeEditarGrupo } from '@/lib/grupo';
 import { toast } from "sonner";
 import {
   AvisosArmado,
@@ -52,7 +55,10 @@ const AVISO_CUPO = 'Necesitas 14 o 16 titulares para generarlos';
 
 export default function ArmarEquipos({ params }: {params: Promise<{ partidoId: string }>}) {
   const router = useRouter();
-  const { listo, session, isAdmin } = useSesionCuenta();
+  const href = useHrefGrupo();
+  const { listo, session } = useSesionCuenta();
+  const grupoCtx = useGrupoOpcional();
+  const autorizado = puedeEditarGrupo(grupoCtx);
   const { partidoId } = use(params);
   const [alienacionesData, setAlineacionesData] = useState<SupabasePartidoAlineacionesResponse | null>(null);
   const [availablePlayers, setAvailablePlayers] = useState<Alineacion[]>([]);
@@ -354,10 +360,10 @@ export default function ArmarEquipos({ params }: {params: Promise<{ partidoId: s
   }
 
   useEffect(() => {
-    if (!listo) return;
-    if (!session) router.push('/login');
-    else if (!isAdmin) router.push('/mi-perfil');
-  }, [listo, session, isAdmin, router]);
+    if (!listo || !grupoCtx?.listo) return;
+    if (!session) router.push('/acceso-jugadores');
+    else if (!autorizado) router.push(href('/mi-perfil'));
+  }, [listo, grupoCtx?.listo, session, autorizado, router, href]);
 
   useEffect(() => {
     getAlineacionesData(partidoId);

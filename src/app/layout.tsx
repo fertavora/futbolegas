@@ -28,7 +28,10 @@ const poppins = Poppins({
 // Resolves to the stable Vercel production domain when deployed, and falls
 // back to localhost in dev — needed so relative OG/Twitter image URLs
 // resolve to an absolute URL that WhatsApp/Twitter/Facebook crawlers can fetch.
-const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+const publicAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, '');
+const siteUrl = publicAppUrl
+  ? publicAppUrl
+  : process.env.VERCEL_PROJECT_PRODUCTION_URL
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
   : process.env.VERCEL_URL
   ? `https://${process.env.VERCEL_URL}`

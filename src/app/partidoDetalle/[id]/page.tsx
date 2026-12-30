@@ -17,18 +17,23 @@ import DialogGuardarResultado from "@/components/DialogGuardarResultado";
 import InscripcionPartido from "@/components/InscripcionPartido";
 import { useRouter } from 'next/navigation';
 import { useSesionCuenta } from '@/components/SesionCuenta';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { puedeEditarGrupo } from '@/lib/grupo';
 import FilaCampoPartido from '@/components/FilaCampoPartido';
+import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 dayjs.locale(es);
 
 export default function PartidoDetalle({ params }: {params: Promise<{ id: string }>}) {
   const router = useRouter();
+  const href = useHrefGrupo();
   const [apiResponse, setApiResponse] = useState<SupabasePartidoAlineacionesResponse | null>(null);
   const [alineacionBlanco, setAlineacionBlanco] = useState<Alineacion[]>([]);
   const [alineacionNaranja, setAlineacionNaranja] = useState<Alineacion[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [isDialogGuardarResultadoOpen, setIsDialogGuardarResultadoOpen] = useState(false);
-  const { listo: authResuelta, isAdmin } = useSesionCuenta();
+  const { listo: authResuelta } = useSesionCuenta();
+  const isAdmin = puedeEditarGrupo(useGrupoOpcional());
 
   const handleOpenDialogGuardarResultado = () => setIsDialogGuardarResultadoOpen(true);
   const handleCloseDialogGuardarResultado = () => {
@@ -73,7 +78,7 @@ export default function PartidoDetalle({ params }: {params: Promise<{ id: string
   }, [id]);
 
   const goToArmar = (partidoId: number) => {
-    router.push(`/armarEquipos/${partidoId}`);
+    router.push(href(`/armarEquipos/${partidoId}`));
   }
 
   useEffect(() => {

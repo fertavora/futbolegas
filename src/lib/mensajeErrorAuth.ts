@@ -1,3 +1,5 @@
+import { esErrorRegistroCerrado } from '@/lib/registroCerrado';
+
 const MENSAJE_GENERICO = 'No se pudo iniciar sesión. Inténtalo de nuevo.';
 const MENSAJE_CREDENCIALES = 'Correo o contraseña incorrectos.';
 const MENSAJE_CONFIRMAR = 'Debes confirmar tu correo antes de iniciar sesión.';
@@ -35,6 +37,8 @@ function textoDe(error: unknown): string {
 
 /** Traduce el error de GoTrue/Supabase Auth a un mensaje en español. */
 export function mensajeErrorAuth(error: unknown): string {
+  if (esErrorRegistroCerrado(error)) return MENSAJE_REGISTRO;
+
   const texto = textoDe(error).trim();
   if (!texto) return MENSAJE_GENERICO;
   if (YA_TRADUCIDOS.has(texto)) {
@@ -69,10 +73,6 @@ export function mensajeErrorAuth(error: unknown): string {
 
   if (lower.includes('user is banned') || lower.includes('user_banned')) {
     return MENSAJE_BLOQUEADA;
-  }
-
-  if (lower.includes('signup is disabled') || lower.includes('signups not allowed')) {
-    return MENSAJE_REGISTRO;
   }
 
   if (

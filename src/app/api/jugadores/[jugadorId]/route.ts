@@ -1,5 +1,4 @@
-import { requireAdmin } from '@/lib/authSession';
-import { requireMiembroGrupo } from '@/lib/grupoServidor';
+import { requireAdminGrupo, requireMiembroGrupo } from '@/lib/grupoServidor';
 import { createClient } from '@/lib/supabaseAuthServer';
 import { parseJugadorAdmin } from '@/lib/playerOptions';
 import { nivelVisiblePara } from '@/lib/visibilidadNivel';
@@ -68,7 +67,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ jugadorId: string }> }) {
-  const session = await requireAdmin();
+  const session = await requireAdminGrupo(request);
   if (!session.ok) return session.response;
 
   const { jugadorId } = await params;
@@ -103,6 +102,19 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!data) {
     logSupabaseCeroFilas('jugadores update', `no se actualizó el jugador ${id}`);
     return NextResponse.json({ error: 'Jugador no encontrado' }, { status: 404 });
+  }
+
+  const miembro = await session.supabase
+    .from('grupo_miembros')
+    .update({ dorsal: parsed.value.dorsal, nivel: parsed.value.nivel })
+    .eq('grupo_id', session.grupo.id)
+    .eq('jugador_id', id)
+    .eq('activo', true)
+    .select('jugador_id')
+    .maybeSingle();
+  if (miembro.error) {
+    logSupabaseQueryError('grupo_miembros update', miembro.error);
+    return NextResponse.json({ error: 'No se pudo guardar el jugador' }, { status: 400 });
   }
 
   return NextResponse.json({ ok: true });
