@@ -331,6 +331,7 @@ export function EncuestaCliente({
             onClick={() => {
               cancelarAvance();
               if (indice === 0) {
+                borrarProgreso();
                 setFase('portada');
                 return;
               }

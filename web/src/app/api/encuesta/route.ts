@@ -27,7 +27,8 @@ export async function POST(request: Request) {
   }
 
   const supabase = clienteSupabaseServicio();
-  if (!supabase) {
+  const ipHash = hashIp(ip);
+  if (!supabase || !ipHash) {
     return NextResponse.json({ error: 'La encuesta no está configurada' }, { status: 503 });
   }
 
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
     p_mejoras: data.mejoras,
     p_email: data.email,
     p_consentimiento: data.consentimiento,
-    p_ip_hash: hashIp(ip),
+    p_ip_hash: ipHash,
   });
 
   if (rpc.error) {
@@ -71,8 +72,12 @@ export async function GET(request: Request) {
   if (!supabase) {
     return NextResponse.json({ error: 'La encuesta no está configurada' }, { status: 503 });
   }
+  const ipHash = hashIp(ipDePeticion(request.headers));
+  if (!ipHash) {
+    return NextResponse.json({ error: 'La encuesta no está configurada' }, { status: 503 });
+  }
   const rpc = await supabase.rpc('encuesta_limite_alcanzado', {
-    p_ip_hash: hashIp(ipDePeticion(request.headers)),
+    p_ip_hash: ipHash,
   });
   if (rpc.error) {
     console.error('encuesta limite', rpc.error.message);

@@ -136,6 +136,21 @@ describe('encuesta pública', () => {
     }
   });
 
+  it('en Vercel no usa la sal de desarrollo si falta ENCUESTA_IP_SALT', () => {
+    const salPrevia = process.env.ENCUESTA_IP_SALT;
+    const vercelPrevio = process.env.VERCEL;
+    try {
+      delete process.env.ENCUESTA_IP_SALT;
+      process.env.VERCEL = '1';
+      assert.equal(hashIp('203.0.113.10'), null);
+    } finally {
+      if (salPrevia === undefined) delete process.env.ENCUESTA_IP_SALT;
+      else process.env.ENCUESTA_IP_SALT = salPrevia;
+      if (vercelPrevio === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = vercelPrevio;
+    }
+  });
+
   it('lee x-real-ip o el primer valor de x-forwarded-for', () => {
     assert.equal(ipDePeticion(new Headers({ 'x-real-ip': '203.0.113.8' })), '203.0.113.8');
     assert.equal(
