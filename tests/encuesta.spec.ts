@@ -208,3 +208,131 @@ test('al empezar, si la conexión ya llegó al límite, no abre las preguntas', 
     await expect(page.getByTestId('preguntaFrecuencia'), 'No se abre la primera pregunta').toHaveCount(0);
   });
 });
+
+const TOKEN_RPC_DESARROLLO = 'futbolegas-encuesta-rpc-dev';
+
+function credencialesAnon() {
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+  return { url, key };
+}
+
+function hashIpPrueba() {
+  return `${Date.now().toString(16)}${Math.floor(Math.random() * 1e12).toString(16)}`.padEnd(64, 'a').slice(0, 64);
+}
+
+function cuerpoRpc(ipHash: string, token: string | null) {
+  const cuerpo: Record<string, unknown> = {
+    p_frecuencia: 'cada_semana',
+    p_rol: 'juego',
+    p_tamano: 'menos_10',
+    p_organizacion: ['whatsapp'],
+    p_organizacion_otra: null,
+    p_util: ['cola'],
+    p_precio_barato: null,
+    p_precio_caro: null,
+    p_precio_demasiado_caro: null,
+    p_crearia_grupo: null,
+    p_crearia_grupo_porque: null,
+    p_organizador_pagaria: 'si',
+    p_organizador_pagaria_porque: null,
+    p_mejoras: `rpc-${Date.now()}`,
+    p_email: null,
+    p_consentimiento: false,
+    p_ip_hash: ipHash,
+  };
+  if (token !== null) cuerpo.p_token = token;
+  return cuerpo;
+}
+
+test('el RPC de la encuesta acepta el token y rechaza uno incorrecto o ausente', async ({ request }) => {
+  const { url, key } = credencialesAnon();
+  test.skip(!url || !key, 'Faltan NEXT_PUBLIC_SUPABASE_URL o NEXT_PUBLIC_SUPABASE_ANON_KEY');
+  const token = process.env.ENCUESTA_RPC_TOKEN?.trim() || TOKEN_RPC_DESARROLLO;
+  const cabeceras = {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+    'Content-Type': 'application/json',
+  };
+
+  await test.step('con el token correcto el envío se guarda', async () => {
+    const respuesta = await request.post(`${url}/rest/v1/rpc/enviar_encuesta_respuesta`, {
+      headers: cabeceras,
+      data: cuerpoRpc(hashIpPrueba(), token),
+    });
+    expect(respuesta.ok(), 'El RPC con token correcto tiene que aceptar el envío').toBeTruthy();
+  });
+
+  await test.step('un token incorrecto se rechaza', async () => {
+    const respuesta = await request.post(`${url}/rest/v1/rpc/enviar_encuesta_respuesta`, {
+      headers: cabeceras,
+      data: cuerpoRpc(hashIpPrueba(), 'token-incorrecto'),
+    });
+    expect(respuesta.ok(), 'El RPC con token incorrecto no puede guardar').toBeFalsy();
+    const cuerpo = await respuesta.json() as { message?: string };
+    expect(cuerpo.message || '', 'El rechazo nombra el token').toContain('token de encuesta no válido');
+  });
+
+  await test.step('sin token el RPC se rechaza', async () => {
+    const respuesta = await request.post(`${url}/rest/v1/rpc/enviar_encuesta_respuesta`, {
+      headers: cabeceras,
+      data: cuerpoRpc(hashIpPrueba(), null),
+    });
+    expect(respuesta.ok(), 'El RPC sin token no puede guardar').toBeFalsy();
+  });
+
+  await test.step('la comprobación de límite también exige el token', async () => {
+    const sinToken = await request.post(`${url}/rest/v1/rpc/encuesta_limite_alcanzado`, {
+      headers: cabeceras,
+      data: { p_ip_hash: hashIpPrueba() },
+    });
+    expect(sinToken.ok(), 'El límite sin token no se puede consultar').toBeFalsy();
+
+    const malo = await request.post(`${url}/rest/v1/rpc/encuesta_limite_alcanzado`, {
+      headers: cabeceras,
+      data: { p_ip_hash: hashIpPrueba(), p_token: 'token-incorrecto' },
+    });
+    expect(malo.ok(), 'El límite con token incorrecto no se puede consultar').toBeFalsy();
+
+    const ok = await request.post(`${url}/rest/v1/rpc/encuesta_limite_alcanzado`, {
+      headers: cabeceras,
+      data: { p_ip_hash: hashIpPrueba(), p_token: token },
+    });
+    expect(ok.ok(), 'El límite con token correcto responde').toBeTruthy();
+    expect(await ok.json(), 'Una IP nueva no está bloqueada').toBe(false);
+  });
+});
+
+test('anon no puede leer ni insertar encuesta_respuestas por REST', async ({ request }) => {
+  const { url, key } = credencialesAnon();
+  test.skip(!url || !key, 'Faltan NEXT_PUBLIC_SUPABASE_URL o NEXT_PUBLIC_SUPABASE_ANON_KEY');
+  const cabeceras = {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+    'Content-Type': 'application/json',
+    Prefer: 'return=minimal',
+  };
+
+  await test.step('anon no puede hacer select directo', async () => {
+    const respuesta = await request.get(`${url}/rest/v1/encuesta_respuestas?select=id`, {
+      headers: cabeceras,
+    });
+    expect(respuesta.ok(), 'anon no puede leer la tabla de respuestas').toBeFalsy();
+  });
+
+  await test.step('anon no puede hacer insert directo', async () => {
+    const respuesta = await request.post(`${url}/rest/v1/encuesta_respuestas`, {
+      headers: cabeceras,
+      data: {
+        frecuencia: 'cada_semana',
+        rol: 'juego',
+        tamano: 'menos_10',
+        organizacion: ['whatsapp'],
+        util: ['cola'],
+        organizador_pagaria: 'si',
+        ip_hash: hashIpPrueba(),
+      },
+    });
+    expect(respuesta.ok(), 'anon no puede insertar en la tabla de respuestas').toBeFalsy();
+  });
+});

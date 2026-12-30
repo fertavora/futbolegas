@@ -9,6 +9,7 @@ import {
 } from '../../web/src/lib/encuesta.ts';
 import { agregarEncuesta, csvEncuesta, type FilaEncuesta } from '../../src/lib/encuestaResultados.ts';
 import { hashIp, ipDePeticion } from '../../web/src/lib/ipHash.ts';
+import { tokenRpcEncuesta } from '../../web/src/lib/supabase.ts';
 
 describe('encuesta pública', () => {
   it('el camino de quien solo juega cambia el total y las preguntas 6 y 7', () => {
@@ -146,6 +147,38 @@ describe('encuesta pública', () => {
     } finally {
       if (salPrevia === undefined) delete process.env.ENCUESTA_IP_SALT;
       else process.env.ENCUESTA_IP_SALT = salPrevia;
+      if (vercelPrevio === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = vercelPrevio;
+    }
+  });
+
+  it('en Vercel no usa el token de desarrollo si falta ENCUESTA_RPC_TOKEN', () => {
+    const tokenPrevio = process.env.ENCUESTA_RPC_TOKEN;
+    const vercelPrevio = process.env.VERCEL;
+    try {
+      delete process.env.ENCUESTA_RPC_TOKEN;
+      process.env.VERCEL = '1';
+      assert.equal(tokenRpcEncuesta(), null);
+    } finally {
+      if (tokenPrevio === undefined) delete process.env.ENCUESTA_RPC_TOKEN;
+      else process.env.ENCUESTA_RPC_TOKEN = tokenPrevio;
+      if (vercelPrevio === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = vercelPrevio;
+    }
+  });
+
+  it('en local, si falta ENCUESTA_RPC_TOKEN, usa el token de desarrollo', () => {
+    const tokenPrevio = process.env.ENCUESTA_RPC_TOKEN;
+    const vercelPrevio = process.env.VERCEL;
+    try {
+      delete process.env.ENCUESTA_RPC_TOKEN;
+      delete process.env.VERCEL;
+      assert.equal(tokenRpcEncuesta(), 'futbolegas-encuesta-rpc-dev');
+      process.env.ENCUESTA_RPC_TOKEN = 'token-de-prueba';
+      assert.equal(tokenRpcEncuesta(), 'token-de-prueba');
+    } finally {
+      if (tokenPrevio === undefined) delete process.env.ENCUESTA_RPC_TOKEN;
+      else process.env.ENCUESTA_RPC_TOKEN = tokenPrevio;
       if (vercelPrevio === undefined) delete process.env.VERCEL;
       else process.env.VERCEL = vercelPrevio;
     }

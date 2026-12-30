@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { hashIp, ipDePeticion } from '@/lib/ipHash';
-import { clienteSupabaseServicio } from '@/lib/supabase';
+import { clienteSupabaseAnon, tokenRpcEncuesta } from '@/lib/supabase';
 import { validarPayload } from '@/lib/encuesta';
 import { verificarTurnstile } from '@/lib/turnstile';
 
@@ -26,9 +26,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'No se pudo verificar el captcha' }, { status: 400 });
   }
 
-  const supabase = clienteSupabaseServicio();
+  const supabase = clienteSupabaseAnon();
   const ipHash = hashIp(ip);
-  if (!supabase || !ipHash) {
+  const rpcToken = tokenRpcEncuesta();
+  if (!supabase || !ipHash || !rpcToken) {
     return NextResponse.json({ error: 'La encuesta no está configurada' }, { status: 503 });
   }
 
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
     p_email: data.email,
     p_consentimiento: data.consentimiento,
     p_ip_hash: ipHash,
+    p_token: rpcToken,
   });
 
   if (rpc.error) {
@@ -68,16 +70,18 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const supabase = clienteSupabaseServicio();
+  const supabase = clienteSupabaseAnon();
   if (!supabase) {
     return NextResponse.json({ error: 'La encuesta no está configurada' }, { status: 503 });
   }
   const ipHash = hashIp(ipDePeticion(request.headers));
-  if (!ipHash) {
+  const rpcToken = tokenRpcEncuesta();
+  if (!ipHash || !rpcToken) {
     return NextResponse.json({ error: 'La encuesta no está configurada' }, { status: 503 });
   }
   const rpc = await supabase.rpc('encuesta_limite_alcanzado', {
     p_ip_hash: ipHash,
+    p_token: rpcToken,
   });
   if (rpc.error) {
     console.error('encuesta limite', rpc.error.message);
