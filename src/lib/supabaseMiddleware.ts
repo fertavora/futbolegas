@@ -174,7 +174,7 @@ export async function updateSession(request: NextRequest) {
   }
   if (adminPage && !admin) {
     const url = request.nextUrl.clone()
-    url.pathname = user ? '/mi-perfil' : '/login'
+    url.pathname = user ? '/mi-perfil' : '/acceso-jugadores'
     url.search = ''
     return NextResponse.redirect(url)
   }

@@ -3,8 +3,6 @@ import { expect, type Locator, type Page } from '@playwright/test';
 export class RegistroPage {
   readonly page: Page;
   readonly pagina: Locator;
-  readonly tituloRegistro: Locator;
-  readonly registroForm: Locator;
   readonly avisoRegistroCerrado: Locator;
   readonly tituloRegistroCerrado: Locator;
   readonly textoRegistroCerrado: Locator;
@@ -15,8 +13,6 @@ export class RegistroPage {
   constructor(page: Page) {
     this.page = page;
     this.pagina = page.getByTestId('paginaRegistro');
-    this.tituloRegistro = page.getByTestId('tituloRegistro');
-    this.registroForm = page.getByTestId('registroForm');
     this.avisoRegistroCerrado = page.getByTestId('avisoRegistroCerrado');
     this.tituloRegistroCerrado = page.getByTestId('tituloRegistroCerrado');
     this.textoRegistroCerrado = page.getByTestId('textoRegistroCerrado');

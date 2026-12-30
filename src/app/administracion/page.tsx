@@ -435,7 +435,7 @@ export default function Administracion() {
   useEffect(() => {
     if (!listo) return;
     if (!session) {
-      router.push('/login');
+      router.push('/acceso-jugadores');
       return;
     }
     if (!isAdmin) {

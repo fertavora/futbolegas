@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from 'crypto';
 import { expect, test } from '@playwright/test';
 import { adminRest } from './helpers/adminRest';
-import { cuentaJugadorPrincipal, cuentaJugadorSinAdmin } from './helpers/cuentasJugador';
+import { cuentaJugadorPrincipal, cuentaJugadorSinAdmin, cuentaJugadorSinFicha } from './helpers/cuentasJugador';
 import { aplicarSesion } from './helpers/sesionNavegador';
+import { fillControlado } from './helpers/fillControlado';
 import { OnboardingPage } from './pageobjects/OnboardingPage';
 
 function tokenNuevo() {
@@ -65,33 +66,69 @@ test('sin sesión /unirme solo muestra la tarjeta mínima del grupo', async ({ p
   }
 });
 
-test('un usuario nuevo se registra, crea un grupo y obtiene el enlace /unirme', async ({ page }) => {
+async function limpiarAltaSinFicha() {
+  const cuenta = cuentaJugadorSinFicha();
+  const sesion = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: {
+      apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ email: cuenta.email, password: cuenta.password }),
+  });
+  if (!sesion.ok) return;
+  const body = await sesion.json() as { access_token?: string };
+  const parte = body.access_token?.split('.')[1];
+  if (!parte) return;
+  const payload = JSON.parse(Buffer.from(parte, 'base64url').toString('utf8')) as { sub?: string };
+  if (!payload.sub) return;
+  const ficha = await adminRest(`/rest/v1/jugadores?select=id&user_id=eq.${payload.sub}`);
+  const filas = ficha.ok ? await ficha.json() as { id: number }[] : [];
+  await adminRest(`/rest/v1/jugadores?user_id=eq.${payload.sub}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ user_id: null }),
+  });
+  for (const fila of filas) {
+    await adminRest(`/rest/v1/grupo_miembros?jugador_id=eq.${fila.id}`, {
+      method: 'DELETE',
+      headers: { Prefer: 'return=minimal' },
+    });
+    await adminRest(`/rest/v1/jugadores?id=eq.${fila.id}`, {
+      method: 'DELETE',
+      headers: { Prefer: 'return=minimal' },
+    });
+  }
+}
+
+test('una cuenta de prueba sin ficha completa el perfil, crea un grupo y obtiene el enlace /unirme', async ({ page }) => {
   const sufijo = Date.now().toString(36);
-  const email = `fase2-${sufijo}@futbolegas.test`;
   const nombreGrupo = `Grupo ${sufijo}`;
   const onboarding = new OnboardingPage(page);
+  const cuenta = cuentaJugadorSinFicha();
+  const acceso = page.getByTestId('accesoPruebaForm');
 
-  await test.step('el registro abierto pide correo y contraseña', async () => {
+  await limpiarAltaSinFicha();
+
+  await test.step('el registro abierto lleva al acceso y la cuenta de prueba pide el perfil', async () => {
     await onboarding.gotoRegistro();
-    await expect(page.getByTestId('registroForm'), 'El formulario espera a hidratar').toHaveAttribute('data-hydrated', 'true');
-    await onboarding.registroEmail.fill(email);
-    await onboarding.registroPassword.fill('password123');
-    await onboarding.botonRegistrarse.click();
+    await expect(page, 'Sin formulario de alta se entra por el acceso').toHaveURL(/\/acceso-jugadores/);
+    await expect(acceso, 'Las cuentas de prueba están disponibles').toBeVisible();
+    await expect(acceso, 'El formulario de prueba espera a hidratar').toHaveAttribute('data-hydrated', 'true');
+    await fillControlado(page.getByTestId('inputEmailPrueba'), cuenta.email);
+    await fillControlado(page.getByTestId('inputPasswordPrueba'), cuenta.password);
+    await page.getByTestId('buttonEntrarPrueba').click();
     await expect(onboarding.tituloCompletar, 'Pide completar el perfil').toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId('completarPerfilForm'), 'El perfil espera a hidratar').toHaveAttribute('data-hydrated', 'true');
   });
 
-  await test.step('completa el perfil y llega a mis grupos vacío', async () => {
-    await onboarding.completarNombre.fill(`Jugador ${sufijo}`);
+  await test.step('completa el perfil y abre el asistente de crear grupo', async () => {
+    await fillControlado(onboarding.completarNombre, `Jugador ${sufijo}`);
     await onboarding.botonGuardarFicha.click();
-    await expect(onboarding.tituloMisGrupos, 'Entra en Mis grupos').toBeVisible({ timeout: 20000 });
-    await expect(onboarding.vacio, 'Todavía no hay grupos').toBeVisible();
-    await expect(onboarding.crearGrupoVacio, 'Puede crear un grupo').toBeVisible();
-    await expect(onboarding.tengoCodigo, 'Puede pegar un código').toBeVisible();
+    await expect(onboarding.tituloCrearGrupo, 'El primer acceso abre el asistente').toBeVisible({ timeout: 20000 });
   });
 
   await test.step('el asistente crea el grupo y enseña el enlace', async () => {
-    await onboarding.crearGrupoVacio.click();
-    await expect(onboarding.tituloCrearGrupo, 'Abre el asistente').toBeVisible();
     await onboarding.nombreGrupo.fill(nombreGrupo);
     await onboarding.pasoSiguiente.click();
     await expect(page.getByTestId('diaGrupo'), 'Pide el día habitual').toBeVisible();
@@ -158,6 +195,7 @@ test('un usuario nuevo se registra, crea un grupo y obtiene el enlace /unirme', 
     await page.context().clearCookies();
     await page.goto(`/unirme/${token}`);
     await expect(page.getByTestId('tituloUnirme'), 'El enlace abre la tarjeta del grupo creado').toHaveText(nombreGrupo);
+    await limpiarAltaSinFicha();
   });
 });
 
@@ -263,21 +301,23 @@ test('un jugador con sesión se une por /unirme y un código pega el mismo enlac
 
 test('sin colores deja las camisetas en negro y blanco', async ({ page }) => {
   const sufijo = Date.now().toString(36);
-  const email = `fase2-sc-${sufijo}@futbolegas.test`;
   const nombreGrupo = `SinColor ${sufijo}`;
   const onboarding = new OnboardingPage(page);
+  const cuenta = cuentaJugadorSinFicha();
+
+  await limpiarAltaSinFicha();
 
   await test.step('llega al paso de camisetas', async () => {
-    await onboarding.gotoRegistro();
-    await expect(page.getByTestId('registroForm'), 'El formulario espera a hidratar').toHaveAttribute('data-hydrated', 'true');
-    await onboarding.registroEmail.fill(email);
-    await onboarding.registroPassword.fill('password123');
-    await onboarding.botonRegistrarse.click();
+    await page.goto('/acceso-jugadores');
+    await expect(page.getByTestId('accesoPruebaForm'), 'El formulario de prueba espera a hidratar').toHaveAttribute('data-hydrated', 'true');
+    await fillControlado(page.getByTestId('inputEmailPrueba'), cuenta.email);
+    await fillControlado(page.getByTestId('inputPasswordPrueba'), cuenta.password);
+    await page.getByTestId('buttonEntrarPrueba').click();
     await expect(onboarding.tituloCompletar, 'Pide completar el perfil').toBeVisible({ timeout: 20000 });
-    await onboarding.completarNombre.fill(`Jugador ${sufijo}`);
+    await expect(page.getByTestId('completarPerfilForm'), 'El perfil espera a hidratar').toHaveAttribute('data-hydrated', 'true');
+    await fillControlado(onboarding.completarNombre, `Jugador ${sufijo}`);
     await onboarding.botonGuardarFicha.click();
-    await expect(onboarding.crearGrupoVacio, 'Puede crear un grupo').toBeVisible({ timeout: 20000 });
-    await onboarding.crearGrupoVacio.click();
+    await expect(onboarding.tituloCrearGrupo, 'Abre el asistente').toBeVisible({ timeout: 20000 });
     await onboarding.nombreGrupo.fill(nombreGrupo);
     await onboarding.pasoSiguiente.click();
     await onboarding.pasoSiguiente.click();
@@ -308,5 +348,6 @@ test('sin colores deja las camisetas en negro y blanco', async ({ page }) => {
     const payload = await camisetas.json() as { data?: { color: string }[] };
     const colores = (payload.data ?? []).map((fila) => fila.color.toUpperCase()).sort();
     expect(colores, 'Guarda negro y blanco').toEqual(['#18181B', '#FFFFFF']);
+    await limpiarAltaSinFicha();
   });
 });

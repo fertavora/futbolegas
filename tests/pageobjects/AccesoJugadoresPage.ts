@@ -6,7 +6,7 @@ export class AccesoJugadoresPage {
   readonly titulo: Locator;
   readonly subtitulo: Locator;
   readonly botonGoogle: Locator;
-  readonly notaInvitacion: Locator;
+  readonly notaPrimeraVez: Locator;
   readonly escudo: Locator;
   readonly formPrueba: Locator;
   readonly selectCuenta: Locator;
@@ -14,14 +14,14 @@ export class AccesoJugadoresPage {
   readonly inputPassword: Locator;
   readonly buttonEntrar: Locator;
   readonly error: Locator;
-  readonly linkAdmin: Locator;
+  readonly avisoCerrado: Locator;
 
   constructor(page: Page) {
     this.page = page;
     this.titulo = page.getByTestId('tituloAccesoJugadores');
     this.subtitulo = page.getByTestId('subtituloAccesoJugadores');
     this.botonGoogle = page.getByTestId('botonContinuarGoogle');
-    this.notaInvitacion = page.getByTestId('notaInvitacion');
+    this.notaPrimeraVez = page.getByTestId('notaPrimeraVez');
     this.escudo = page.getByTestId('escudoFutbolegas');
     this.formPrueba = page.getByTestId('accesoPruebaForm');
     this.selectCuenta = page.getByTestId('selectCuentaPrueba');
@@ -29,7 +29,7 @@ export class AccesoJugadoresPage {
     this.inputPassword = page.getByTestId('inputPasswordPrueba');
     this.buttonEntrar = page.getByTestId('buttonEntrarPrueba');
     this.error = page.getByTestId('accesoError');
-    this.linkAdmin = page.getByTestId('linkAccesoAdmin');
+    this.avisoCerrado = page.getByTestId('avisoRegistroCerrado');
   }
 
   async goto(ruta = '/acceso-jugadores') {
@@ -38,8 +38,10 @@ export class AccesoJugadoresPage {
   }
 
   async waitForInteractive() {
+    const tituloAbierto = this.titulo.or(this.page.getByTestId('tituloRechazo'));
+    const cerrado = this.page.getByTestId('accesoRegistroCerrado');
     await expect(
-      this.titulo.or(this.page.getByTestId('tituloRechazo')),
+      tituloAbierto.or(cerrado),
       'El acceso de jugadores debe estar hidratado antes de escribir',
     ).toHaveAttribute('data-hydrated', 'true', { timeout: 30000 });
   }

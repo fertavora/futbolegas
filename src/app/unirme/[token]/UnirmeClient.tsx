@@ -135,8 +135,8 @@ export function UnirmeClient({
                     </p>
                   ) : (
                     <Button asChild className="w-full">
-                      <Link href={`/registro?next=${encodeURIComponent(`/unirme/${token}`)}`} data-testid="botonRegistroUnirme">
-                        Crear cuenta
+                      <Link href={`/acceso-jugadores?next=${encodeURIComponent(`/unirme/${token}`)}`} data-testid="botonRegistroUnirme">
+                        Entrar con Google
                       </Link>
                     </Button>
                   )}

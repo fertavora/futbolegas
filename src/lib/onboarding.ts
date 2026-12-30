@@ -40,7 +40,7 @@ export function destinoTrasFicha(opciones: {
   if (typeof opciones.next === 'string' && opciones.next.startsWith('/') && !opciones.next.startsWith('//')) {
     return opciones.next;
   }
-  return '/mis-grupos';
+  return '/crear-grupo';
 }
 
 export function horarioGrupoTexto(dia: string | null | undefined, hora: string | null | undefined): string | null {

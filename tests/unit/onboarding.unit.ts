@@ -32,7 +32,7 @@ describe('onboarding', () => {
   it('genera un slug kebab a partir del nombre', () => {
     assert.equal(slugCandidatoDesdeNombre('Peña Los Amigos'), 'pena-los-amigos');
     assert.equal(destinoTrasFicha({ unirme: TOKEN }), `/unirme/${TOKEN}`);
-    assert.equal(destinoTrasFicha({}), '/mis-grupos');
+    assert.equal(destinoTrasFicha({}), '/crear-grupo');
   });
 
   it('tras el login vuelve a /unirme aunque sea el primer acceso', () => {

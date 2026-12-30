@@ -8,7 +8,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
-export function AvisoRegistroCerrado({ next }: { next?: string | null }) {
+export function AvisoRegistroCerrado({
+  next,
+  mostrarLogin = true,
+}: {
+  next?: string | null;
+  mostrarLogin?: boolean;
+}) {
   return (
     <Card data-testid="avisoRegistroCerrado">
       <CardContent className="flex flex-col items-center gap-4 pt-6 text-center">
@@ -31,13 +37,15 @@ export function AvisoRegistroCerrado({ next }: { next?: string | null }) {
             {TEXTOS_REGISTRO_CERRADO.botonDemo}
           </a>
         </Button>
-        <Link
-          href={rutaLoginConNext(next)}
-          data-testid="linkIniciarSesionRegistroCerrado"
-          className="text-sm text-muted-foreground underline"
-        >
-          {TEXTOS_REGISTRO_CERRADO.enlaceLogin}
-        </Link>
+        {mostrarLogin ? (
+          <Link
+            href={rutaLoginConNext(next)}
+            data-testid="linkIniciarSesionRegistroCerrado"
+            className="text-sm text-muted-foreground underline"
+          >
+            {TEXTOS_REGISTRO_CERRADO.enlaceLogin}
+          </Link>
+        ) : null}
       </CardContent>
     </Card>
   );

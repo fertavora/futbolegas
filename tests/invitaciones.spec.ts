@@ -99,8 +99,8 @@ test('el acceso muestra Google, respeta next y no pide teléfono', async ({ page
     await expect(acceso.subtitulo, 'El subtítulo explica para qué sirve Google').toHaveText(
       'Usa tu cuenta de Google para apuntarte a los partidos y gestionar tu perfil',
     );
-    await expect(acceso.botonGoogle, 'El botón oficial está visible').toHaveText('Continuar con Google');
-    await expect(acceso.notaInvitacion, 'La primera vez ofrece crear cuenta o usar invitación').toContainText('enlace de invitación');
+    await expect(acceso.botonGoogle, 'El botón oficial está visible').toHaveText('Entrar con Google');
+    await expect(acceso.notaPrimeraVez, 'La primera vez invita a entrar con Google y crear el grupo').toContainText('crea tu grupo');
     await expect(page.getByTestId('inputTelefonoJugador'), 'No hay campo de teléfono').toHaveCount(0);
     await expect(page.getByText(/sms|otp/i), 'No queda rastro de SMS ni OTP').toHaveCount(0);
     const fondo = await acceso.botonGoogle.evaluate((elemento) => getComputedStyle(elemento).backgroundColor);
@@ -164,7 +164,7 @@ test('los estados de la invitación se distinguen antes de abrir Google', async 
     await page.goto(`/invitacion/${token}`);
     await expect(page, 'La ruta antigua abre /unirme').toHaveURL(new RegExp(`/unirme/${token}`));
     await expect(page.getByTestId('fichaInvitacionUnirme'), 'La tarjeta nombra la ficha y el grupo').toContainText(ficha.nombre);
-    await expect(page.getByTestId('botonRegistroUnirme'), 'Sin sesión invita a crear cuenta').toBeVisible();
+    await expect(page.getByTestId('botonRegistroUnirme'), 'Sin sesión invita a entrar con Google').toBeVisible();
     await expect(page.getByTestId('botonLoginUnirme'), 'Sin sesión invita a iniciar sesión').toBeVisible();
     expect(await usada(tokenHash), 'Abrir la página no consume el enlace').toBe(false);
     await adminRest(`/rest/v1/jugadores?id=eq.${ficha.id}`, { method: 'DELETE' });
@@ -175,7 +175,7 @@ test('los estados de la invitación se distinguen antes de abrir Google', async 
     await page.goto(`/invitacion/${token}`);
     await expect(page, 'La invitación genérica antigua abre /unirme').toHaveURL(new RegExp(`/unirme/${token}`));
     await expect(page.getByTestId('tituloUnirme'), 'La tarjeta muestra el grupo').toBeVisible();
-    await expect(page.getByTestId('botonRegistroUnirme'), 'Sin sesión invita a crear cuenta').toBeVisible();
+    await expect(page.getByTestId('botonRegistroUnirme'), 'Sin sesión invita a entrar con Google').toBeVisible();
   });
 
   await test.step('una caducada ofrece volver al inicio', async () => {

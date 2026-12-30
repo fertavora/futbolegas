@@ -12,7 +12,7 @@ export function usePuertaAdmin() {
   useEffect(() => {
     if (!listo) return;
     if (!session) {
-      router.replace('/login');
+      router.replace('/acceso-jugadores');
       return;
     }
     if (!isAdmin) router.replace('/mi-perfil');
