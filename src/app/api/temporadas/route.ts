@@ -1,11 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireMiembroGrupo, getTemporadaActualIdGrupo } from '@/lib/grupoServidor';
+import { listarTemporadasGrupo, temporadaActivaGrupo } from '@/lib/temporadasGrupo';
 import { respuestaErrorSupabase, respuestaExcepcionSupabase } from '@/lib/supabaseApiError';
 
 export async function GET(request: NextRequest) {
   try {
     const ctx = await requireMiembroGrupo(request);
     if (!ctx.ok) return ctx.response;
+
+    if (request.nextUrl.searchParams.get('todas') === '1') {
+      const [temporadas, activa] = await Promise.all([
+        listarTemporadasGrupo(ctx.supabase, ctx.grupo.id),
+        temporadaActivaGrupo(ctx.supabase, ctx.grupo.id),
+      ]);
+      return NextResponse.json(
+        { data: temporadas, activaId: activa?.id ?? null, currentTemporadaId: activa?.id ?? null },
+        { headers: { 'Cache-Control': 'private, max-age=0' } },
+      );
+    }
 
     const [{ data: raw, error }, currentTemporadaId] = await Promise.all([
       ctx.supabase

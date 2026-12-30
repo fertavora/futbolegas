@@ -8,6 +8,7 @@ import {
   hrefEnGrupo,
   hrefGrupo,
   puedeAdministrarGrupo,
+  puedeEditarGrupo,
   urlAvisoGrupo,
   rutaSinGrupo,
   slugDesdeRuta,
@@ -77,6 +78,14 @@ describe('permisos de grupo', () => {
     assert.equal(puedeAdministrarGrupo({ superadmin: false, rol: 'admin' }), true);
     assert.equal(puedeAdministrarGrupo({ superadmin: false, rol: 'jugador' }), false);
     assert.equal(puedeAdministrarGrupo({ superadmin: false, rol: null }), false);
+  });
+
+  it('puedeEditarGrupo sigue el rol del grupo en contexto', () => {
+    assert.equal(puedeEditarGrupo(null), false);
+    assert.equal(puedeEditarGrupo({ superadmin: false, grupo: null }), false);
+    assert.equal(puedeEditarGrupo({ superadmin: false, grupo: { rol: 'jugador' } }), false);
+    assert.equal(puedeEditarGrupo({ superadmin: false, grupo: { rol: 'admin' } }), true);
+    assert.equal(puedeEditarGrupo({ superadmin: true, grupo: { rol: 'jugador' } }), true);
   });
 
   it('el superadmin de cuenta sigue siendo admin global', () => {

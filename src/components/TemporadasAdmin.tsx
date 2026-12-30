@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { NotaSoloLectura } from '@/components/NotaSoloLectura';
 import {
   Dialog,
   DialogContent,
@@ -27,7 +28,7 @@ type Confirmacion =
   | { tipo: 'abrir'; nombre: string; anterior: string }
   | null;
 
-export default function TemporadasAdmin() {
+export default function TemporadasAdmin({ puedeEditar }: { puedeEditar: boolean }) {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [temporadas, setTemporadas] = useState<TemporadaGrupo[]>([]);
@@ -39,22 +40,28 @@ export default function TemporadasAdmin() {
   const [confirmacion, setConfirmacion] = useState<Confirmacion>(null);
 
   const cargar = useCallback(async () => {
-    const response = await fetch('/api/admin/temporadas', { cache: 'no-store' });
+    const url = puedeEditar ? '/api/admin/temporadas' : '/api/temporadas?todas=1';
+    const response = await fetch(url, { cache: 'no-store' });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      setError(typeof payload.error === 'string' ? payload.error : 'No se pudieron cargar las temporadas');
+      setError('No se pudieron cargar las temporadas');
       setCargando(false);
       return;
     }
     const filas = Array.isArray(payload.data) ? payload.data as TemporadaGrupo[] : [];
     setTemporadas(filas);
-    setActivaId(typeof payload.activaId === 'number' ? payload.activaId : null);
-    if (typeof payload.nombrePorDefecto === 'string' && payload.nombrePorDefecto) {
+    const activa = typeof payload.activaId === 'number'
+      ? payload.activaId
+      : typeof payload.currentTemporadaId === 'number'
+        ? payload.currentTemporadaId
+        : null;
+    setActivaId(activa);
+    if (puedeEditar && typeof payload.nombrePorDefecto === 'string' && payload.nombrePorDefecto) {
       setNombre(payload.nombrePorDefecto);
     }
     setError(null);
     setCargando(false);
-  }, []);
+  }, [puedeEditar]);
 
   useEffect(() => {
     void cargar();
@@ -67,6 +74,7 @@ export default function TemporadasAdmin() {
   };
 
   const abrir = async (confirmarCierre: boolean) => {
+    if (!puedeEditar) return;
     setGuardando(true);
     setError(null);
     try {
@@ -100,6 +108,7 @@ export default function TemporadasAdmin() {
   };
 
   const cerrar = async (temporada: TemporadaGrupo) => {
+    if (!puedeEditar) return;
     setGuardando(true);
     setError(null);
     try {
@@ -125,6 +134,7 @@ export default function TemporadasAdmin() {
   };
 
   const renombrar = async (temporadaId: number) => {
+    if (!puedeEditar) return;
     setGuardando(true);
     setError(null);
     try {
@@ -163,15 +173,11 @@ export default function TemporadasAdmin() {
 
       {!hayActiva ? (
         <div data-testid="avisoSinTemporadaActiva" className="space-y-3 rounded-xl border border-border bg-card p-4">
-          <p className="text-sm text-foreground">No hay ninguna temporada activa.</p>
-          <Button
-            type="button"
-            data-testid="abrirTemporadaAviso"
-            disabled={guardando}
-            onClick={() => void abrir(false)}
-          >
-            Abrir temporada
-          </Button>
+          <p className="text-sm text-foreground">
+            {puedeEditar
+              ? 'No hay ninguna temporada activa.'
+              : 'Todavía no hay ninguna temporada activa. La abrirá el administrador del grupo.'}
+          </p>
         </div>
       ) : null}
 
@@ -205,105 +211,115 @@ export default function TemporadasAdmin() {
                     {activa ? 'Activa' : 'Cerrada'}
                   </Badge>
                 </div>
-                {editandoId === temporada.id ? (
-                  <div className="flex gap-2">
-                    <Input
-                      data-testid={`inputRenombrarTemporada-${temporada.id}`}
-                      value={nombreEdicion}
-                      onChange={(event) => setNombreEdicion(event.target.value)}
-                    />
-                    <Button
-                      type="button"
-                      data-testid={`guardarNombreTemporada-${temporada.id}`}
-                      disabled={guardando}
-                      onClick={() => void renombrar(temporada.id)}
-                    >
-                      Guardar
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      data-testid={`renombrarTemporada-${temporada.id}`}
-                      onClick={() => {
-                        setEditandoId(temporada.id);
-                        setNombreEdicion(temporada.nombre);
-                      }}
-                    >
-                      Renombrar
-                    </Button>
-                    {activa ? (
+                {puedeEditar ? (
+                  editandoId === temporada.id ? (
+                    <div className="flex gap-2">
+                      <Input
+                        data-testid={`inputRenombrarTemporada-${temporada.id}`}
+                        value={nombreEdicion}
+                        onChange={(event) => setNombreEdicion(event.target.value)}
+                      />
+                      <Button
+                        type="button"
+                        data-testid={`guardarNombreTemporada-${temporada.id}`}
+                        disabled={guardando}
+                        onClick={() => void renombrar(temporada.id)}
+                      >
+                        Guardar
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        data-testid={`cerrarTemporada-${temporada.id}`}
-                        onClick={() => setConfirmacion({ tipo: 'cerrar', temporada })}
+                        data-testid={`renombrarTemporada-${temporada.id}`}
+                        onClick={() => {
+                          setEditandoId(temporada.id);
+                          setNombreEdicion(temporada.nombre);
+                        }}
                       >
-                        Cerrar
+                        Renombrar
                       </Button>
-                    ) : null}
-                  </div>
-                )}
+                      {activa ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          data-testid={`cerrarTemporada-${temporada.id}`}
+                          onClick={() => setConfirmacion({ tipo: 'cerrar', temporada })}
+                        >
+                          Cerrar
+                        </Button>
+                      ) : null}
+                    </div>
+                  )
+                ) : null}
               </li>
             );
           })}
       </ul>
 
-      <div className="space-y-2 rounded-xl border border-border bg-card p-4">
-        <Label htmlFor="nombreNuevaTemporada">Nombre</Label>
-        <Input
-          id="nombreNuevaTemporada"
-          data-testid="nombreNuevaTemporada"
-          value={nombre}
-          onChange={(event) => setNombre(event.target.value)}
-        />
-        <Button
-          type="button"
-          className="w-full"
-          data-testid="abrirTemporada"
-          disabled={guardando}
-          onClick={() => void abrir(false)}
-        >
-          Abrir temporada
-        </Button>
-      </div>
+      {puedeEditar ? (
+        <div className="space-y-2 rounded-xl border border-border bg-card p-4">
+          <Label htmlFor="nombreNuevaTemporada">Nombre</Label>
+          <Input
+            id="nombreNuevaTemporada"
+            data-testid="nombreNuevaTemporada"
+            value={nombre}
+            onChange={(event) => setNombre(event.target.value)}
+          />
+          <Button
+            type="button"
+            className="w-full"
+            data-testid="abrirTemporada"
+            disabled={guardando}
+            onClick={() => void abrir(false)}
+          >
+            Abrir temporada
+          </Button>
+        </div>
+      ) : (
+        <NotaSoloLectura testId="notaSoloLecturaTemporadas">
+          Solo el administrador del grupo puede abrir o cerrar temporadas.
+        </NotaSoloLectura>
+      )}
 
-      <Dialog open={confirmacion != null} onOpenChange={(abierto) => { if (!abierto) setConfirmacion(null); }}>
-        <DialogContent data-testid="dialogoConfirmarTemporada">
-          <DialogHeader>
-            <DialogTitle>
-              {confirmacion?.tipo === 'cerrar' ? 'Cerrar temporada' : 'Abrir temporada nueva'}
-            </DialogTitle>
-            <DialogDescription>
-              {confirmacion?.tipo === 'cerrar'
-                ? `¿Cerrar «${confirmacion.temporada.nombre}»? Dejará de ser la temporada activa.`
-                : confirmacion?.tipo === 'abrir'
-                  ? `Al abrir «${confirmacion.nombre || nombreTemporadaPorDefecto()}» se cerrará «${confirmacion.anterior}».`
-                  : ''}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" data-testid="cancelarConfirmacionTemporada" onClick={() => setConfirmacion(null)}>
-              Volver
-            </Button>
-            <Button
-              type="button"
-              data-testid="confirmarAccionTemporada"
-              disabled={guardando}
-              onClick={() => {
-                if (confirmacion?.tipo === 'cerrar') void cerrar(confirmacion.temporada);
-                if (confirmacion?.tipo === 'abrir') void abrir(true);
-              }}
-            >
-              Confirmar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {puedeEditar ? (
+        <Dialog open={confirmacion != null} onOpenChange={(abierto) => { if (!abierto) setConfirmacion(null); }}>
+          <DialogContent data-testid="dialogoConfirmarTemporada">
+            <DialogHeader>
+              <DialogTitle>
+                {confirmacion?.tipo === 'cerrar' ? 'Cerrar temporada' : 'Abrir temporada nueva'}
+              </DialogTitle>
+              <DialogDescription>
+                {confirmacion?.tipo === 'cerrar'
+                  ? `¿Cerrar «${confirmacion.temporada.nombre}»? Dejará de ser la temporada activa.`
+                  : confirmacion?.tipo === 'abrir'
+                    ? `Al abrir «${confirmacion.nombre || nombreTemporadaPorDefecto()}» se cerrará «${confirmacion.anterior}».`
+                    : ''}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type="button" variant="outline" data-testid="cancelarConfirmacionTemporada" onClick={() => setConfirmacion(null)}>
+                Volver
+              </Button>
+              <Button
+                type="button"
+                data-testid="confirmarAccionTemporada"
+                disabled={guardando}
+                onClick={() => {
+                  if (confirmacion?.tipo === 'cerrar') void cerrar(confirmacion.temporada);
+                  if (confirmacion?.tipo === 'abrir') void abrir(true);
+                }}
+              >
+                Confirmar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </div>
   );
 }

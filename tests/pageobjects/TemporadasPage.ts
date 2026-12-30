@@ -13,6 +13,8 @@ export class TemporadasPage {
   readonly error: Locator;
   readonly dialogo: Locator;
   readonly confirmar: Locator;
+  readonly notaSoloLectura: Locator;
+  readonly botonesAbrir: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -26,6 +28,8 @@ export class TemporadasPage {
     this.error = page.getByTestId('temporadasError');
     this.dialogo = page.getByTestId('dialogoConfirmarTemporada');
     this.confirmar = page.getByTestId('confirmarAccionTemporada');
+    this.notaSoloLectura = page.getByTestId('notaSoloLecturaTemporadas');
+    this.botonesAbrir = page.getByTestId('abrirTemporada');
   }
 
   async goto(slug?: string) {

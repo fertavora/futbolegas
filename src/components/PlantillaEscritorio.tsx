@@ -6,6 +6,8 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import PermisosJugador from '@/components/PermisosJugador';
 import { useSesionCuenta } from '@/components/SesionCuenta';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { puedeEditarGrupo } from '@/lib/grupo';
 import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -338,7 +340,10 @@ async function leerLista(url: string, signal?: AbortSignal): Promise<unknown[]> 
 }
 
 function Contenido() {
-  const { listo, isAdmin } = useSesionCuenta();
+  const { listo } = useSesionCuenta();
+  const grupoCtx = useGrupoOpcional();
+  const grupoListo = Boolean(grupoCtx?.listo);
+  const isAdmin = puedeEditarGrupo(grupoCtx);
   const [adminFilas, setAdminFilas] = useState<FilaAdmin[] | null>(null);
   const [publicas, setPublicas] = useState<FilaPublica[] | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -381,12 +386,12 @@ function Contenido() {
   }, []);
 
   useEffect(() => {
-    if (!listo) return;
+    if (!listo || !grupoListo) return;
     const controlador = new AbortController();
     setCargando(true);
     void cargar(isAdmin, controlador.signal);
     return () => controlador.abort();
-  }, [cargar, listo, isAdmin]);
+  }, [cargar, listo, grupoListo, isAdmin]);
 
   const alternar = (misma: boolean, elegir: () => void) => {
     if (misma) {

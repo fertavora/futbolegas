@@ -39,7 +39,7 @@ import { etiquetaNivel } from '@/lib/objecionesNivel';
 import SelectorCampoPartido from '@/components/SelectorCampoPartido';
 import FilaCampoPartido from '@/components/FilaCampoPartido';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
-import { hrefGrupo } from '@/lib/grupo';
+import { hrefGrupo, puedeEditarGrupo } from '@/lib/grupo';
 import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 type FichaAdmin = {
@@ -113,7 +113,7 @@ export default function Administracion() {
   const [loading, setLoading] = useState<boolean>(true);
   const [loadingRequest, setLoadingRequest] = useState<boolean>(true);
   const [nextGameResponse, setNextGameResponse] = useState<SupabasePartidoResponse | null>(null);
-  const { listo, session, isAdmin, isSuperAdmin, perfil, recargarPerfil } = useSesionCuenta();
+  const { listo, session, isSuperAdmin, perfil, recargarPerfil } = useSesionCuenta();
 
   const [nombre, setNombre] = useState('');
   const [dorsal, setDorsal] = useState('');
@@ -148,6 +148,8 @@ export default function Administracion() {
   const router = useRouter();
   const href = useHrefGrupo();
   const grupoCtx = useGrupoOpcional();
+  const grupoListo = Boolean(grupoCtx?.listo);
+  const autorizado = puedeEditarGrupo(grupoCtx);
   const slug = grupoCtx?.grupo?.slug ?? null;
   const hrefInvitaciones = slug ? hrefGrupo(slug, '/administracion/invitaciones') : '/administracion/invitaciones';
   const hrefObjeciones = slug ? hrefGrupo(slug, '/administracion/objeciones') : '/administracion/objeciones';
@@ -435,23 +437,24 @@ export default function Administracion() {
   };
 
   useEffect(() => {
-    if (!listo) return;
+    if (!listo || !grupoListo) return;
     if (!session) {
       router.push('/acceso-jugadores');
       return;
     }
-    if (!isAdmin) {
+    if (!autorizado) {
       router.push(href('/mi-perfil'));
       return;
     }
     setLoading(false);
-  }, [listo, session, isAdmin, router, href]);
+  }, [listo, grupoListo, session, autorizado, router, href]);
 
   useEffect(() => {
+    if (!autorizado) return;
     void getNextGame();
     void cargarFichas();
     void cargarObjeciones();
-  }, [getNextGame, cargarFichas, cargarObjeciones]);
+  }, [autorizado, getNextGame, cargarFichas, cargarObjeciones]);
 
   const aplicarPermiso = (id: number, esAdminFicha: boolean) => {
     setFichas((prev) => prev.map((ficha) => ficha.id === id ? { ...ficha, es_admin: esAdminFicha } : ficha));
