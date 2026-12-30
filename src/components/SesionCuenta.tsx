@@ -57,6 +57,7 @@ export default function SesionCuentaProvider({ children }: { children: ReactNode
   const [usuario, setUsuario] = useState<User | null>(null);
   const [rolListo, setRolListo] = useState(false);
   const [superadminDb, setSuperadminDb] = useState(false);
+  const [superadminListo, setSuperadminListo] = useState(false);
 
   useEffect(() => {
     let activo = true;
@@ -220,15 +221,24 @@ export default function SesionCuentaProvider({ children }: { children: ReactNode
       setPerfil(null);
       setPerfilListo(true);
       setSuperadminDb(false);
+      setSuperadminListo(true);
       return;
     }
 
+    setSuperadminListo(false);
+    let activo = true;
     void fetch('/api/grupos', { cache: 'no-store' })
       .then(async (response) => (response.ok ? response.json() : null))
       .then((payload: { superadmin?: boolean } | null) => {
+        if (!activo || sessionRef.current?.user.id !== userId) return;
         setSuperadminDb(payload?.superadmin === true);
+        setSuperadminListo(true);
       })
-      .catch(() => setSuperadminDb(false));
+      .catch(() => {
+        if (!activo || sessionRef.current?.user.id !== userId) return;
+        setSuperadminDb(false);
+        setSuperadminListo(true);
+      });
 
     // Cambiar de cuenta no puede seguir mostrando la ficha anterior.
     // El mismo usuario se refresca sin ocultar el header: listo a false
@@ -238,6 +248,9 @@ export default function SesionCuentaProvider({ children }: { children: ReactNode
       setPerfilListo(false);
     }
     void refrescarPerfil({ forzar: true });
+    return () => {
+      activo = false;
+    };
   }, [sesionResuelta, rolResuelto, userId, refrescarPerfil]);
 
   useEffect(() => {
@@ -277,7 +290,7 @@ export default function SesionCuentaProvider({ children }: { children: ReactNode
     return true;
   }, [pathname, router, supabase]);
 
-  const listo = sesionResuelta && rolResuelto && perfilListo;
+  const listo = sesionResuelta && rolResuelto && perfilListo && superadminListo;
 
   const valor = useMemo<SesionCuentaValor>(() => ({
     listo,

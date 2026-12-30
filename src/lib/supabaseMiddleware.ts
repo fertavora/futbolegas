@@ -123,8 +123,9 @@ export async function updateSession(request: NextRequest) {
   // El superadmin está en el JWT. El admin del grupo se lee con es_admin_grupo.
   let superadmin = esAdmin(user, accessToken)
   if (user && !superadmin) {
-    const fila = await supabase.from('superadmins').select('user_id').eq('user_id', user.id).maybeSingle()
-    superadmin = Boolean(fila.data?.user_id)
+    // authenticated no lee public.superadmins (sin GRANT SELECT). es_superadmin() sí.
+    const rpc = await supabase.rpc('es_superadmin')
+    superadmin = rpc.data === true
   }
 
   if (superadminPage && !superadmin) {

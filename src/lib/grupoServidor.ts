@@ -35,9 +35,8 @@ export type ContextoGrupoOk = SessionOk & {
 
 export async function usuarioEsSuperAdminDb(supabase: Cliente, user: SessionOk['user']): Promise<boolean> {
   if (await usuarioEsSuperAdmin(supabase, user)) return true;
-  const fila = await supabase.from('superadmins').select('user_id').eq('user_id', user.id).maybeSingle();
-  if (fila.error) return false;
-  return Boolean(fila.data?.user_id);
+  const rpc = await supabase.rpc('es_superadmin');
+  return rpc.data === true;
 }
 
 export async function listarGruposDeUsuario(supabase: Cliente, userId: string, superadmin: boolean): Promise<GrupoResumen[]> {
