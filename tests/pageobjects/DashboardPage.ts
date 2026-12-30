@@ -14,6 +14,7 @@ export class DashboardPage {
   readonly linkPlantilla: Locator;
   readonly linkObjeciones: Locator;
   readonly linkInvitaciones: Locator;
+  readonly linkTemporadas: Locator;
   readonly contadorObjeciones: Locator;
   readonly contadorInvitaciones: Locator;
   readonly cuenta: Locator;
@@ -31,6 +32,7 @@ export class DashboardPage {
     this.linkPlantilla = page.getByTestId('linkPlantillaMenu');
     this.linkObjeciones = page.getByTestId('linkObjeciones');
     this.linkInvitaciones = page.getByTestId('linkInvitaciones');
+    this.linkTemporadas = page.getByTestId('linkTemporadas');
     this.contadorObjeciones = page.getByTestId('contadorObjeciones');
     this.contadorInvitaciones = page.getByTestId('contadorInvitaciones');
     this.cuenta = page.getByTestId('cuentaHeader');

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireAdminGrupo, requireMiembroGrupo } from '@/lib/grupoServidor';
 import { parseCampoEntrada } from '@/lib/camposGrupo';
+import { completarUbicacionCampo } from '@/lib/resolverMapsUrl';
 import { nowInLeagueTimezone } from '@/lib/dateUtils';
 import { elegirProximoPartido } from '@/lib/proximoPartido';
 import { respuestaErrorSupabase, respuestaSiCeroFilas } from '@/lib/supabaseApiError';
@@ -65,9 +66,16 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const parsed = parseCampoEntrada(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
+  const ubicacion = await completarUbicacionCampo(parsed.value);
+  if (!ubicacion.ok) return NextResponse.json({ error: ubicacion.error }, { status: 400 });
+
+  const fila = body && typeof body === 'object' ? body as Record<string, unknown> : {};
+  const cambios: Record<string, unknown> = { ...ubicacion.value };
+  if (!('direccion' in fila)) delete cambios.direccion;
+
   const actualizado = await ctx.supabase
     .from('campos')
-    .update(parsed.value)
+    .update(cambios)
     .eq('id', id)
     .eq('grupo_id', ctx.grupo.id)
     .select(SELECT_CAMPO);

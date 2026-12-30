@@ -28,6 +28,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { SupabasePartidoResponse } from '@/types/SupabasePartidoResponse';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import dayjs from '@/lib/dayjsConfig';
@@ -37,6 +38,8 @@ import { EnlaceGrupoAdmin } from '@/components/EnlaceGrupoAdmin';
 import { etiquetaNivel } from '@/lib/objecionesNivel';
 import SelectorCampoPartido from '@/components/SelectorCampoPartido';
 import FilaCampoPartido from '@/components/FilaCampoPartido';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { hrefGrupo } from '@/lib/grupo';
 
 type FichaAdmin = {
   id: number;
@@ -142,6 +145,11 @@ export default function Administracion() {
   const [resolviendoObjecion, setResolviendoObjecion] = useState<number | null>(null);
 
   const router = useRouter();
+  const grupoCtx = useGrupoOpcional();
+  const slug = grupoCtx?.grupo?.slug ?? null;
+  const hrefInvitaciones = slug ? hrefGrupo(slug, '/administracion/invitaciones') : '/administracion/invitaciones';
+  const hrefObjeciones = slug ? hrefGrupo(slug, '/administracion/objeciones') : '/administracion/objeciones';
+  const hrefTemporadas = slug ? hrefGrupo(slug, '/administracion/temporadas') : '/administracion/temporadas';
 
   const getNextGame = useCallback(async () => {
     try {
@@ -547,6 +555,30 @@ export default function Administracion() {
         </h1>
         <p data-testid="emailAdministracion" className="truncate text-xs text-muted-foreground">{session?.user.email}</p>
       </header>
+
+      <nav data-testid="enlacesAdministracion" aria-label="Secciones de administración" className="grid grid-cols-3 gap-2">
+        <Link
+          href={hrefInvitaciones}
+          data-testid="enlaceAdminInvitaciones"
+          className="rounded-lg border border-border bg-card px-2 py-2 text-center text-xs font-medium text-foreground"
+        >
+          Invitaciones
+        </Link>
+        <Link
+          href={hrefObjeciones}
+          data-testid="enlaceAdminObjeciones"
+          className="rounded-lg border border-border bg-card px-2 py-2 text-center text-xs font-medium text-foreground"
+        >
+          Objeciones
+        </Link>
+        <Link
+          href={hrefTemporadas}
+          data-testid="enlaceAdminTemporadas"
+          className="rounded-lg border border-border bg-card px-2 py-2 text-center text-xs font-medium text-foreground"
+        >
+          Temporadas
+        </Link>
+      </nav>
 
       <BannerObjeciones cantidad={objeciones.length} onRevisar={revisarObjeciones} />
 

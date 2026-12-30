@@ -103,7 +103,7 @@ function diaSiguiente(dia: string): string {
 async function crearAbierto(page: Page): Promise<number> {
   const { equipo1Id, equipo2Id, temporada } = await equiposYTemporadaActual(page);
   const dia = diaSiguiente(nowInLeagueTimezone().slice(0, 10));
-  expect(dia <= temporada.fecha_fin, 'La temporada cubre el día siguiente').toBeTruthy();
+  expect(temporada.fecha_fin == null || dia <= temporada.fecha_fin, 'La temporada cubre el día siguiente').toBeTruthy();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   let ultimo = '';
   for (let intento = 0; intento < 12; intento += 1) {

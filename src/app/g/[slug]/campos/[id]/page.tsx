@@ -2,11 +2,11 @@
 
 import { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { copiarDireccion } from '@/lib/copiarEnlace';
-import { urlComoLlegar, urlMapaEmbebido } from '@/lib/camposGrupo';
+import { campoTieneCoords, urlComoLlegar } from '@/lib/camposGrupo';
 import { hrefGrupo } from '@/lib/grupo';
 import { useGrupo } from '@/components/GrupoContexto';
 import FormularioCampo, { valoresDesdeCampo, type FormularioCampoValores } from '@/components/FormularioCampo';
+import MapaCampo from '@/components/MapaCampo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -82,46 +82,33 @@ export default function CampoDetallePage({ params }: { params: Promise<{ slug: s
     );
   }
 
-  const mapa = urlMapaEmbebido(campo);
   const llegar = urlComoLlegar(campo);
+  const lat = campo.lat;
+  const lng = campo.lng;
+  const conMapa = campoTieneCoords(campo) && lat != null && lng != null;
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 overflow-y-auto p-4" data-testid="paginaCampo">
       <h1 data-testid="campoNombre" className="font-poppins text-lg font-semibold">{campo.nombre}</h1>
       {error ? <p data-testid="campoError" className="text-sm text-destructive">{error}</p> : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Dirección</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p data-testid="campoDireccion" className="text-sm text-foreground">
-            {campo.direccion?.trim() || 'Sin dirección indicada'}
-          </p>
-          {campo.direccion?.trim() ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              data-testid="copiarDireccionCampo"
-              onClick={() => void copiarDireccion(campo.direccion ?? '')}
-            >
-              Copiar dirección
-            </Button>
-          ) : null}
-        </CardContent>
-      </Card>
-
-      <div className="aspect-video overflow-hidden rounded-xl border border-border" data-testid="campoMapa">
-        <iframe
-          title={`Mapa de ${campo.nombre}`}
-          src={mapa}
-          className="h-full w-full border-0"
-          loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
-          data-testid="campoMapaIframe"
+      {conMapa ? (
+        <MapaCampo
+          lat={lat}
+          lng={lng}
+          titulo={`Mapa de ${campo.nombre}`}
+          altura={200}
+          testId="campoMapa"
+          iframeTestId="campoMapaIframe"
         />
-      </div>
+      ) : (
+        <div
+          className="flex h-[200px] w-full items-center justify-center rounded-xl border border-dashed border-border bg-muted/40"
+          data-testid="campoMapaHueco"
+        >
+          <p data-testid="campoSinUbicacion" className="text-sm text-muted-foreground">Añade la ubicación</p>
+        </div>
+      )}
 
       <Button asChild className="w-full" data-testid="comoLlegarCampo">
         <a href={llegar} target="_blank" rel="noreferrer">Cómo llegar</a>
