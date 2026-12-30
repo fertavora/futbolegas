@@ -54,6 +54,8 @@ test('el admin gestiona temporadas desde Administración', async ({ page }) => {
     await expect(temporadas.lista.locator('[data-testid^="badgeTemporada-"]'), 'La temporada inicial está activa').toHaveText('Activa');
     await expect(temporadas.lista.locator('[data-testid^="fechasTemporada-"]'), 'La activa muestra solo la fecha de inicio').toHaveText(/^Desde el \d{2}\/\d{2}\/\d{4}$/);
     await expect(temporadas.nombreNueva, 'El formulario sugiere el nombre por defecto').toHaveValue(nombreTemporadaPorDefecto());
+    await expect(temporadas.botonesAbrir, 'El admin ve un solo botón para abrir temporada').toHaveCount(1);
+    await expect(temporadas.abrirAviso, 'El aviso no duplica el botón de abrir').toHaveCount(0);
     await expect(page.locator('[data-testid^="cerrarTemporada-"]'), 'La temporada activa se puede cerrar').toHaveCount(1);
 
     const listado = await page.request.get('/api/admin/temporadas', {
@@ -117,7 +119,9 @@ test('el admin gestiona temporadas desde Administración', async ({ page }) => {
     await expect(temporadas.dialogo, 'Cerrar pide confirmación').toBeVisible();
     await temporadas.confirmar.click();
     await expect(temporadas.avisoSinActiva, 'Sin temporada activa aparece el aviso').toBeVisible();
-    await expect(temporadas.abrirAviso, 'El aviso ofrece abrir temporada').toBeVisible();
+    await expect(temporadas.abrirAviso, 'El aviso ya no duplica Abrir temporada').toHaveCount(0);
+    await expect(temporadas.botonesAbrir, 'Sigue habiendo un solo botón Abrir temporada').toHaveCount(1);
+    await expect(temporadas.nombreNueva, 'El formulario conserva el nombre propuesto').toHaveValue(nombreTemporadaPorDefecto());
     await expect(page.locator('[data-testid^="cerrarTemporada-"]'), 'Las cerradas no muestran Cerrar').toHaveCount(0);
     await expect(temporadas.lista.locator('[data-testid^="badgeTemporada-"]').filter({ hasText: 'Cerrada' }), 'Todas las temporadas quedan cerradas').toHaveCount(2);
     await expect(temporadas.lista.locator('[data-testid^="fechasTemporada-"]').nth(0), 'La primera cerrada muestra el rango').toHaveText(/^\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/);
@@ -133,15 +137,59 @@ test('el admin gestiona temporadas desde Administración', async ({ page }) => {
   });
 });
 
-test('un jugador no entra a Temporadas', async ({ page }) => {
+test('un jugador consulta Temporadas en solo lectura', async ({ page }) => {
   const jugador = cuentaJugadorSinAdmin();
   await aplicarSesion(page, jugador.email, jugador.password);
+  const temporadas = new TemporadasPage(page);
+  const grupos = await page.request.get('/api/grupos');
+  expect(grupos.ok(), 'El jugador lista sus grupos').toBeTruthy();
+  const payload = await grupos.json() as { data?: { slug?: string; rol?: string }[] };
+  const membresia = payload.data?.find((grupo) => grupo.rol === 'jugador' && typeof grupo.slug === 'string');
+  expect(membresia?.slug, 'El jugador pertenece a un grupo como no admin').toBeTruthy();
+  const slug = membresia!.slug!;
 
-  await test.step('la API y la pantalla rechazan al jugador', async () => {
-    const api = await page.request.get('/api/admin/temporadas');
-    expect(api.status(), 'Un jugador no lista temporadas de admin').toBe(403);
-    await irA(page, '/g/ex-compis-uni/administracion/temporadas');
-    await expect(page.getByTestId('paginaTemporadas'), 'La pantalla de temporadas no se muestra').toHaveCount(0);
-    await expect(page, 'El jugador vuelve a su perfil').toHaveURL(/\/mi-perfil/);
+  await test.step('la lectura de miembro funciona y la de admin sigue cerrada', async () => {
+    const adminApi = await page.request.get('/api/admin/temporadas', {
+      headers: { 'x-grupo-slug': slug },
+    });
+    expect(adminApi.status(), 'Un jugador no usa la API de admin').toBe(403);
+    const lectura = await page.request.get('/api/temporadas?todas=1', {
+      headers: { 'x-grupo-slug': slug },
+    });
+    expect(lectura.ok(), 'Un miembro lista las temporadas del grupo').toBeTruthy();
+    const lista = await lectura.json() as { data?: unknown[] };
+    expect(Array.isArray(lista.data), 'La lectura de miembro devuelve temporadas').toBeTruthy();
+  });
+
+  await test.step('ve la lista y la nota, sin edición ni aviso de permiso', async () => {
+    await temporadas.goto(slug);
+    await temporadas.isReady();
+    await expect(temporadas.lista.locator('li'), 'La lista de temporadas tiene filas').not.toHaveCount(0);
+    await expect(temporadas.lista.locator('[data-testid^="badgeTemporada-"]').first(), 'Cada temporada muestra su estado').toBeVisible();
+    await expect(temporadas.lista.locator('[data-testid^="fechasTemporada-"]').first(), 'Cada temporada muestra sus fechas').toBeVisible();
+    await expect(temporadas.notaSoloLectura, 'Aparece la nota de solo lectura').toBeVisible();
+    await expect(page.getByTestId('abrirTemporada'), 'No hay botón para abrir temporada').toHaveCount(0);
+    await expect(page.getByTestId('abrirTemporadaAviso'), 'El aviso no ofrece abrir temporada').toHaveCount(0);
+    await expect(page.getByTestId('nombreNuevaTemporada'), 'No hay formulario de alta').toHaveCount(0);
+    await expect(page.locator('[data-testid^="cerrarTemporada-"]'), 'No hay botón Cerrar').toHaveCount(0);
+    await expect(page.locator('[data-testid^="renombrarTemporada-"]'), 'No hay botón Renombrar').toHaveCount(0);
+    await expect(page.getByTestId('temporadasError'), 'No aparece el error de permiso').toHaveCount(0);
+    await expect(page.getByText('No tienes permiso'), 'No aparece el texto de permiso').toHaveCount(0);
+  });
+
+  await test.step('el menú no ofrece pantallas de gestión', async () => {
+    await page.getByTestId('botonCuenta').click();
+    await expect(page.getByTestId('menuAdministracion'), 'Un no admin no ve Administración').toHaveCount(0);
+    await expect(page.getByTestId('linkTemporadas'), 'Un no admin no ve Temporadas en el menú').toHaveCount(0);
+    await expect(page.getByTestId('linkConfiguracion'), 'Un no admin no ve Configuración en el menú').toHaveCount(0);
+  });
+
+  await test.step('configuración e invitaciones siguen cerradas', async () => {
+    await irA(page, `/g/${slug}/configuracion`);
+    await expect(page.getByTestId('paginaConfiguracion'), 'Configuración no se muestra').toHaveCount(0);
+    await expect(page, 'El no admin vuelve a su perfil').toHaveURL(/\/mi-perfil/);
+    await irA(page, `/g/${slug}/administracion/invitaciones`);
+    await expect(page.getByTestId('paginaInvitaciones'), 'Invitaciones no se muestra').toHaveCount(0);
+    await expect(page, 'Invitaciones redirige al perfil').toHaveURL(/\/mi-perfil/);
   });
 });

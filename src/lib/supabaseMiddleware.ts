@@ -33,13 +33,20 @@ function rechazarSinSesion(request: NextRequest) {
 
 const ADMIN_PAGES = ['/administracion', '/armarEquipos', '/configuracion']
 
-function isAdminPage(pathname: string) {
-  if (ADMIN_PAGES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
-    return true
-  }
+function restoDeGrupo(pathname: string) {
   const slug = slugDesdeRuta(pathname)
-  if (!slug) return false
-  const resto = pathname.slice(`/g/${slug}`.length) || '/'
+  if (!slug) return pathname || '/'
+  return pathname.slice(`/g/${slug}`.length) || '/'
+}
+
+/** Temporadas se puede consultar; el resto de administración pide rol admin del grupo. */
+function isTemporadasLectura(pathname: string) {
+  return restoDeGrupo(pathname) === '/administracion/temporadas'
+}
+
+function isAdminPage(pathname: string) {
+  if (isTemporadasLectura(pathname)) return false
+  const resto = restoDeGrupo(pathname)
   return ADMIN_PAGES.some((prefix) => resto === prefix || resto.startsWith(`${prefix}/`))
 }
 
@@ -111,10 +118,9 @@ export async function updateSession(request: NextRequest) {
     accessToken = session?.access_token ?? null
   }
 
-  // El sitio público no exige sesión. Solo las pantallas de administración
-  // quedan cerradas: un jugador no entra, y sin sesión se va al login.
-  // El superadmin está en el JWT. El jugador-admin está en jugadores.es_admin,
-  // y se lee aquí para que el permiso valga sin esperar a que caduque el token.
+  // El sitio público no exige sesión. Las pantallas de administración
+  // quedan cerradas salvo Temporadas, que un miembro puede consultar.
+  // El superadmin está en el JWT. El admin del grupo se lee con es_admin_grupo.
   let superadmin = esAdmin(user, accessToken)
   if (user && !superadmin) {
     const fila = await supabase.from('superadmins').select('user_id').eq('user_id', user.id).maybeSingle()
@@ -161,15 +167,6 @@ export async function updateSession(request: NextRequest) {
         const rpc = await supabase.rpc('es_admin_grupo', { p_grupo_id: grupo.data.id })
         admin = rpc.data === true
       }
-    }
-    const esConfiguracion = pathname.includes('/configuracion')
-    if (!admin && !esConfiguracion) {
-      const ficha = await supabase
-        .from('jugadores')
-        .select('id, es_admin')
-        .eq('user_id', user.id)
-        .maybeSingle()
-      admin = !ficha.error && ficha.data?.es_admin === true
     }
   }
   if (adminPage && !admin) {

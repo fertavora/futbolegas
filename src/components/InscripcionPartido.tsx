@@ -8,6 +8,7 @@ import SelectorEstadoInscripcion from '@/components/SelectorEstadoInscripcion';
 import { toast } from 'sonner';
 import { useSesionCuenta } from '@/components/SesionCuenta';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { puedeEditarGrupo } from '@/lib/grupo';
 import { cupoTitularesDeGrupo, textoCupoLleno } from '@/lib/cupoTitulares';
 import { useAnchoLg } from '@/hooks/useAnchoLg';
 import {
@@ -168,8 +169,10 @@ export default function InscripcionPartido({
 }) {
   const anchoLg = useAnchoLg();
   const pathname = usePathname();
-  const { listo: sesionLista, session, isAdmin: admin, perfil } = useSesionCuenta();
-  const cupoTitulares = cupoTitularesDeGrupo(useGrupoOpcional()?.grupo?.cupo_titulares);
+  const { listo: sesionLista, session, perfil } = useSesionCuenta();
+  const grupoCtx = useGrupoOpcional();
+  const admin = puedeEditarGrupo(grupoCtx);
+  const cupoTitulares = cupoTitularesDeGrupo(grupoCtx?.grupo?.cupo_titulares);
   const haySesion = Boolean(session);
   const miJugadorId = perfil?.id ?? null;
   const abierta = inscripcionAbierta(fecha);

@@ -7,6 +7,8 @@ import DialogGuardarResultado from '@/components/DialogGuardarResultado';
 import FichaProximoPartido from '@/components/FichaProximoPartido';
 import JugadorImage from '@/components/JugadorImage';
 import { useSesionCuenta } from '@/components/SesionCuenta';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { puedeEditarGrupo } from '@/lib/grupo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -86,7 +88,8 @@ function MarcadorFila({ goles1, goles2 }: { goles1: unknown; goles2: unknown }) 
 }
 
 function ResumenContenido() {
-  const { listo: sesionLista, isAdmin } = useSesionCuenta();
+  const { listo: sesionLista } = useSesionCuenta();
+  const isAdmin = puedeEditarGrupo(useGrupoOpcional());
   const href = useHrefGrupo();
   const [datos, setDatos] = useState<DatosResumen | null>(null);
   const [partidoDialogo, setPartidoDialogo] = useState<PartidoFila | null>(null);

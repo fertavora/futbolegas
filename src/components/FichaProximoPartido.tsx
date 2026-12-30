@@ -10,6 +10,8 @@ import CrearPartidoButton from '@/components/CrearPartidoButton';
 import ProximoPartidoVacio from '@/components/ProximoPartidoVacio';
 import { tieneResultadoGuardado } from '@/lib/marcadorPartido';
 import { useSesionCuenta } from '@/components/SesionCuenta';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import { puedeEditarGrupo } from '@/lib/grupo';
 import { mostrarCrearPartido } from '@/lib/crearPartido';
 import { accionesAdminProximoPartido } from '@/lib/equiposArmados';
 import { Alineacion } from '@/types/Alineacion';
@@ -70,7 +72,8 @@ export default function FichaProximoPartido({ cromo = 'pagina' }: { cromo?: 'pag
     router.push(href(`/armarEquipos/${partidoId}`));
   }
 
-  const { listo: authResuelta, isAdmin } = useSesionCuenta();
+  const { listo: authResuelta } = useSesionCuenta();
+  const isAdmin = puedeEditarGrupo(useGrupoOpcional());
   const [apiResponse, setApiResponse] = useState<SupabasePartidoAlineacionesResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [editDate, setEditDate] = useState<Date | null>(null);

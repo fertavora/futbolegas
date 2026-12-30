@@ -99,6 +99,18 @@ export function puedeAdministrarGrupo(opciones: {
   return opciones.superadmin || opciones.rol === 'admin';
 }
 
+/** Puede editar pantallas de gestión según el rol del grupo en contexto. */
+export function puedeEditarGrupo(contexto: {
+  superadmin: boolean;
+  grupo: { rol: RolGrupo | null } | null;
+} | null | undefined): boolean {
+  if (!contexto) return false;
+  return puedeAdministrarGrupo({
+    superadmin: contexto.superadmin,
+    rol: contexto.grupo?.rol ?? null,
+  });
+}
+
 export function confirmacionEliminarGrupo(nombreGrupo: string, escrito: string): boolean {
   return escrito.trim() === nombreGrupo.trim() && nombreGrupo.trim().length > 0;
 }

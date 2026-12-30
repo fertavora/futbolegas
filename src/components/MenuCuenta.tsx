@@ -160,7 +160,7 @@ function MenuConSesion({ presentacion, onNavigate, onAbrirNotificaciones }: Menu
   const { session, isAdmin, isPlayer, isSuperAdmin, perfil, cerrarSesion, refrescarPerfil } = useSesionCuenta();
   const grupoCtx = useGrupoOpcional();
   const slug = grupoCtx?.grupo?.slug ?? null;
-  const adminGrupo = grupoCtx?.adminGrupo ?? isAdmin;
+  const adminGrupo = Boolean(grupoCtx?.adminGrupo);
   const hrefPerfil = slug ? hrefGrupo(slug, '/mi-perfil') : '/mi-perfil';
   const hrefAdmin = slug ? hrefGrupo(slug, '/administracion') : '/administracion';
   const [confirmando, setConfirmando] = useState(false);
