@@ -67,7 +67,8 @@ if [ ! -f "\$token_path" ]; then
   exit 1
 fi
 
-# Runtime env: public QA URLs, plus optional keys already on the VPS.
+# Runtime env: public QA URLs, player test login, plus optional keys already on the VPS.
+# PLAYER_TEST_AUTH is QA-only. Production and demo never get this file.
 # Values are not printed.
 runtime="\$app/.runtime.env"
 umask 077
@@ -75,6 +76,7 @@ umask 077
 {
   echo "APP_PUBLIC_URL=https://qa.futbolegas.app"
   echo "NEXT_PUBLIC_APP_URL=https://qa.futbolegas.app"
+  echo "PLAYER_TEST_AUTH=1"
 } >> "\$runtime"
 
 secrets="\$HOME/apps/futbolegas-qa/.secrets.env"
