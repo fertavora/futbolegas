@@ -24,8 +24,6 @@ async function loginSuperadmin(page: EncuestaPage['page']) {
 }
 
 test('la encuesta se completa por el camino de organizador y el de solo juego', async ({ page }) => {
-  // Cada corrida usa un hash de IP distinto para no chocar con el tope de 5 envíos/hora.
-  await page.setExtraHTTPHeaders({ 'x-forwarded-for': `encuesta-e2e-${Date.now()}` });
   const encuesta = new EncuestaPage(page);
   test.skip(!(await webDisponible(page)), 'La web comercial no está en marcha en el puerto 6301');
 

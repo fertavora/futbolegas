@@ -8,7 +8,7 @@ import {
   validarPayload,
 } from '../../web/src/lib/encuesta.ts';
 import { agregarEncuesta, csvEncuesta, type FilaEncuesta } from '../../src/lib/encuestaResultados.ts';
-import { hashIp } from '../../web/src/lib/ipHash.ts';
+import { hashIp, ipDePeticion } from '../../web/src/lib/ipHash.ts';
 
 describe('encuesta pública', () => {
   it('el camino de quien solo juega cambia el total y las preguntas 6 y 7', () => {
@@ -125,5 +125,27 @@ describe('encuesta pública', () => {
     assert.equal(hash.length, 64);
     assert.equal(hash.includes('203.0.113.10'), false);
     assert.equal(hashIp('203.0.113.10'), hash);
+  });
+
+  it('fuera de Vercel ignora X-Forwarded-For inventado por el cliente', () => {
+    const previo = process.env.VERCEL;
+    try {
+      delete process.env.VERCEL;
+      const headers = new Headers({
+        'x-forwarded-for': '198.51.100.10, 203.0.113.10',
+        'x-real-ip': '198.51.100.10',
+      });
+      assert.equal(ipDePeticion(headers), 'local');
+
+      process.env.VERCEL = '1';
+      const vercel = new Headers({
+        'x-vercel-forwarded-for': '203.0.113.20',
+        'x-forwarded-for': '198.51.100.10',
+      });
+      assert.equal(ipDePeticion(vercel), '203.0.113.20');
+    } finally {
+      if (previo === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = previo;
+    }
   });
 });
