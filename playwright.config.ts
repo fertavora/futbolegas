@@ -80,7 +80,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   workers: process.env.CI ? 1 : undefined,
-  reporter: [['list'],['html']],
+  reporter: [['list'], ['html', { open: 'never' }]],
   // Next.js dev-mode compiles each route on first visit. In CI (single worker,
   // cold dev server) that alone has taken 20-27s for a single route in existing
   // tests; a test that's first to hit two never-compiled routes needs more than
