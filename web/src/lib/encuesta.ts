@@ -1,3 +1,11 @@
+export const ERROR_CAPTCHA_PERSONA =
+  'No se pudo verificar que eres una persona. Inténtalo de nuevo.';
+
+/** Con site key, Enviar y Saltar esperan el token. Sin clave, el captcha está omitido. */
+export function captchaPendiente(siteKey: string, token: string): boolean {
+  return siteKey.trim() !== '' && token.trim() === '';
+}
+
 export const FRECUENCIAS = [
   { id: 'cada_semana', etiqueta: 'Cada semana' },
   { id: 'cada_dos_semanas', etiqueta: 'Cada dos semanas' },

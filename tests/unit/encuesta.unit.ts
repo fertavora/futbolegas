@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  captchaPendiente,
   conPrecioBarato,
   conPrecioCaro,
+  ERROR_CAPTCHA_PERSONA,
   pasosDe,
   precioPorDebajo,
   preciosCoherentes,
@@ -134,6 +136,18 @@ describe('encuesta pública', () => {
     assert.equal(tarde.indice, 5);
     assert.equal(tarde.subpasoPrecio, 1);
     assert.equal(tarde.respuestas.precioBarato, null);
+  });
+
+  it('con captcha activo el envío espera el token; sin clave se omite', () => {
+    assert.equal(captchaPendiente('', ''), false);
+    assert.equal(captchaPendiente('   ', 'token'), false);
+    assert.equal(captchaPendiente('1x00000000000000000000AA', ''), true);
+    assert.equal(captchaPendiente('1x00000000000000000000AA', '   '), true);
+    assert.equal(captchaPendiente('1x00000000000000000000AA', 'token-ok'), false);
+    assert.equal(
+      ERROR_CAPTCHA_PERSONA,
+      'No se pudo verificar que eres una persona. Inténtalo de nuevo.',
+    );
   });
 
   it('el email solo exige consentimiento si está relleno', () => {

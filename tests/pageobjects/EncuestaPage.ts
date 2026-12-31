@@ -11,6 +11,9 @@ export class EncuestaPage {
   readonly gracias: Locator;
   readonly probarDemo: Locator;
   readonly compartir: Locator;
+  readonly turnstile: Locator;
+  readonly error: Locator;
+  readonly reintentarCaptcha: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -23,6 +26,9 @@ export class EncuestaPage {
     this.gracias = page.getByTestId('tituloGraciasEncuesta');
     this.probarDemo = page.getByTestId('botonProbarDemoEncuesta');
     this.compartir = page.getByTestId('botonCompartirEncuesta');
+    this.turnstile = page.getByTestId('turnstileEncuesta');
+    this.error = page.getByTestId('errorEncuesta');
+    this.reintentarCaptcha = page.getByTestId('botonReintentarCaptcha');
   }
 
   urlBase() {
@@ -40,5 +46,15 @@ export class EncuestaPage {
   async empezarEncuesta() {
     await this.empezar.click();
     await expect(this.progreso, 'Al empezar aparece el progreso').toBeVisible();
+  }
+
+  async enviarCuandoListo() {
+    await expect(this.siguiente, 'Enviar espera a que el captcha esté listo').toBeEnabled();
+    await this.siguiente.click();
+  }
+
+  async saltarCuandoListo() {
+    await expect(this.saltar, 'Saltar espera a que el captcha esté listo').toBeEnabled();
+    await this.saltar.click();
   }
 }
