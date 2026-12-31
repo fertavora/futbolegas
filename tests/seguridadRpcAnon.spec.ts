@@ -101,3 +101,39 @@ test('anon sigue pudiendo leer la vista de unirse y el límite de la encuesta', 
     expect(cuerpo, 'Una IP nueva no está bloqueada').toBe(false);
   });
 });
+
+test('una cuenta sin ficha no lee el nivel de otra ficha', async ({ request }) => {
+  const { url, key } = credencialesAnon();
+  test.skip(!url || !key, 'Faltan NEXT_PUBLIC_SUPABASE_URL o NEXT_PUBLIC_SUPABASE_ANON_KEY');
+  const email = process.env.TEST_PLAYER_NUEVO_EMAIL || 'jugador-nuevo@futbolegas.com';
+  const password = process.env.TEST_PLAYER_NUEVO_PASSWORD || 'password123';
+
+  const sesion = await request.post(`${url}/auth/v1/token?grant_type=password`, {
+    headers: { apikey: key, 'Content-Type': 'application/json' },
+    data: { email, password },
+  });
+  expect(sesion.ok(), 'La cuenta sin ficha inicia sesión').toBeTruthy();
+  const cuerpoSesion = await sesion.json() as { access_token?: string };
+  expect(cuerpoSesion.access_token, 'La sesión trae access_token').toBeTruthy();
+
+  await test.step('comparte_grupo_con no afirma el grupo y el nivel no sale', async () => {
+    const cabeceras = {
+      apikey: key,
+      Authorization: `Bearer ${cuerpoSesion.access_token}`,
+      'Content-Type': 'application/json',
+    };
+    const comparte = await request.post(`${url}/rest/v1/rpc/comparte_grupo_con`, {
+      headers: cabeceras,
+      data: { p_jugador_id: 1 },
+    });
+    expect(comparte.ok(), 'comparte_grupo_con responde con sesión').toBeTruthy();
+    expect(await comparte.json(), 'Sin ficha no hay grupo compartido').not.toBe(true);
+
+    const nivel = await request.post(`${url}/rest/v1/rpc/nivel_ficha_jugador`, {
+      headers: cabeceras,
+      data: { p_id: 1 },
+    });
+    expect(nivel.ok(), 'nivel_ficha_jugador responde con sesión').toBeTruthy();
+    expect(await nivel.json(), 'Sin ficha el nivel de otra ficha no se devuelve').toBeNull();
+  });
+});
