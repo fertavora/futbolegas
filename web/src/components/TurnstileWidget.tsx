@@ -19,6 +19,8 @@ declare global {
   }
 }
 
+const ESPERA_CARGA_MS = 12000;
+
 export function TurnstileWidget({
   siteKey,
   onToken,
@@ -35,9 +37,20 @@ export function TurnstileWidget({
 
   useEffect(() => {
     let cancelado = false;
+    let avisado = false;
+
+    const fallar = () => {
+      if (cancelado || avisado) return;
+      avisado = true;
+      onError?.();
+    };
 
     const pintar = () => {
-      if (cancelado || !caja.current || !window.turnstile || widgetId.current) return;
+      if (cancelado || !caja.current || widgetId.current) return;
+      if (!window.turnstile) {
+        fallar();
+        return;
+      }
       widgetId.current = window.turnstile.render(caja.current, {
         sitekey: siteKey,
         callback: onToken,
@@ -45,6 +58,10 @@ export function TurnstileWidget({
         'error-callback': () => onError?.(),
       });
     };
+
+    const espera = window.setTimeout(() => {
+      if (!widgetId.current) fallar();
+    }, ESPERA_CARGA_MS);
 
     if (window.turnstile) {
       pintar();
@@ -56,14 +73,20 @@ export function TurnstileWidget({
         script.async = true;
         script.dataset.turnstile = '1';
         script.onload = pintar;
+        script.onerror = () => {
+          script.remove();
+          fallar();
+        };
         document.head.appendChild(script);
       } else {
         existente.addEventListener('load', pintar);
+        existente.addEventListener('error', fallar);
       }
     }
 
     return () => {
       cancelado = true;
+      window.clearTimeout(espera);
       if (widgetId.current && window.turnstile) {
         window.turnstile.remove(widgetId.current);
         widgetId.current = null;

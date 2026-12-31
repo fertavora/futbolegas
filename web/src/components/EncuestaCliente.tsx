@@ -123,6 +123,12 @@ export function EncuestaCliente({
   const numero = Math.min(indice + 1, total);
   const esperandoCaptcha = paso === 'email' && captchaPendiente(turnstileSiteKey, turnstileToken);
 
+  useEffect(() => {
+    if (paso === 'email') return;
+    setTurnstileToken('');
+    setCaptchaFallido(false);
+  }, [paso]);
+
   const pedirCaptchaDeNuevo = useCallback(() => {
     setTurnstileToken('');
     setTurnstileReset((n) => n + 1);
@@ -131,7 +137,11 @@ export function EncuestaCliente({
   const onTurnstile = useCallback((token: string) => {
     setTurnstileToken(token);
     setCaptchaFallido(false);
-    setError((actual) => (actual === ERROR_CAPTCHA_PERSONA ? null : actual));
+    setError((actual) => {
+      if (!actual) return actual;
+      if (actual === ERROR_CAPTCHA_PERSONA || actual.toLowerCase().includes('captcha')) return null;
+      return actual;
+    });
   }, []);
 
   const onTurnstileExpire = useCallback(() => {
@@ -139,10 +149,10 @@ export function EncuestaCliente({
   }, [pedirCaptchaDeNuevo]);
 
   const onTurnstileError = useCallback(() => {
+    setTurnstileToken('');
     setCaptchaFallido(true);
     setError(ERROR_CAPTCHA_PERSONA);
-    pedirCaptchaDeNuevo();
-  }, [pedirCaptchaDeNuevo]);
+  }, []);
 
   const reintentarCaptcha = () => {
     setCaptchaFallido(false);
@@ -393,7 +403,7 @@ export function EncuestaCliente({
           />
         ) : null}
         {error ? <p data-testid="errorEncuesta" className="text-base text-red-700">{error}</p> : null}
-        {captchaFallido ? (
+        {paso === 'email' && captchaFallido ? (
           <button
             type="button"
             data-testid="botonReintentarCaptcha"

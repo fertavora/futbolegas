@@ -595,9 +595,40 @@ test('con captcha activo, Enviar y Saltar esperan el token y no envían antes', 
       'No se pudo verificar que eres una persona. Inténtalo de nuevo.',
     );
     await expect(encuesta.reintentarCaptcha, 'Hay opción de reintentar la verificación').toBeVisible();
+    await dispararTurnstile(page, 'error');
+    await expect(encuesta.reintentarCaptcha, 'Un segundo error no oculta el reintento').toBeVisible();
+    await encuesta.atras.click();
+    await expect(page.getByTestId('preguntaMejoras'), 'Atrás desde el email vuelve a mejoras').toBeVisible();
+    await expect(encuesta.reintentarCaptcha, 'Al salir del email desaparece Reintentar').toHaveCount(0);
+    await encuesta.siguiente.click();
+    await expect(page.getByTestId('preguntaEmail'), 'Al volver al email se pide el captcha otra vez').toBeVisible();
+    await expect(encuesta.siguiente, 'Al volver al email Enviar espera un token nuevo').toBeDisabled();
+    await dispararTurnstile(page, 'error');
     await encuesta.reintentarCaptcha.click();
     await expect(encuesta.error, 'Al reintentar desaparece el aviso').toHaveCount(0);
     await expect(encuesta.siguiente, 'Tras reintentar sigue esperando un token').toBeDisabled();
+  });
+
+  await test.step('si el servidor rechaza el captcha, un token nuevo quita el aviso', async () => {
+    await page.route('**/api/encuesta', async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'No se pudo verificar el captcha' }),
+      });
+    });
+    await dispararTurnstile(page, 'token', 'token-rechazado');
+    await expect(encuesta.siguiente, 'Con token, Enviar se habilita antes del rechazo').toBeEnabled();
+    await encuesta.siguiente.click();
+    await expect(encuesta.error, 'El rechazo del servidor se muestra').toHaveText('No se pudo verificar el captcha');
+    await dispararTurnstile(page, 'token', 'token-nuevo');
+    await expect(encuesta.error, 'Un token nuevo quita el aviso del captcha rechazado').toHaveCount(0);
+    await expect(encuesta.siguiente, 'Con el token nuevo Enviar vuelve a habilitarse').toBeEnabled();
+    await page.unroute('**/api/encuesta');
   });
 
   await test.step('con token, Enviar manda la encuesta', async () => {
@@ -608,5 +639,25 @@ test('con captcha activo, Enviar y Saltar esperan el token y no envían antes', 
     const cuerpo = (await peticion).postDataJSON() as { turnstileToken?: string };
     expect(cuerpo.turnstileToken, 'El envío incluye el token de Turnstile').toBe('token-envio');
     await expect(encuesta.gracias, 'Con token el envío termina en ¡Gracias!').toBeVisible();
+  });
+});
+
+test('si Turnstile no carga, el email muestra el error y deja reintentar', async ({ page }) => {
+  const encuesta = new EncuestaPage(page);
+  test.skip(!(await webDisponible(page)), 'La web comercial no está en marcha en el puerto 6301');
+  await conIp(page, ipDePrueba());
+  await page.route('https://challenges.cloudflare.com/**', async (route) => {
+    await route.abort();
+  });
+
+  await test.step('sin el script, Enviar no se queda bloqueado sin aviso', async () => {
+    await llegarAEmail(page, encuesta);
+    test.skip(await encuesta.turnstile.count() === 0, 'El captcha está omitido en este entorno');
+    await expect(encuesta.error, 'Si el captcha no carga, se explica en español').toHaveText(
+      'No se pudo verificar que eres una persona. Inténtalo de nuevo.',
+      { timeout: 15000 },
+    );
+    await expect(encuesta.reintentarCaptcha, 'Tras el fallo de carga se puede reintentar').toBeVisible();
+    await expect(encuesta.siguiente, 'Sin token Enviar sigue deshabilitado').toBeDisabled();
   });
 });
