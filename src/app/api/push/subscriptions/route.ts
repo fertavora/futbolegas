@@ -67,12 +67,19 @@ export async function POST(request: NextRequest) {
   if ('error' in vinculo && vinculo.error) return vinculo.error;
 
   const userAgent = request.headers.get('user-agent')?.slice(0, 300) ?? null;
+  // La política RLS exige es_admin = is_admin() (admin de cualquier grupo).
+  // usuarioEsAdmin() mira solo el grupo activo y descuadraba el alta.
+  const adminRls = await session.supabase.rpc('is_admin');
+  if (adminRls.error) {
+    pushError(`suscribir error is_admin (${detalleSeguro(adminRls.error)})`);
+    return NextResponse.json({ error: 'No se pudo guardar la suscripción' }, { status: 500 });
+  }
   const fila = {
     endpoint: suscripcion.endpoint,
     p256dh: suscripcion.p256dh,
     auth: suscripcion.auth,
     user_agent: userAgent,
-    es_admin: await usuarioEsAdmin(session.supabase, session.user),
+    es_admin: adminRls.data === true,
     jugador_id: vinculo.jugadorId,
   };
 
