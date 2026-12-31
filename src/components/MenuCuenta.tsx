@@ -240,17 +240,6 @@ function MenuConSesion({ presentacion, onNavigate, onAbrirNotificaciones }: Menu
           Administración
         </FilaCuenta>
       )}
-      {(isSuperAdmin || grupoCtx?.superadmin) && (
-        <FilaCuenta
-          presentacion={presentacion}
-          href="/superadmin"
-          testId="menuSuperadmin"
-          onSelect={onNavigate}
-        >
-          <Shield className="size-5 text-muted-foreground" />
-          Superadmin
-        </FilaCuenta>
-      )}
       <FilaCuenta
         presentacion={presentacion}
         testId="menuNotificaciones"
@@ -264,6 +253,17 @@ function MenuConSesion({ presentacion, onNavigate, onAbrirNotificaciones }: Menu
       </FilaCuenta>
       <SelectorTema />
       <Separator className="my-1" />
+      {(isSuperAdmin || grupoCtx?.superadmin) && (
+        <FilaCuenta
+          presentacion={presentacion}
+          href="/superadmin"
+          testId="menuSuperadmin"
+          onSelect={onNavigate}
+        >
+          <Shield className="size-5 text-muted-foreground" />
+          Panel superadmin
+        </FilaCuenta>
+      )}
       {confirmando ? (
         <ConfirmacionCerrarSesion
           pendiente={saliendo}

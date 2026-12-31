@@ -21,3 +21,4 @@ export { CampoPage } from './CampoPage';
 export { TemporadasPage } from './TemporadasPage';
 export { EncuestaPage } from './EncuestaPage';
 export { SuperadminEncuestaPage } from './SuperadminEncuestaPage';
+export { SuperadminPage } from './SuperadminPage';
