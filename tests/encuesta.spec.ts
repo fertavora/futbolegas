@@ -81,7 +81,7 @@ test('la encuesta se completa por el camino de organizador y el de solo juego', 
 
     await page.getByTestId('inputEmailEncuesta').fill(emailOrg);
     await page.getByTestId('checkConsentimientoEncuesta').check();
-    await encuesta.siguiente.click();
+    await encuesta.enviarCuandoListo();
 
     await expect(encuesta.gracias, 'Tras enviar aparece ¡Gracias!').toBeVisible();
     await expect(encuesta.probarDemo, 'En gracias está Probar la demo').toBeVisible();
@@ -112,7 +112,7 @@ test('la encuesta se completa por el camino de organizador y el de solo juego', 
 
     await encuesta.saltar.click();
     await expect(page.getByTestId('preguntaEmail'), 'Saltar en mejoras lleva al email').toBeVisible();
-    await encuesta.saltar.click();
+    await encuesta.saltarCuandoListo();
 
     await expect(encuesta.gracias, 'El camino de solo juego también termina en ¡Gracias!').toBeVisible();
   });
@@ -257,7 +257,7 @@ test('un email repetido muestra gracias y no crea otra respuesta', async ({ page
     await page.getByTestId('inputEmailEncuesta').fill(email);
     await expect(page.getByTestId('avisoEmailRepetido'), 'El aviso de email repetido está bajo el campo').toBeVisible();
     await page.getByTestId('checkConsentimientoEncuesta').check();
-    await encuesta.siguiente.click();
+    await encuesta.enviarCuandoListo();
     await expect(encuesta.gracias, 'El envío, también el repetido, termina en ¡Gracias!').toBeVisible();
   };
 
@@ -489,5 +489,118 @@ test('anon no puede leer ni insertar encuesta_respuestas por REST', async ({ req
       },
     });
     expect(respuesta.ok(), 'anon no puede insertar en la tabla de respuestas').toBeFalsy();
+  });
+});
+
+async function mockTurnstilePendiente(page: EncuestaPage['page']) {
+  await page.addInitScript(() => {
+    const estado: {
+      callback: ((token: string) => void) | null;
+      expired: (() => void) | null;
+      error: (() => void) | null;
+    } = { callback: null, expired: null, error: null };
+    (window as unknown as { __turnstileMock: typeof estado }).__turnstileMock = estado;
+    window.turnstile = {
+      render(_el, options) {
+        estado.callback = options.callback;
+        estado.expired = options['expired-callback'] ?? null;
+        estado.error = options['error-callback'] ?? null;
+        return 'widget-mock';
+      },
+      reset() {},
+      remove() {},
+    };
+  });
+  await page.route('https://challenges.cloudflare.com/**', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
+  });
+}
+
+async function dispararTurnstile(
+  page: EncuestaPage['page'],
+  evento: 'token' | 'expired' | 'error',
+  token = 'token-prueba',
+) {
+  await page.evaluate(({ evento: tipo, token: valor }) => {
+    const mock = (window as unknown as {
+      __turnstileMock?: {
+        callback: ((token: string) => void) | null;
+        expired: (() => void) | null;
+        error: (() => void) | null;
+      };
+    }).__turnstileMock;
+    if (tipo === 'token') mock?.callback?.(valor);
+    if (tipo === 'expired') mock?.expired?.();
+    if (tipo === 'error') mock?.error?.();
+  }, { evento, token });
+}
+
+async function llegarAEmail(page: EncuestaPage['page'], encuesta: EncuestaPage) {
+  await encuesta.goto();
+  await encuesta.isReady();
+  await encuesta.empezarEncuesta();
+  await page.getByTestId('opcionFrecuencia-cada_semana').click();
+  await page.getByTestId('opcionRol-juego').click();
+  await page.getByTestId('opcionTamano-menos_10').click();
+  await page.getByTestId('chipOrganizacion-whatsapp').click();
+  await encuesta.siguiente.click();
+  await page.getByTestId('chipUtil-cola').click();
+  await encuesta.siguiente.click();
+  await page.getByTestId('opcionPagaria-si').click();
+  await encuesta.siguiente.click();
+  await encuesta.saltar.click();
+  await expect(page.getByTestId('preguntaEmail'), 'Tras saltar mejoras aparece el email').toBeVisible();
+}
+
+test('con captcha activo, Enviar y Saltar esperan el token y no envían antes', async ({ page }) => {
+  const encuesta = new EncuestaPage(page);
+  test.skip(!(await webDisponible(page)), 'La web comercial no está en marcha en el puerto 6301');
+  await conIp(page, ipDePrueba());
+  await mockTurnstilePendiente(page);
+
+  let envios = 0;
+  page.on('request', (peticion) => {
+    if (peticion.method() === 'POST' && peticion.url().includes('/api/encuesta')) envios += 1;
+  });
+
+  await test.step('en el email, sin token, Enviar y Saltar no mandan la encuesta', async () => {
+    await llegarAEmail(page, encuesta);
+    test.skip(await encuesta.turnstile.count() === 0, 'El captcha está omitido en este entorno');
+    await expect(encuesta.turnstile, 'El widget de Turnstile se ve en el email').toBeVisible();
+    await expect(encuesta.siguiente, 'Enviar espera el token del captcha').toBeDisabled();
+    await expect(encuesta.siguiente, 'Enviar muestra Verificando… mientras falta el token').toHaveText('Verificando…');
+    await expect(encuesta.saltar, 'Saltar espera el token del captcha').toBeDisabled();
+    await expect(encuesta.saltar, 'Saltar muestra Verificando… mientras falta el token').toHaveText('Verificando…');
+    expect(envios, 'Sin token no sale ningún POST a /api/encuesta').toBe(0);
+  });
+
+  await test.step('si el token caduca, vuelve a esperar uno nuevo', async () => {
+    await dispararTurnstile(page, 'token');
+    await expect(encuesta.siguiente, 'Con token, Enviar se habilita').toBeEnabled();
+    await dispararTurnstile(page, 'expired');
+    await expect(encuesta.siguiente, 'Al caducar el token, Enviar vuelve a esperar').toBeDisabled();
+    await expect(encuesta.siguiente, 'Tras caducar, el botón sigue en Verificando…').toHaveText('Verificando…');
+    expect(envios, 'La caducidad no envía la encuesta').toBe(0);
+  });
+
+  await test.step('si el captcha falla, muestra el aviso y deja reintentar', async () => {
+    await dispararTurnstile(page, 'error');
+    await expect(encuesta.error, 'El error del captcha se explica en español').toHaveText(
+      'No se pudo verificar que eres una persona. Inténtalo de nuevo.',
+    );
+    await expect(encuesta.reintentarCaptcha, 'Hay opción de reintentar la verificación').toBeVisible();
+    await encuesta.reintentarCaptcha.click();
+    await expect(encuesta.error, 'Al reintentar desaparece el aviso').toHaveCount(0);
+    await expect(encuesta.siguiente, 'Tras reintentar sigue esperando un token').toBeDisabled();
+  });
+
+  await test.step('con token, Enviar manda la encuesta', async () => {
+    await dispararTurnstile(page, 'token', 'token-envio');
+    await expect(encuesta.siguiente, 'Con token nuevo, Enviar se habilita').toBeEnabled();
+    const peticion = page.waitForRequest((req) => req.method() === 'POST' && req.url().includes('/api/encuesta'));
+    await encuesta.siguiente.click();
+    const cuerpo = (await peticion).postDataJSON() as { turnstileToken?: string };
+    expect(cuerpo.turnstileToken, 'El envío incluye el token de Turnstile').toBe('token-envio');
+    await expect(encuesta.gracias, 'Con token el envío termina en ¡Gracias!').toBeVisible();
   });
 });

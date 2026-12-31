@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TurnstileWidget } from '@/components/TurnstileWidget';
 import {
+  ERROR_CAPTCHA_PERSONA,
   FRECUENCIAS,
   ORGANIZACION,
   PRECIOS,
@@ -14,6 +15,7 @@ import {
   TAMANOS,
   UTILES,
   avanceAutomatico,
+  captchaPendiente,
   conPrecioBarato,
   conPrecioCaro,
   pasosDe,
@@ -91,8 +93,10 @@ export function EncuestaCliente({
   const [avisoCopia, setAvisoCopia] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [turnstileReset, setTurnstileReset] = useState(0);
+  const [captchaFallido, setCaptchaFallido] = useState(false);
   const enviandoRef = useRef(false);
   const avanceTimer = useRef<number | null>(null);
+  const captchaActivo = Boolean(turnstileSiteKey);
 
   useEffect(() => {
     const guardado = leerProgreso();
@@ -117,10 +121,34 @@ export function EncuestaCliente({
   const paso = pasos[indice] ?? 'frecuencia';
   const total = pasos.length;
   const numero = Math.min(indice + 1, total);
+  const esperandoCaptcha = paso === 'email' && captchaPendiente(turnstileSiteKey, turnstileToken);
+
+  const pedirCaptchaDeNuevo = useCallback(() => {
+    setTurnstileToken('');
+    setTurnstileReset((n) => n + 1);
+  }, []);
 
   const onTurnstile = useCallback((token: string) => {
     setTurnstileToken(token);
+    setCaptchaFallido(false);
+    setError((actual) => (actual === ERROR_CAPTCHA_PERSONA ? null : actual));
   }, []);
+
+  const onTurnstileExpire = useCallback(() => {
+    pedirCaptchaDeNuevo();
+  }, [pedirCaptchaDeNuevo]);
+
+  const onTurnstileError = useCallback(() => {
+    setCaptchaFallido(true);
+    setError(ERROR_CAPTCHA_PERSONA);
+    pedirCaptchaDeNuevo();
+  }, [pedirCaptchaDeNuevo]);
+
+  const reintentarCaptcha = () => {
+    setCaptchaFallido(false);
+    setError(null);
+    pedirCaptchaDeNuevo();
+  };
 
   const cancelarAvance = () => {
     if (avanceTimer.current != null) {
@@ -138,6 +166,7 @@ export function EncuestaCliente({
 
   const enviar = async (datos: RespuestasEncuesta) => {
     if (enviandoRef.current) return;
+    if (captchaPendiente(turnstileSiteKey, turnstileToken)) return;
     enviandoRef.current = true;
     setEnviando(true);
     setError(null);
@@ -152,17 +181,19 @@ export function EncuestaCliente({
       });
       const json = await respuesta.json().catch(() => ({})) as { error?: string };
       if (!respuesta.ok) {
-        setError(json.error || 'No se pudo enviar la encuesta');
-        setTurnstileToken('');
-        setTurnstileReset((n) => n + 1);
+        const mensaje = json.error || 'No se pudo enviar la encuesta';
+        setError(mensaje);
+        if (captchaActivo) {
+          setCaptchaFallido(mensaje.toLowerCase().includes('captcha'));
+          pedirCaptchaDeNuevo();
+        }
         return;
       }
       borrarProgreso();
       setFase('gracias');
     } catch {
       setError('No se pudo enviar la encuesta');
-      setTurnstileToken('');
-      setTurnstileReset((n) => n + 1);
+      if (captchaActivo) pedirCaptchaDeNuevo();
     } finally {
       enviandoRef.current = false;
       setEnviando(false);
@@ -353,9 +384,25 @@ export function EncuestaCliente({
           elegirPrecio={elegirPrecio}
         />
         {paso === 'email' && turnstileSiteKey ? (
-          <TurnstileWidget key={turnstileReset} siteKey={turnstileSiteKey} onToken={onTurnstile} />
+          <TurnstileWidget
+            key={turnstileReset}
+            siteKey={turnstileSiteKey}
+            onToken={onTurnstile}
+            onExpire={onTurnstileExpire}
+            onError={onTurnstileError}
+          />
         ) : null}
         {error ? <p data-testid="errorEncuesta" className="text-base text-red-700">{error}</p> : null}
+        {captchaFallido ? (
+          <button
+            type="button"
+            data-testid="botonReintentarCaptcha"
+            className={`${BOTON} border border-[#125C30] bg-white text-[#125C30]`}
+            onClick={reintentarCaptcha}
+          >
+            Reintentar
+          </button>
+        ) : null}
       </main>
 
       <footer className="fixed inset-x-0 bottom-0 z-10 border-t border-[#E4E4E7] bg-[#F6F5F1] px-4 py-3">
@@ -386,8 +433,8 @@ export function EncuestaCliente({
             <button
               type="button"
               data-testid="botonSaltarEncuesta"
-              className={`${BOTON} border border-[#125C30] bg-white text-[#125C30]`}
-              disabled={enviando}
+              className={`${BOTON} border border-[#125C30] bg-white text-[#125C30] disabled:opacity-50`}
+              disabled={enviando || esperandoCaptcha}
               onClick={() => {
                 if (paso === 'mejoras') {
                   const siguientes = { ...respuestas, mejoras: '' };
@@ -400,17 +447,19 @@ export function EncuestaCliente({
                 void enviar(siguientes);
               }}
             >
-              Saltar
+              {esperandoCaptcha && !enviando ? 'Verificando…' : 'Saltar'}
             </button>
           ) : null}
           <button
             type="button"
             data-testid="botonSiguienteEncuesta"
             className={`${BOTON} bg-[#125C30] text-white disabled:opacity-50`}
-            disabled={enviando || !puedeAvanzar(paso, respuestas, subpasoPrecio)}
+            disabled={enviando || esperandoCaptcha || !puedeAvanzar(paso, respuestas, subpasoPrecio)}
             onClick={() => avanzar()}
           >
-            {indice >= pasos.length - 1 ? (enviando ? 'Enviando…' : 'Enviar') : 'Siguiente'}
+            {indice >= pasos.length - 1
+              ? (enviando ? 'Enviando…' : esperandoCaptcha ? 'Verificando…' : 'Enviar')
+              : 'Siguiente'}
           </button>
         </div>
       </footer>

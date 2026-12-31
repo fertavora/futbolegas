@@ -2,10 +2,17 @@
 
 import { useEffect, useRef } from 'react';
 
+type TurnstileRenderOptions = {
+  sitekey: string;
+  callback: (token: string) => void;
+  'expired-callback'?: () => void;
+  'error-callback'?: () => void;
+};
+
 declare global {
   interface Window {
     turnstile?: {
-      render: (el: HTMLElement, options: { sitekey: string; callback: (token: string) => void }) => string;
+      render: (el: HTMLElement, options: TurnstileRenderOptions) => string;
       reset: (id: string) => void;
       remove: (id: string) => void;
     };
@@ -15,9 +22,13 @@ declare global {
 export function TurnstileWidget({
   siteKey,
   onToken,
+  onExpire,
+  onError,
 }: {
   siteKey: string;
   onToken: (token: string) => void;
+  onExpire?: () => void;
+  onError?: () => void;
 }) {
   const caja = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
@@ -30,6 +41,8 @@ export function TurnstileWidget({
       widgetId.current = window.turnstile.render(caja.current, {
         sitekey: siteKey,
         callback: onToken,
+        'expired-callback': () => onExpire?.(),
+        'error-callback': () => onError?.(),
       });
     };
 
@@ -56,7 +69,7 @@ export function TurnstileWidget({
         widgetId.current = null;
       }
     };
-  }, [siteKey, onToken]);
+  }, [siteKey, onToken, onExpire, onError]);
 
   return <div ref={caja} data-testid="turnstileEncuesta" className="flex justify-center" />;
 }
