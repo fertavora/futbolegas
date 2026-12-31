@@ -67,20 +67,27 @@ export function TurnstileWidget({
       pintar();
     } else {
       const existente = document.querySelector('script[data-turnstile]');
-      if (!existente) {
+      const estado = existente instanceof HTMLScriptElement ? existente.dataset.turnstileEstado : undefined;
+      if (existente && estado !== 'cargando') existente.remove();
+      const pendiente = document.querySelector('script[data-turnstile]');
+      if (!pendiente) {
         const script = document.createElement('script');
         script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
         script.async = true;
         script.dataset.turnstile = '1';
-        script.onload = pintar;
+        script.dataset.turnstileEstado = 'cargando';
+        script.onload = () => {
+          script.dataset.turnstileEstado = 'listo';
+          pintar();
+        };
         script.onerror = () => {
           script.remove();
           fallar();
         };
         document.head.appendChild(script);
       } else {
-        existente.addEventListener('load', pintar);
-        existente.addEventListener('error', fallar);
+        pendiente.addEventListener('load', pintar);
+        pendiente.addEventListener('error', fallar);
       }
     }
 

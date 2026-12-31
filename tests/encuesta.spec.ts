@@ -647,7 +647,7 @@ test('si Turnstile no carga, el email muestra el error y deja reintentar', async
   test.skip(!(await webDisponible(page)), 'La web comercial no está en marcha en el puerto 6301');
   await conIp(page, ipDePrueba());
   await page.route('https://challenges.cloudflare.com/**', async (route) => {
-    await route.abort();
+    await route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
   });
 
   await test.step('sin el script, Enviar no se queda bloqueado sin aviso', async () => {
@@ -659,5 +659,11 @@ test('si Turnstile no carga, el email muestra el error y deja reintentar', async
     );
     await expect(encuesta.reintentarCaptcha, 'Tras el fallo de carga se puede reintentar').toBeVisible();
     await expect(encuesta.siguiente, 'Sin token Enviar sigue deshabilitado').toBeDisabled();
+    await encuesta.reintentarCaptcha.click();
+    await expect(encuesta.error, 'Reintentar vuelve a intentar cargar el captcha').toHaveText(
+      'No se pudo verificar que eres una persona. Inténtalo de nuevo.',
+      { timeout: 5000 },
+    );
+    await expect(encuesta.reintentarCaptcha, 'Tras el segundo fallo sigue el reintento').toBeVisible();
   });
 });
