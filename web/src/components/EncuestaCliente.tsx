@@ -20,8 +20,8 @@ import {
   pasoOpcional,
   payloadDesdeRespuestas,
   precioPorDebajo,
+  progresoRestaurado,
   puedeAvanzar,
-  sanearRespuestas,
   type OrganizacionId,
   type PasoId,
   type PrecioId,
@@ -97,13 +97,10 @@ export function EncuestaCliente({
   useEffect(() => {
     const guardado = leerProgreso();
     if (!guardado) return;
-    const respuestasGuardadas = sanearRespuestas(guardado.respuestas);
-    setRespuestas(respuestasGuardadas);
-    setIndice(guardado.indice);
-    const subpaso = guardado.subpasoPrecio;
-    if (!respuestasGuardadas.precioBarato) setSubpasoPrecio(1);
-    else if (!respuestasGuardadas.precioCaro) setSubpasoPrecio(subpaso === 1 ? 1 : 2);
-    else setSubpasoPrecio(subpaso === 2 || subpaso === 3 ? subpaso : 1);
+    const restaurado = progresoRestaurado(guardado);
+    setRespuestas(restaurado.respuestas);
+    setIndice(restaurado.indice);
+    setSubpasoPrecio(restaurado.subpasoPrecio);
     setFase('preguntas');
   }, []);
 

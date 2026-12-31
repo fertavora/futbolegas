@@ -6,6 +6,7 @@ import {
   pasosDe,
   precioPorDebajo,
   preciosCoherentes,
+  progresoRestaurado,
   puedeAvanzar,
   RESPUESTAS_VACIAS,
   sanearRespuestas,
@@ -118,6 +119,21 @@ describe('encuesta pública', () => {
     assert.equal(restaurado.precioDemasiadoCaro, null);
     assert.equal(puedeAvanzar('precios', restaurado, 3), false);
     assert.equal(preciosCoherentes('0_10' as never, '0_10' as never, '0_10' as never), false);
+
+    const tarde = progresoRestaurado({
+      indice: 7,
+      subpasoPrecio: 3,
+      respuestas: {
+        ...RESPUESTAS_VACIAS,
+        rol: 'organizo',
+        precioBarato: '0_10' as never,
+        precioCaro: '20_30' as never,
+        precioDemasiadoCaro: 'mas_50' as never,
+      },
+    });
+    assert.equal(tarde.indice, 5);
+    assert.equal(tarde.subpasoPrecio, 1);
+    assert.equal(tarde.respuestas.precioBarato, null);
   });
 
   it('el email solo exige consentimiento si está relleno', () => {

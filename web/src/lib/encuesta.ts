@@ -160,6 +160,34 @@ export function preciosCoherentes(
     && ordenDemasiado >= ordenCaro;
 }
 
+export function progresoRestaurado(guardado: {
+  indice: number;
+  subpasoPrecio?: number;
+  respuestas: Partial<RespuestasEncuesta>;
+}): { indice: number; subpasoPrecio: number; respuestas: RespuestasEncuesta } {
+  const respuestas = sanearRespuestas(guardado.respuestas);
+  const pasos = pasosDe(respuestas.rol);
+  let indice = Number.isInteger(guardado.indice) ? guardado.indice : 0;
+  if (indice < 0) indice = 0;
+  if (indice >= pasos.length) indice = Math.max(pasos.length - 1, 0);
+
+  let subpasoPrecio = guardado.subpasoPrecio === 2 || guardado.subpasoPrecio === 3
+    ? guardado.subpasoPrecio
+    : 1;
+  if (!respuestas.precioBarato) subpasoPrecio = 1;
+  else if (!respuestas.precioCaro) subpasoPrecio = subpasoPrecio === 1 ? 1 : 2;
+
+  const indicePrecios = pasos.indexOf('precios');
+  if (indicePrecios >= 0 && indice > indicePrecios && !puedeAvanzar('precios', respuestas, SUBPASOS_PRECIO)) {
+    indice = indicePrecios;
+    if (!respuestas.precioBarato) subpasoPrecio = 1;
+    else if (!respuestas.precioCaro) subpasoPrecio = 2;
+    else subpasoPrecio = 3;
+  }
+
+  return { indice, subpasoPrecio, respuestas };
+}
+
 export function sanearRespuestas(parcial: Partial<RespuestasEncuesta>): RespuestasEncuesta {
   const siguientes = { ...RESPUESTAS_VACIAS, ...parcial };
   if (!precioConocido(siguientes.precioBarato)) siguientes.precioBarato = null;
