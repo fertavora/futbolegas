@@ -8,6 +8,7 @@ import {
   preciosCoherentes,
   puedeAvanzar,
   RESPUESTAS_VACIAS,
+  sanearRespuestas,
   totalPreguntas,
   validarPayload,
 } from '../../web/src/lib/encuesta.ts';
@@ -105,6 +106,18 @@ describe('encuesta pública', () => {
     assert.equal(caroSubido.precioCaro, '50_mas');
     assert.equal(caroSubido.precioDemasiadoCaro, null);
     assert.equal(caroSubido.precioBarato, '15_24');
+
+    const restaurado = sanearRespuestas({
+      ...RESPUESTAS_VACIAS,
+      precioBarato: '0_10' as never,
+      precioCaro: '20_30' as never,
+      precioDemasiadoCaro: 'mas_50' as never,
+    });
+    assert.equal(restaurado.precioBarato, null);
+    assert.equal(restaurado.precioCaro, null);
+    assert.equal(restaurado.precioDemasiadoCaro, null);
+    assert.equal(puedeAvanzar('precios', restaurado, 3), false);
+    assert.equal(preciosCoherentes('0_10' as never, '0_10' as never, '0_10' as never), false);
   });
 
   it('el email solo exige consentimiento si está relleno', () => {

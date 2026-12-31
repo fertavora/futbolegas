@@ -134,6 +134,10 @@ export function avanceAutomatico(paso: PasoId): boolean {
   return paso === 'frecuencia' || paso === 'rol' || paso === 'tamano' || paso === 'precios';
 }
 
+export function precioConocido(id: unknown): id is PrecioId {
+  return typeof id === 'string' && IDS_PRECIO.has(id);
+}
+
 export function ordenPrecio(id: PrecioId): number {
   return PRECIOS.findIndex((item) => item.id === id);
 }
@@ -148,8 +152,28 @@ export function preciosCoherentes(
   caro: PrecioId,
   demasiado: PrecioId,
 ): boolean {
-  return ordenPrecio(caro) >= ordenPrecio(barato)
-    && ordenPrecio(demasiado) >= ordenPrecio(caro);
+  const ordenBarato = ordenPrecio(barato);
+  const ordenCaro = ordenPrecio(caro);
+  const ordenDemasiado = ordenPrecio(demasiado);
+  return ordenBarato >= 0 && ordenCaro >= 0 && ordenDemasiado >= 0
+    && ordenCaro >= ordenBarato
+    && ordenDemasiado >= ordenCaro;
+}
+
+export function sanearRespuestas(parcial: Partial<RespuestasEncuesta>): RespuestasEncuesta {
+  const siguientes = { ...RESPUESTAS_VACIAS, ...parcial };
+  if (!precioConocido(siguientes.precioBarato)) siguientes.precioBarato = null;
+  if (!precioConocido(siguientes.precioCaro)) siguientes.precioCaro = null;
+  if (!precioConocido(siguientes.precioDemasiadoCaro)) siguientes.precioDemasiadoCaro = null;
+  if (siguientes.precioBarato && siguientes.precioCaro
+    && ordenPrecio(siguientes.precioCaro) < ordenPrecio(siguientes.precioBarato)) {
+    siguientes.precioCaro = null;
+    siguientes.precioDemasiadoCaro = null;
+  } else if (siguientes.precioCaro && siguientes.precioDemasiadoCaro
+    && ordenPrecio(siguientes.precioDemasiadoCaro) < ordenPrecio(siguientes.precioCaro)) {
+    siguientes.precioDemasiadoCaro = null;
+  }
+  return siguientes;
 }
 
 export function conPrecioBarato(respuestas: RespuestasEncuesta, id: PrecioId): RespuestasEncuesta {
@@ -334,12 +358,12 @@ export function puedeAvanzar(
     case 'util':
       return respuestas.util.length > 0;
     case 'precios':
-      if (subpasoPrecio <= 1) return respuestas.precioBarato != null;
-      if (subpasoPrecio === 2) return respuestas.precioCaro != null;
+      if (subpasoPrecio <= 1) return precioConocido(respuestas.precioBarato);
+      if (subpasoPrecio === 2) return precioConocido(respuestas.precioCaro);
       return Boolean(
-        respuestas.precioBarato
-        && respuestas.precioCaro
-        && respuestas.precioDemasiadoCaro
+        precioConocido(respuestas.precioBarato)
+        && precioConocido(respuestas.precioCaro)
+        && precioConocido(respuestas.precioDemasiadoCaro)
         && preciosCoherentes(
           respuestas.precioBarato,
           respuestas.precioCaro,
