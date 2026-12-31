@@ -35,12 +35,14 @@ export const UTILES = [
 ] as const;
 
 export const PRECIOS = [
-  { id: '0_10', etiqueta: '0–10 €' },
-  { id: '10_20', etiqueta: '10–20 €' },
-  { id: '20_30', etiqueta: '20–30 €' },
-  { id: '30_50', etiqueta: '30–50 €' },
-  { id: 'mas_50', etiqueta: 'Más de 50 €' },
+  { id: 'menos_15', etiqueta: 'Menos de 15 €' },
+  { id: '15_24', etiqueta: '15–24 €' },
+  { id: '25_34', etiqueta: '25–34 €' },
+  { id: '35_49', etiqueta: '35–49 €' },
+  { id: '50_mas', etiqueta: '50 € o más' },
 ] as const;
+
+export const SUBPASOS_PRECIO = 3;
 
 export const SI_QUIZA_NO = [
   { id: 'si', etiqueta: 'Sí' },
@@ -129,7 +131,42 @@ export function pasoOpcional(paso: PasoId): boolean {
 }
 
 export function avanceAutomatico(paso: PasoId): boolean {
-  return paso === 'frecuencia' || paso === 'rol' || paso === 'tamano';
+  return paso === 'frecuencia' || paso === 'rol' || paso === 'tamano' || paso === 'precios';
+}
+
+export function ordenPrecio(id: PrecioId): number {
+  return PRECIOS.findIndex((item) => item.id === id);
+}
+
+export function precioPorDebajo(id: PrecioId, minimo: PrecioId | null): boolean {
+  if (!minimo) return false;
+  return ordenPrecio(id) < ordenPrecio(minimo);
+}
+
+export function preciosCoherentes(
+  barato: PrecioId,
+  caro: PrecioId,
+  demasiado: PrecioId,
+): boolean {
+  return ordenPrecio(caro) >= ordenPrecio(barato)
+    && ordenPrecio(demasiado) >= ordenPrecio(caro);
+}
+
+export function conPrecioBarato(respuestas: RespuestasEncuesta, id: PrecioId): RespuestasEncuesta {
+  const siguientes = { ...respuestas, precioBarato: id };
+  if (siguientes.precioCaro && ordenPrecio(siguientes.precioCaro) < ordenPrecio(id)) {
+    siguientes.precioCaro = null;
+    siguientes.precioDemasiadoCaro = null;
+  }
+  return siguientes;
+}
+
+export function conPrecioCaro(respuestas: RespuestasEncuesta, id: PrecioId): RespuestasEncuesta {
+  const siguientes = { ...respuestas, precioCaro: id };
+  if (siguientes.precioDemasiadoCaro && ordenPrecio(siguientes.precioDemasiadoCaro) < ordenPrecio(id)) {
+    siguientes.precioDemasiadoCaro = null;
+  }
+  return siguientes;
 }
 
 function idsUnicos<T extends string>(valores: unknown, permitidos: Set<string>): T[] | null {
@@ -244,6 +281,13 @@ export function validarPayload(cuerpo: unknown): { ok: true; data: PayloadEncues
     || typeof raw.precioDemasiadoCaro !== 'string' || !IDS_PRECIO.has(raw.precioDemasiadoCaro)) {
     return { ok: false, error: 'Indica los tres rangos de precio' };
   }
+  if (!preciosCoherentes(
+    raw.precioBarato as PrecioId,
+    raw.precioCaro as PrecioId,
+    raw.precioDemasiadoCaro as PrecioId,
+  )) {
+    return { ok: false, error: 'Los rangos de precio no son coherentes' };
+  }
   if (typeof raw.creariaGrupo !== 'string' || !IDS_SI.has(raw.creariaGrupo)) {
     return { ok: false, error: 'Indica si crearías tu grupo' };
   }
@@ -273,7 +317,11 @@ export function validarPayload(cuerpo: unknown): { ok: true; data: PayloadEncues
   };
 }
 
-export function puedeAvanzar(paso: PasoId, respuestas: RespuestasEncuesta): boolean {
+export function puedeAvanzar(
+  paso: PasoId,
+  respuestas: RespuestasEncuesta,
+  subpasoPrecio = SUBPASOS_PRECIO,
+): boolean {
   switch (paso) {
     case 'frecuencia':
       return respuestas.frecuencia != null;
@@ -286,7 +334,18 @@ export function puedeAvanzar(paso: PasoId, respuestas: RespuestasEncuesta): bool
     case 'util':
       return respuestas.util.length > 0;
     case 'precios':
-      return Boolean(respuestas.precioBarato && respuestas.precioCaro && respuestas.precioDemasiadoCaro);
+      if (subpasoPrecio <= 1) return respuestas.precioBarato != null;
+      if (subpasoPrecio === 2) return respuestas.precioCaro != null;
+      return Boolean(
+        respuestas.precioBarato
+        && respuestas.precioCaro
+        && respuestas.precioDemasiadoCaro
+        && preciosCoherentes(
+          respuestas.precioBarato,
+          respuestas.precioCaro,
+          respuestas.precioDemasiadoCaro,
+        ),
+      );
     case 'crearia':
       return respuestas.creariaGrupo != null;
     case 'pagaria':

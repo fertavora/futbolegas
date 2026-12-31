@@ -10,12 +10,16 @@ import {
   RESPUESTAS_VACIAS,
   ROLES,
   SI_QUIZA_NO,
+  SUBPASOS_PRECIO,
   TAMANOS,
   UTILES,
   avanceAutomatico,
+  conPrecioBarato,
+  conPrecioCaro,
   pasosDe,
   pasoOpcional,
   payloadDesdeRespuestas,
+  precioPorDebajo,
   puedeAvanzar,
   type OrganizacionId,
   type PasoId,
@@ -41,6 +45,7 @@ const AVISO_LIMITE =
 type ProgresoGuardado = {
   fase: 'preguntas';
   indice: number;
+  subpasoPrecio?: number;
   respuestas: RespuestasEncuesta;
 };
 
@@ -77,6 +82,7 @@ export function EncuestaCliente({
 }) {
   const [fase, setFase] = useState<'portada' | 'preguntas' | 'gracias' | 'limite'>('portada');
   const [indice, setIndice] = useState(0);
+  const [subpasoPrecio, setSubpasoPrecio] = useState(1);
   const [respuestas, setRespuestas] = useState<RespuestasEncuesta>(RESPUESTAS_VACIAS);
   const [comprobando, setComprobando] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -92,17 +98,19 @@ export function EncuestaCliente({
     if (!guardado) return;
     setRespuestas({ ...RESPUESTAS_VACIAS, ...guardado.respuestas });
     setIndice(guardado.indice);
+    const subpaso = guardado.subpasoPrecio;
+    setSubpasoPrecio(subpaso === 2 || subpaso === 3 ? subpaso : 1);
     setFase('preguntas');
   }, []);
 
   useEffect(() => {
     if (fase !== 'preguntas') return;
     try {
-      sessionStorage.setItem(CLAVE_PROGRESO, JSON.stringify({ fase, indice, respuestas }));
+      sessionStorage.setItem(CLAVE_PROGRESO, JSON.stringify({ fase, indice, subpasoPrecio, respuestas }));
     } catch {
       // Sin almacenamiento se puede seguir; solo se pierde el reintento tras recargar.
     }
-  }, [fase, indice, respuestas]);
+  }, [fase, indice, subpasoPrecio, respuestas]);
 
   const pasos = useMemo(() => pasosDe(respuestas.rol), [respuestas.rol]);
   const paso = pasos[indice] ?? 'frecuencia';
@@ -120,10 +128,11 @@ export function EncuestaCliente({
     }
   };
 
-  const irA = (siguiente: number) => {
+  const irA = (siguiente: number, subpaso = 1) => {
     cancelarAvance();
     setError(null);
     setIndice(siguiente);
+    setSubpasoPrecio(subpaso);
   };
 
   const enviar = async (datos: RespuestasEncuesta) => {
@@ -160,8 +169,14 @@ export function EncuestaCliente({
   };
 
   const avanzar = (datos = respuestas) => {
-    if (!puedeAvanzar(paso, datos)) {
+    if (!puedeAvanzar(paso, datos, subpasoPrecio)) {
       setError('Completa esta pregunta para seguir');
+      return;
+    }
+    if (paso === 'precios' && subpasoPrecio < SUBPASOS_PRECIO) {
+      cancelarAvance();
+      setError(null);
+      setSubpasoPrecio((actual) => actual + 1);
       return;
     }
     if (indice >= pasos.length - 1) {
@@ -171,18 +186,31 @@ export function EncuestaCliente({
     irA(indice + 1);
   };
 
+  const programarAvance = (siguientes: RespuestasEncuesta, desdeSubpaso: number) => {
+    cancelarAvance();
+    avanceTimer.current = window.setTimeout(() => {
+      avanceTimer.current = null;
+      if (paso === 'precios' && desdeSubpaso < SUBPASOS_PRECIO) {
+        setSubpasoPrecio(desdeSubpaso + 1);
+        return;
+      }
+      if (indice >= pasosDe(siguientes.rol).length - 1) return;
+      setIndice((actual) => actual + 1);
+      setSubpasoPrecio(1);
+    }, 120);
+  };
+
   const elegirUnica = (cambio: Partial<RespuestasEncuesta>) => {
     const siguientes = { ...respuestas, ...cambio };
     setRespuestas(siguientes);
     setError(null);
-    if (avanceAutomatico(paso)) {
-      cancelarAvance();
-      avanceTimer.current = window.setTimeout(() => {
-        avanceTimer.current = null;
-        if (indice >= pasosDe(siguientes.rol).length - 1) return;
-        setIndice((actual) => actual + 1);
-      }, 120);
-    }
+    if (avanceAutomatico(paso)) programarAvance(siguientes, subpasoPrecio);
+  };
+
+  const elegirPrecio = (siguientes: RespuestasEncuesta) => {
+    setRespuestas(siguientes);
+    setError(null);
+    programarAvance(siguientes, subpasoPrecio);
   };
 
   const empezar = async () => {
@@ -299,6 +327,11 @@ export function EncuestaCliente({
           <p data-testid="progresoEncuesta" className="text-base font-medium text-[#125C30]">
             {numero} de {total}
           </p>
+          {paso === 'precios' ? (
+            <p data-testid="subpasoPrecios" className="text-base text-secundario">
+              {subpasoPrecio}/{SUBPASOS_PRECIO}
+            </p>
+          ) : null}
           <div className="h-2 overflow-hidden rounded-full bg-[#D9E5DC]" aria-hidden>
             <div
               data-testid="barraProgresoEncuesta"
@@ -312,9 +345,11 @@ export function EncuestaCliente({
       <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 pb-36 pt-2">
         <Pregunta
           paso={paso}
+          subpasoPrecio={subpasoPrecio}
           respuestas={respuestas}
           setRespuestas={setRespuestas}
           elegirUnica={elegirUnica}
+          elegirPrecio={elegirPrecio}
         />
         {paso === 'email' && turnstileSiteKey ? (
           <TurnstileWidget key={turnstileReset} siteKey={turnstileSiteKey} onToken={onTurnstile} />
@@ -330,12 +365,18 @@ export function EncuestaCliente({
             className={`${BOTON} border border-[#125C30] bg-white text-[#125C30]`}
             onClick={() => {
               cancelarAvance();
+              if (paso === 'precios' && subpasoPrecio > 1) {
+                setError(null);
+                setSubpasoPrecio((actual) => actual - 1);
+                return;
+              }
               if (indice === 0) {
                 borrarProgreso();
                 setFase('portada');
                 return;
               }
-              irA(indice - 1);
+              const anterior = pasos[indice - 1];
+              irA(indice - 1, anterior === 'precios' ? SUBPASOS_PRECIO : 1);
             }}
           >
             Atrás
@@ -365,7 +406,7 @@ export function EncuestaCliente({
             type="button"
             data-testid="botonSiguienteEncuesta"
             className={`${BOTON} bg-[#125C30] text-white disabled:opacity-50`}
-            disabled={enviando || !puedeAvanzar(paso, respuestas)}
+            disabled={enviando || !puedeAvanzar(paso, respuestas, subpasoPrecio)}
             onClick={() => avanzar()}
           >
             {indice >= pasos.length - 1 ? (enviando ? 'Enviando…' : 'Enviar') : 'Siguiente'}
@@ -378,14 +419,18 @@ export function EncuestaCliente({
 
 function Pregunta({
   paso,
+  subpasoPrecio,
   respuestas,
   setRespuestas,
   elegirUnica,
+  elegirPrecio,
 }: {
   paso: PasoId;
+  subpasoPrecio: number;
   respuestas: RespuestasEncuesta;
   setRespuestas: (valor: RespuestasEncuesta | ((prev: RespuestasEncuesta) => RespuestasEncuesta)) => void;
   elegirUnica: (cambio: Partial<RespuestasEncuesta>) => void;
+  elegirPrecio: (siguientes: RespuestasEncuesta) => void;
 }) {
   if (paso === 'frecuencia') {
     return (
@@ -507,28 +552,46 @@ function Pregunta({
   }
 
   if (paso === 'precios') {
+    if (subpasoPrecio <= 1) {
+      return (
+        <Bloque
+          titulo={<>¿A partir de qué precio al año te parecería <strong>barato</strong> para un grupo?</>}
+          testId="preguntaPrecioBarato"
+        >
+          <OpcionesPrecio
+            testId="precioBarato"
+            valor={respuestas.precioBarato}
+            minimo={null}
+            onChange={(id) => elegirPrecio(conPrecioBarato(respuestas, id))}
+          />
+        </Bloque>
+      );
+    }
+    if (subpasoPrecio === 2) {
+      return (
+        <Bloque
+          titulo={<>¿Y <strong>caro</strong>, aunque lo pagarías?</>}
+          testId="preguntaPrecioCaro"
+        >
+          <OpcionesPrecio
+            testId="precioCaro"
+            valor={respuestas.precioCaro}
+            minimo={respuestas.precioBarato}
+            onChange={(id) => elegirPrecio(conPrecioCaro(respuestas, id))}
+          />
+        </Bloque>
+      );
+    }
     return (
       <Bloque
-        titulo="Si pagara el organizador por un grupo al año, ¿qué precio te parecería barato, cuál caro y cuál demasiado caro?"
-        testId="preguntaPrecios"
+        titulo={<>¿Y <strong>demasiado caro</strong>, tanto que no lo pagarías?</>}
+        testId="preguntaPrecioDemasiadoCaro"
       >
-        <GrupoPrecio
-          titulo="Barato"
-          testId="precioBarato"
-          valor={respuestas.precioBarato}
-          onChange={(id) => setRespuestas((prev) => ({ ...prev, precioBarato: id }))}
-        />
-        <GrupoPrecio
-          titulo="Caro"
-          testId="precioCaro"
-          valor={respuestas.precioCaro}
-          onChange={(id) => setRespuestas((prev) => ({ ...prev, precioCaro: id }))}
-        />
-        <GrupoPrecio
-          titulo="Demasiado caro"
+        <OpcionesPrecio
           testId="precioDemasiadoCaro"
           valor={respuestas.precioDemasiadoCaro}
-          onChange={(id) => setRespuestas((prev) => ({ ...prev, precioDemasiadoCaro: id }))}
+          minimo={respuestas.precioCaro}
+          onChange={(id) => elegirPrecio({ ...respuestas, precioDemasiadoCaro: id })}
         />
       </Bloque>
     );
@@ -664,7 +727,7 @@ function Bloque({
   ayuda,
   children,
 }: {
-  titulo: string;
+  titulo: React.ReactNode;
   testId: string;
   ayuda?: string;
   children: React.ReactNode;
@@ -681,11 +744,13 @@ function Bloque({
 function BotonOpcion({
   testId,
   activa,
+  desactivada,
   onClick,
   children,
 }: {
   testId: string;
   activa: boolean;
+  desactivada?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -693,7 +758,14 @@ function BotonOpcion({
     <button
       type="button"
       data-testid={testId}
-      className={`${OPCION} ${activa ? 'border-[#125C30] bg-[#125C30] text-white' : 'border-[#125C30] bg-white text-tinta'}`}
+      disabled={desactivada}
+      className={`${OPCION} ${
+        desactivada
+          ? 'cursor-not-allowed border-[#D4D4D8] bg-[#F4F4F5] text-[#A1A1AA]'
+          : activa
+            ? 'border-[#125C30] bg-[#125C30] text-white'
+            : 'border-[#125C30] bg-white text-tinta'
+      }`}
       onClick={onClick}
     >
       {children}
@@ -701,32 +773,36 @@ function BotonOpcion({
   );
 }
 
-function GrupoPrecio({
-  titulo,
+function OpcionesPrecio({
   testId,
   valor,
+  minimo,
   onChange,
 }: {
-  titulo: string;
   testId: string;
   valor: PrecioId | null;
+  minimo: PrecioId | null;
   onChange: (id: PrecioId) => void;
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-base font-medium">{titulo}</p>
-      <div className="flex flex-col gap-2">
-        {PRECIOS.map((opcion) => (
+    <>
+      {PRECIOS.map((opcion) => {
+        const desactivada = precioPorDebajo(opcion.id, minimo);
+        return (
           <BotonOpcion
             key={opcion.id}
             testId={`${testId}-${opcion.id}`}
             activa={valor === opcion.id}
-            onClick={() => onChange(opcion.id)}
+            desactivada={desactivada}
+            onClick={() => {
+              if (desactivada) return;
+              onChange(opcion.id);
+            }}
           >
             {opcion.etiqueta}
           </BotonOpcion>
-        ))}
-      </div>
-    </div>
+        );
+      })}
+    </>
   );
 }

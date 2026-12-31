@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  conPrecioBarato,
+  conPrecioCaro,
   pasosDe,
+  precioPorDebajo,
+  preciosCoherentes,
   puedeAvanzar,
   RESPUESTAS_VACIAS,
   totalPreguntas,
@@ -28,9 +32,9 @@ describe('encuesta pública', () => {
       tamano: 'entre_10_15',
       organizacion: ['whatsapp'],
       util: ['apuntarse'],
-      precioBarato: '0_10',
-      precioCaro: '20_30',
-      precioDemasiadoCaro: 'mas_50',
+      precioBarato: 'menos_15',
+      precioCaro: '25_34',
+      precioDemasiadoCaro: '50_mas',
       creariaGrupo: 'si',
     };
     const ok = validarPayload(base);
@@ -49,12 +53,58 @@ describe('encuesta pública', () => {
     const sinPrecio = validarPayload({ ...base, precioBarato: null });
     assert.equal(sinPrecio.ok, false);
 
+    const idAntiguo = validarPayload({ ...base, precioBarato: '0_10' });
+    assert.equal(idAntiguo.ok, false);
+
+    const incoherente = validarPayload({
+      ...base,
+      precioBarato: '35_49',
+      precioCaro: '15_24',
+      precioDemasiadoCaro: '50_mas',
+    });
+    assert.equal(incoherente.ok, false);
+    if (!incoherente.ok) assert.equal(incoherente.error, 'Los rangos de precio no son coherentes');
+
+    const mismoRango = validarPayload({
+      ...base,
+      precioBarato: '25_34',
+      precioCaro: '25_34',
+      precioDemasiadoCaro: '25_34',
+    });
+    assert.equal(mismoRango.ok, true);
+
     const emailSinConsentir = validarPayload({ ...base, email: 'hola@example.com', consentimiento: false });
     assert.equal(emailSinConsentir.ok, false);
 
     const emailOk = validarPayload({ ...base, email: 'Hola@Example.com', consentimiento: true });
     assert.equal(emailOk.ok, true);
     if (emailOk.ok) assert.equal(emailOk.data.email, 'hola@example.com');
+  });
+
+  it('los subpasos de precio desactivan rangos inferiores y limpian incoherencias', () => {
+    assert.equal(precioPorDebajo('15_24', '25_34'), true);
+    assert.equal(precioPorDebajo('25_34', '25_34'), false);
+    assert.equal(preciosCoherentes('25_34', '25_34', '35_49'), true);
+    assert.equal(preciosCoherentes('25_34', '15_24', '50_mas'), false);
+
+    const conTodo = {
+      ...RESPUESTAS_VACIAS,
+      precioBarato: '15_24' as const,
+      precioCaro: '25_34' as const,
+      precioDemasiadoCaro: '35_49' as const,
+    };
+    assert.equal(puedeAvanzar('precios', conTodo, 1), true);
+    assert.equal(puedeAvanzar('precios', { ...conTodo, precioCaro: null }, 2), false);
+
+    const subido = conPrecioBarato(conTodo, '35_49');
+    assert.equal(subido.precioBarato, '35_49');
+    assert.equal(subido.precioCaro, null);
+    assert.equal(subido.precioDemasiadoCaro, null);
+
+    const caroSubido = conPrecioCaro(conTodo, '50_mas');
+    assert.equal(caroSubido.precioCaro, '50_mas');
+    assert.equal(caroSubido.precioDemasiadoCaro, null);
+    assert.equal(caroSubido.precioBarato, '15_24');
   });
 
   it('el email solo exige consentimiento si está relleno', () => {
@@ -95,9 +145,9 @@ describe('encuesta pública', () => {
         organizacion: ['otra'],
         organizacion_otra: 'App propia',
         util: ['apuntarse', 'equipos'],
-        precio_barato: '10_20',
-        precio_caro: '30_50',
-        precio_demasiado_caro: 'mas_50',
+        precio_barato: '15_24',
+        precio_caro: '35_49',
+        precio_demasiado_caro: '50_mas',
         crearia_grupo: 'si',
         crearia_grupo_porque: 'Ahorra líos',
         organizador_pagaria: null,
@@ -114,8 +164,13 @@ describe('encuesta pública', () => {
     assert.equal(resumen.emailsConConsentimiento, 1);
     assert.equal(resumen.emails[0]?.email, 'unico-test@example.com');
     assert.equal(resumen.mejoras.some((item) => item.texto === 'Más campos'), true);
+    assert.equal(resumen.precioBarato.opciones.find((item) => item.id === '15_24')?.n, 1);
+    assert.equal(resumen.precioBarato.opciones.find((item) => item.id === '15_24')?.etiqueta, '15–24 €');
+    assert.equal(resumen.precioCaro.opciones.some((item) => item.id === '0_10'), false);
     const csv = csvEncuesta(filas);
     assert.equal(csv.includes('unico-test@example.com'), true);
+    assert.equal(csv.includes('15_24'), true);
+    assert.equal(csv.includes('0_10'), false);
     assert.equal(csv.includes('ip_hash'), false);
     const csvFormula = csvEncuesta([{ ...filas[0], mejoras: '=1+1' }]);
     assert.equal(csvFormula.includes("'=1+1"), true);

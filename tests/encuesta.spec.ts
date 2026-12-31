@@ -63,10 +63,14 @@ test('la encuesta se completa por el camino de organizador y el de solo juego', 
     await page.getByTestId('chipUtil-equipos').click();
     await encuesta.siguiente.click();
 
-    await page.getByTestId('precioBarato-0_10').click();
-    await page.getByTestId('precioCaro-20_30').click();
-    await page.getByTestId('precioDemasiadoCaro-mas_50').click();
-    await encuesta.siguiente.click();
+    await expect(encuesta.progreso, 'La pregunta de precios sigue siendo la 6 de 9').toHaveText('6 de 9');
+    await expect(page.getByTestId('subpasoPrecios'), 'El primer subpaso de precio es 1/3').toHaveText('1/3');
+    await page.getByTestId('precioBarato-menos_15').click();
+    await expect(page.getByTestId('preguntaPrecioCaro'), 'Al tocar barato avanza solo al 2/3').toBeVisible();
+    await page.getByTestId('precioCaro-25_34').click();
+    await expect(page.getByTestId('preguntaPrecioDemasiadoCaro'), 'Al tocar caro avanza solo al 3/3').toBeVisible();
+    await page.getByTestId('precioDemasiadoCaro-50_mas').click();
+    await expect(page.getByTestId('preguntaCrearia'), 'Tras el 3/3 aparece si crearía el grupo').toBeVisible();
 
     await page.getByTestId('opcionCrearia-si').click();
     await page.getByTestId('inputPorqueCrearia').fill(marcaOrg);
@@ -100,7 +104,8 @@ test('la encuesta se completa por el camino de organizador y el de solo juego', 
     await encuesta.siguiente.click();
 
     await expect(page.getByTestId('preguntaPagaria'), 'El salto muestra si el organizador pagaría').toBeVisible();
-    await expect(page.getByTestId('preguntaPrecios'), 'No aparecen los rangos de precio').toHaveCount(0);
+    await expect(page.getByTestId('preguntaPrecioBarato'), 'No aparecen los rangos de precio').toHaveCount(0);
+    await expect(page.getByTestId('subpasoPrecios'), 'Quien solo juega no ve los subpasos de precio').toHaveCount(0);
     await page.getByTestId('opcionPagaria-quiza').click();
     await page.getByTestId('inputPorquePagaria').fill(marcaJuego);
     await encuesta.siguiente.click();
@@ -121,6 +126,109 @@ test('la encuesta se completa por el camino de organizador y el de solo juego', 
     await expect(page.getByTestId('listaMejoras'), 'La sugerencia del organizador aparece en la lista').toContainText(marcaOrg);
     await expect(page.getByTestId('listaPorquePagaria'), 'El porqué de quien solo juega aparece en la lista').toContainText(marcaJuego);
     await expect(page.getByTestId('tablaEmailsEncuesta'), 'El email del test está en la tabla').toContainText(emailOrg);
+  });
+});
+
+async function llegarAPrecios(page: EncuestaPage['page'], encuesta: EncuestaPage) {
+  await encuesta.goto();
+  await encuesta.isReady();
+  await encuesta.empezarEncuesta();
+  await page.getByTestId('opcionFrecuencia-cada_semana').click();
+  await expect(page.getByTestId('preguntaRol'), 'Tras la frecuencia aparece el rol').toBeVisible();
+  await page.getByTestId('opcionRol-organizo').click();
+  await expect(page.getByTestId('preguntaTamano'), 'Tras el rol aparece el tamaño').toBeVisible();
+  await page.getByTestId('opcionTamano-entre_10_15').click();
+  await expect(page.getByTestId('preguntaOrganizacion'), 'Tras el tamaño aparece la organización').toBeVisible();
+  await page.getByTestId('chipOrganizacion-whatsapp').click();
+  await encuesta.siguiente.click();
+  await page.getByTestId('chipUtil-apuntarse').click();
+  await encuesta.siguiente.click();
+  await expect(page.getByTestId('preguntaPrecioBarato'), 'Tras lo útil aparece el precio barato').toBeVisible();
+}
+
+test('los tres subpasos de precio avanzan solos, desactivan rangos y respetan atrás', async ({ page }) => {
+  const encuesta = new EncuestaPage(page);
+  test.skip(!(await webDisponible(page)), 'La web comercial no está en marcha en el puerto 6301');
+  await conIp(page, ipDePrueba());
+
+  await test.step('cada subpaso muestra 6 de 9 y avanza al tocar un rango', async () => {
+    await llegarAPrecios(page, encuesta);
+    await expect(encuesta.progreso, 'Los tres subpasos siguen en 6 de 9').toHaveText('6 de 9');
+    await expect(page.getByTestId('subpasoPrecios'), 'Empieza en 1/3').toHaveText('1/3');
+    await expect(page.getByTestId('preguntaPrecioBarato'), 'La primera pantalla pregunta por barato').toContainText('barato');
+    await page.getByTestId('precioBarato-25_34').click();
+    await expect(page.getByTestId('subpasoPrecios'), 'Tras barato pasa a 2/3').toHaveText('2/3');
+    await expect(page.getByTestId('preguntaPrecioCaro'), 'La segunda pantalla pregunta por caro').toBeVisible();
+  });
+
+  await test.step('en caro quedan desactivados los rangos por debajo de barato', async () => {
+    await expect(page.getByTestId('precioCaro-menos_15'), 'Menos de 15 € queda desactivado en caro').toBeDisabled();
+    await expect(page.getByTestId('precioCaro-15_24'), '15–24 € queda desactivado en caro').toBeDisabled();
+    await expect(page.getByTestId('precioCaro-25_34'), 'El mismo rango de barato sigue activo en caro').toBeEnabled();
+    await page.getByTestId('precioCaro-25_34').click();
+    await expect(page.getByTestId('subpasoPrecios'), 'Tras caro pasa a 3/3').toHaveText('3/3');
+  });
+
+  await test.step('en demasiado caro se permite el mismo rango y se desactivan los inferiores', async () => {
+    await expect(page.getByTestId('precioDemasiadoCaro-15_24'), '15–24 € queda desactivado en demasiado caro').toBeDisabled();
+    await expect(page.getByTestId('precioDemasiadoCaro-25_34'), 'El mismo rango de caro sigue activo').toBeEnabled();
+    await page.getByTestId('precioDemasiadoCaro-35_49').click();
+    await expect(page.getByTestId('preguntaCrearia'), 'Tras demasiado caro pasa a la pregunta siguiente').toBeVisible();
+  });
+
+  await test.step('atrás recorre los subpasos y al subir barato limpia lo incoherente', async () => {
+    await encuesta.atras.click();
+    await expect(page.getByTestId('subpasoPrecios'), 'Atrás desde crear grupo vuelve al 3/3').toHaveText('3/3');
+    await encuesta.atras.click();
+    await expect(page.getByTestId('subpasoPrecios'), 'Atrás entre subpasos vuelve al 2/3').toHaveText('2/3');
+    await encuesta.atras.click();
+    await expect(page.getByTestId('subpasoPrecios'), 'Atrás entre subpasos vuelve al 1/3').toHaveText('1/3');
+    await page.getByTestId('precioBarato-35_49').click();
+    await expect(page.getByTestId('preguntaPrecioCaro'), 'Al subir barato vuelve a preguntar caro').toBeVisible();
+    await expect(page.getByTestId('precioCaro-25_34'), 'El caro anterior, ya incoherente, queda desactivado').toBeDisabled();
+    await expect(encuesta.siguiente, 'Sin un caro coherente no se puede seguir').toBeDisabled();
+    await expect(page.getByTestId('precioCaro-35_49'), 'El mismo rango nuevo de barato se puede elegir como caro').toBeEnabled();
+  });
+});
+
+test('el servidor rechaza rangos de precio incoherentes o antiguos', async ({ page, request }) => {
+  const encuesta = new EncuestaPage(page);
+  test.skip(!(await webDisponible(page)), 'La web comercial no está en marcha en el puerto 6301');
+  const base = {
+    frecuencia: 'cada_semana',
+    rol: 'organizo',
+    tamano: 'entre_10_15',
+    organizacion: ['whatsapp'],
+    util: ['apuntarse'],
+    creariaGrupo: 'si',
+  };
+
+  await test.step('validarPayload rechaza un caro por debajo de barato', async () => {
+    const respuesta = await request.post(`${encuesta.urlBase()}/api/encuesta`, {
+      headers: { 'x-real-ip': ipDePrueba(), 'content-type': 'application/json' },
+      data: {
+        ...base,
+        precioBarato: '35_49',
+        precioCaro: '15_24',
+        precioDemasiadoCaro: '50_mas',
+      },
+    });
+    expect(respuesta.status(), 'Un envío incoherente tiene que devolver 400').toBe(400);
+    const cuerpo = await respuesta.json() as { error?: string };
+    expect(cuerpo.error || '', 'El error nombra la coherencia').toContain('coherentes');
+  });
+
+  await test.step('validarPayload rechaza los ids antiguos', async () => {
+    const respuesta = await request.post(`${encuesta.urlBase()}/api/encuesta`, {
+      headers: { 'x-real-ip': ipDePrueba(), 'content-type': 'application/json' },
+      data: {
+        ...base,
+        precioBarato: '0_10',
+        precioCaro: '20_30',
+        precioDemasiadoCaro: 'mas_50',
+      },
+    });
+    expect(respuesta.status(), 'Los ids antiguos no se aceptan').toBe(400);
   });
 });
 
@@ -300,6 +408,53 @@ test('el RPC de la encuesta acepta el token y rechaza uno incorrecto o ausente',
     });
     expect(ok.ok(), 'El límite con token correcto responde').toBeTruthy();
     expect(await ok.json(), 'Una IP nueva no está bloqueada').toBe(false);
+  });
+});
+
+test('el RPC rechaza precios incoherentes y acepta los rangos nuevos', async ({ request }) => {
+  const { url, key } = credencialesAnon();
+  test.skip(!url || !key, 'Faltan NEXT_PUBLIC_SUPABASE_URL o NEXT_PUBLIC_SUPABASE_ANON_KEY');
+  const token = process.env.ENCUESTA_RPC_TOKEN?.trim() || TOKEN_RPC_DESARROLLO;
+  const cabeceras = {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+    'Content-Type': 'application/json',
+  };
+  const organizador = (precios: { barato: string; caro: string; demasiado: string }) => ({
+    ...cuerpoRpc(hashIpPrueba(), token),
+    p_rol: 'organizo',
+    p_precio_barato: precios.barato,
+    p_precio_caro: precios.caro,
+    p_precio_demasiado_caro: precios.demasiado,
+    p_crearia_grupo: 'si',
+    p_organizador_pagaria: null,
+    p_mejoras: `rpc-precio-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+  });
+
+  await test.step('un caro por debajo de barato se rechaza', async () => {
+    const respuesta = await request.post(`${url}/rest/v1/rpc/enviar_encuesta_respuesta`, {
+      headers: cabeceras,
+      data: organizador({ barato: '35_49', caro: '15_24', demasiado: '50_mas' }),
+    });
+    expect(respuesta.ok(), 'El RPC no puede guardar rangos incoherentes').toBeFalsy();
+    const cuerpo = await respuesta.json() as { message?: string };
+    expect(cuerpo.message || '', 'El rechazo nombra la coherencia').toContain('incoherentes');
+  });
+
+  await test.step('los ids antiguos se rechazan', async () => {
+    const respuesta = await request.post(`${url}/rest/v1/rpc/enviar_encuesta_respuesta`, {
+      headers: cabeceras,
+      data: organizador({ barato: '0_10', caro: '20_30', demasiado: 'mas_50' }),
+    });
+    expect(respuesta.ok(), 'El RPC no puede guardar los ids antiguos').toBeFalsy();
+  });
+
+  await test.step('el mismo rango en los tres precios se acepta', async () => {
+    const respuesta = await request.post(`${url}/rest/v1/rpc/enviar_encuesta_respuesta`, {
+      headers: cabeceras,
+      data: organizador({ barato: '25_34', caro: '25_34', demasiado: '25_34' }),
+    });
+    expect(respuesta.ok(), 'El mismo rango en barato, caro y demasiado caro es coherente').toBeTruthy();
   });
 });
 
