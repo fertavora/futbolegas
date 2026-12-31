@@ -41,12 +41,22 @@ export async function GET(request: Request) {
   const session = await requireSuperadmin();
   if (!session.ok) return session.response;
 
+  const url = new URL(request.url);
+  if (url.searchParams.get('formato') === 'conteo') {
+    const { count, error } = await session.supabase
+      .from('encuesta_respuestas')
+      .select('id', { count: 'exact', head: true });
+    if (error) {
+      return NextResponse.json({ error: 'No se pudieron cargar las respuestas' }, { status: 500 });
+    }
+    return NextResponse.json({ total: count ?? 0 });
+  }
+
   const lectura = await leerTodas(session.supabase);
   if (lectura.error) {
     return NextResponse.json({ error: 'No se pudieron cargar las respuestas' }, { status: 500 });
   }
 
-  const url = new URL(request.url);
   if (url.searchParams.get('formato') === 'csv') {
     return new NextResponse(csvEncuesta(lectura.filas), {
       headers: {

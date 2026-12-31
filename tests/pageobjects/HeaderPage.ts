@@ -15,7 +15,11 @@ export class HeaderPage {
   readonly menuReglas: Locator;
   readonly menuMiPerfil: Locator;
   readonly menuAdministracion: Locator;
+  readonly menuSuperadmin: Locator;
   readonly menuCerrarSesion: Locator;
+  readonly cabeceraSuperadmin: Locator;
+  readonly enlaceCabeceraEncuesta: Locator;
+  readonly enlaceVolverApp: Locator;
   readonly selectorTema: Locator;
   readonly confirmacionCerrarSesion: Locator;
   readonly buttonCancelarCerrarSesion: Locator;
@@ -51,7 +55,11 @@ export class HeaderPage {
     this.menuMiPerfil = this.page.getByTestId('menuMiPerfil');
     this.linkMiPerfil = this.menuMiPerfil;
     this.menuAdministracion = this.page.getByTestId('menuAdministracion');
+    this.menuSuperadmin = this.page.getByTestId('menuSuperadmin');
     this.menuCerrarSesion = this.page.getByTestId('menuCerrarSesion');
+    this.cabeceraSuperadmin = this.page.getByTestId('cabeceraSuperadmin');
+    this.enlaceCabeceraEncuesta = this.page.getByTestId('enlaceCabeceraEncuesta');
+    this.enlaceVolverApp = this.page.getByTestId('enlaceVolverApp');
     this.selectorTema = this.page.getByTestId('selectorTema');
     this.confirmacionCerrarSesion = this.page.getByTestId('confirmacionCerrarSesion');
     this.buttonCancelarCerrarSesion = this.page.getByTestId('buttonCancelarCerrarSesion');
