@@ -29,7 +29,7 @@ import {
 } from '@/lib/pushMensajes';
 import { mismaHoraLiga } from '@/lib/notificaciones';
 import { marcarEnvioPrueba, puedeEnviarPrueba, rechazoDePrueba, reiniciarLimitePushPrueba } from '@/lib/limitePushPrueba';
-import { cuentaJugadorPrincipal, cuentaJugadorSecundario } from './helpers/cuentasJugador';
+import { cuentaJugadorPrincipal, cuentaJugadorSecundario, cuentaJugadorSinAdmin } from './helpers/cuentasJugador';
 import { adminRest } from './helpers/adminRest';
 import { irA } from './helpers/irA';
 import { esperarSesionAsentada } from './helpers/esperarSesionAsentada';
@@ -882,7 +882,10 @@ test('la API guarda y borra solo las suscripciones de quien está dentro', async
   test.setTimeout(120000);
   const endpointPropio = endpointDePrueba();
   const endpointAjeno = endpointDePrueba();
-  await entrarJugador(page);
+  // Esta cuenta no administra ningún grupo: is_admin() es false y la RLS
+  // impide marcar es_admin.
+  const jugadorNormal = cuentaJugadorSinAdmin();
+  await entrarJugador(page, jugadorNormal.email, jugadorNormal.password);
 
   const anonimo = await request.post('/api/push/subscriptions', {
     data: { endpoint: endpointPropio, keys: { p256dh: 'clavep256depurueba', auth: 'claveauthdeprueba' } },
@@ -1093,6 +1096,112 @@ test('la prueba exige sesión y una suscripción propia', async ({ page, request
     const fuente = readFileSync('src/app/api/push/test/route.ts', 'utf8');
     expect(fuente, 'La ruta de prueba responde con ese 429').toContain('status: rechazo.status');
   });
+});
+
+test('el alta de push respeta is_admin aunque el grupo activo no sea el que administra', async ({ page, browser }) => {
+  test.setTimeout(120000);
+  const principal = cuentaJugadorPrincipal();
+  const normal = cuentaJugadorSinAdmin();
+  const endpointAdmin = endpointDePrueba();
+  const endpointNormal = endpointDePrueba();
+
+  await entrarJugador(page, principal.email, principal.password);
+
+  try {
+    await test.step('con el grupo activo donde solo juega, el alta responde 201', async () => {
+      const gruposRes = await page.request.get('/api/grupos');
+      expect(gruposRes.ok(), 'El listado de grupos responde').toBeTruthy();
+      const grupos = ((await gruposRes.json()) as { data?: { slug: string; rol: string | null }[] }).data ?? [];
+      const grupoAdmin = grupos.find((grupo) => grupo.rol === 'admin');
+      const grupoJugador = grupos.find((grupo) => grupo.rol === 'jugador');
+      expect(grupoAdmin, 'La cuenta administra al menos un grupo').toBeTruthy();
+      expect(grupoJugador, 'La misma cuenta juega en otro grupo sin administrarlo').toBeTruthy();
+
+      const activo = await page.request.post('/api/grupos/activo', { data: { slug: grupoJugador!.slug } });
+      expect(activo.ok(), 'Se puede dejar activo el grupo donde es jugador').toBeTruthy();
+
+      const alta = await page.request.post('/api/push/subscriptions', {
+        data: { endpoint: endpointAdmin, keys: { p256dh: 'clavep256depurueba', auth: 'claveauthdeprueba' } },
+      });
+      expect(alta.status(), 'El alta no choca con la RLS cuando is_admin() es true').toBe(201);
+      const cuerpo = await alta.json() as { ok?: boolean };
+      expect(cuerpo.ok, 'El alta confirma que quedó guardada').toBe(true);
+
+      const lista = await page.request.get('/api/push/subscriptions');
+      const listaCuerpo = await lista.json() as { suscripciones?: { endpoint: string }[] };
+      expect(lista.ok(), 'Puede leer las suscripciones de la cuenta').toBeTruthy();
+      expect(
+        (listaCuerpo.suscripciones ?? []).map((fila) => fila.endpoint),
+        'La lista incluye el endpoint recién guardado',
+      ).toContain(endpointAdmin);
+    });
+  } finally {
+    await page.request.delete('/api/push/subscriptions', { data: { endpoint: endpointAdmin } }).catch(() => undefined);
+  }
+
+  const qaUser = process.env.QA_BASIC_AUTH_USER;
+  const qaPassword = process.env.QA_BASIC_AUTH_PASSWORD;
+  const contextoNormal = await browser.newContext({
+    baseURL: process.env.BASE_URL,
+    serviceWorkers: 'block',
+    ...(qaUser && qaPassword
+      ? {
+        httpCredentials: {
+          username: qaUser,
+          password: qaPassword,
+          origin: 'https://qa.example.com',
+        },
+      }
+      : {}),
+  });
+  const paginaNormal = await contextoNormal.newPage();
+  try {
+    await entrarJugador(paginaNormal, normal.email, normal.password);
+
+    await test.step('un jugador normal guarda la suya y no puede marcarse admin', async () => {
+      const alta = await paginaNormal.request.post('/api/push/subscriptions', {
+        data: { endpoint: endpointNormal, keys: { p256dh: 'clavep256depurueba', auth: 'claveauthdeprueba' } },
+      });
+      expect(alta.status(), 'Un jugador sin rol de admin también puede suscribirse').toBe(201);
+
+      const perfil = await paginaNormal.request.get('/api/perfil');
+      const perfilJson = await perfil.json() as { data?: { id?: number } };
+      expect(perfil.ok(), 'El perfil del jugador normal responde').toBeTruthy();
+      const propioId = perfilJson.data?.id;
+      expect(typeof propioId, 'El jugador normal tiene id').toBe('number');
+
+      const cookies = await paginaNormal.context().cookies();
+      const trozos = cookies
+        .filter((cookie) => cookie.name.includes('-auth-token'))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      const crudo = trozos.map((cookie) => cookie.value).join('');
+      const sesion = JSON.parse(Buffer.from(crudo.startsWith('base64-') ? crudo.slice('base64-'.length) : crudo, 'base64url').toString('utf8')) as {
+        access_token?: string;
+        user?: { id?: string };
+      };
+      const comoAdmin = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/push_subscriptions`, {
+        method: 'POST',
+        headers: {
+          apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+          Authorization: `Bearer ${sesion.access_token}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify({
+          user_id: sesion.user?.id,
+          jugador_id: propioId,
+          endpoint: endpointDePrueba(),
+          p256dh: 'clavep256depurueba',
+          auth: 'claveauthdeprueba',
+          es_admin: true,
+        }),
+      });
+      expect(comoAdmin.ok, 'Un jugador normal no puede marcarse como admin').toBeFalsy();
+    });
+  } finally {
+    await paginaNormal.request.delete('/api/push/subscriptions', { data: { endpoint: endpointNormal } }).catch(() => undefined);
+    await contextoNormal.close();
+  }
 });
 
 test('un admin también tiene la fila de notificaciones', async ({ page }) => {
