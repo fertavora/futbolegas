@@ -6,6 +6,8 @@ test('Sin sesión, un grupo pide acceso y no muestra datos', async ({ page }) =>
     await page.goto('/g/ex-compis-uni');
     await expect(page, 'Sin sesión no se abre el grupo').toHaveURL(/\/acceso-jugadores/);
     await expect(page.getByTestId('tituloAccesoJugadores'), 'Se ve la pantalla de acceso').toBeVisible();
+    await expect(page.getByTestId('barraInferior'), 'Sin grupo no hay barra inferior').toHaveCount(0);
+    await expect(page.getByTestId('linkAccesoAdmin'), 'No hay enlace visible a /login').toHaveCount(0);
   });
 });
 
@@ -18,6 +20,7 @@ test('La demo abre sesión de ejemplo, muestra la franja y Crear mi grupo vuelve
       'Estás viendo una demo. Los datos son de ejemplo.',
     );
     await expect(page.getByTestId('botonCrearMiGrupo'), 'El botón Crear mi grupo está visible').toBeVisible();
+    await expect(page.getByTestId('barraInferior'), 'Con sesión de demo y grupo sí hay barra inferior').toBeVisible();
   });
 
   await test.step('la cuenta demo solo ve un grupo', async () => {

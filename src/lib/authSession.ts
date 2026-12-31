@@ -38,8 +38,9 @@ export async function usuarioEsSuperAdmin(supabase: SessionClient, user: User): 
   if (isAdminUser(user)) return true;
   const { data } = await supabase.auth.getSession();
   if (esAdmin(user, data.session?.access_token)) return true;
-  const fila = await supabase.from('superadmins').select('user_id').eq('user_id', user.id).maybeSingle();
-  return Boolean(fila.data?.user_id);
+  // authenticated no tiene GRANT SELECT sobre superadmins; es_superadmin() sí.
+  const rpc = await supabase.rpc('es_superadmin');
+  return rpc.data === true;
 }
 
 async function grupoIdActivo(supabase: SessionClient): Promise<number | null> {

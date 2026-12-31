@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { usePathname } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { UserRound } from 'lucide-react';
 import {
   DropdownMenu,
@@ -20,6 +20,7 @@ import MenuCuenta from '@/components/MenuCuenta';
 import PanelNotificaciones from '@/components/PanelNotificaciones';
 import { useSesionCuenta } from '@/components/SesionCuenta';
 import { etiquetaCuenta, nombreParaCuenta } from '@/lib/avatarCuenta';
+import { QUERY_REGISTRO_CERRADO, ocultarEntrarEnAccesoCerrado } from '@/lib/registroCerrado';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 const ESCRITORIO = '(min-width: 768px)';
@@ -36,9 +37,22 @@ function enfocarPrimerItem(event: Event) {
 }
 
 export default function CuentaHeader() {
+  return (
+    <Suspense fallback={<span className="ml-auto size-11" aria-hidden="true" />}>
+      <CuentaHeaderInner />
+    </Suspense>
+  );
+}
+
+function CuentaHeaderInner() {
   const { listo, session, isAdmin, isPlayer, perfil } = useSesionCuenta();
   const escritorio = useMediaQuery(ESCRITORIO);
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const ocultarEntrar = !session && ocultarEntrarEnAccesoCerrado(
+    pathname,
+    searchParams.get(QUERY_REGISTRO_CERRADO),
+  );
   const userId = session?.user.id ?? null;
   const [abierto, setAbierto] = useState(false);
   const [arrastre, setArrastre] = useState(0);
@@ -127,7 +141,7 @@ export default function CuentaHeader() {
     },
   };
 
-  const disparador: ReactNode = session ? (
+  const disparadorSesion: ReactNode = (
     <button
       type="button"
       data-testid="botonCuenta"
@@ -142,7 +156,9 @@ export default function CuentaHeader() {
         testId="fotoCuentaHeader"
       />
     </button>
-  ) : (
+  );
+
+  const disparadorEntrar: ReactNode = (
     <button
       type="button"
       data-testid="linkEntrar"
@@ -153,6 +169,9 @@ export default function CuentaHeader() {
       Entrar
     </button>
   );
+
+  const disparador: ReactNode = session ? disparadorSesion : disparadorEntrar;
+  const mostrarMenu = listo && (Boolean(session) || !ocultarEntrar);
 
   const menu = (
     <MenuCuenta presentacion={escritorio ? 'menu' : 'hoja'} onNavigate={cerrar} onAbrirNotificaciones={abrirNotificaciones} />
@@ -168,7 +187,7 @@ export default function CuentaHeader() {
       className="ml-auto flex shrink-0"
     >
       {!listo ? <span className="size-11" aria-hidden="true" /> : null}
-      {listo && escritorio ? (
+      {mostrarMenu && escritorio ? (
         <DropdownMenu open={abierto} onOpenChange={alCambiarApertura}>
           <DropdownMenuTrigger asChild>
             {disparador}
@@ -178,7 +197,7 @@ export default function CuentaHeader() {
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
-      {listo && !escritorio ? (
+      {mostrarMenu && !escritorio ? (
         <Sheet
           open={abierto}
           onOpenChange={alCambiarApertura}

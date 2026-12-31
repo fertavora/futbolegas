@@ -13,7 +13,7 @@ yarn dev
 
 `yarn dev` ejecuta `next dev -p 6300`. La app queda en http://localhost:6300.
 
-La web comercial vive en `web/` y es un Next.js aparte, sin claves de Supabase:
+La web comercial vive en `web/` y es un Next.js aparte. La encuesta pública (`/encuesta`) habla con Supabase mediante `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` y, solo en el servidor, `ENCUESTA_RPC_TOKEN` (ver `web/.env.example` y [docs/encuesta-rpc-token.md](docs/encuesta-rpc-token.md)):
 
 ```bash
 cd web
@@ -21,7 +21,7 @@ yarn install
 yarn dev
 ```
 
-Queda en http://localhost:6301. `Ver la demo` usa `NEXT_PUBLIC_DEMO_URL` (por defecto `http://localhost:6300/demo`). `Crear mi grupo` usa `NEXT_PUBLIC_APP_URL` (por defecto `http://localhost:6300`). Con `NEXT_PUBLIC_REGISTRO_CERRADO=true` esos CTA pasan a un único «Probar la demo». En la app, `/demo` entra con la cuenta de demostración del seed, que administra el grupo de ejemplo. El despliegue `demo.futbolegas.app` usa `NEXT_PUBLIC_DEMO_MODE=true`.
+Queda en http://localhost:6301. `Ver la demo` usa `NEXT_PUBLIC_DEMO_URL` (por defecto `http://localhost:6300/demo`). `Crear mi grupo` usa `NEXT_PUBLIC_APP_URL` (por defecto `http://localhost:6300`). Con `NEXT_PUBLIC_REGISTRO_CERRADO=true` esos CTA pasan a un único «Probar la demo». En la app, `/demo` entra con la cuenta de demostración del seed, que administra el grupo de ejemplo. El despliegue `demo.futbolegas.app` usa `NEXT_PUBLIC_DEMO_MODE=true`. Esa demo se construye sin `NEXT_PUBLIC_REGISTRO_CERRADO`; con `NEXT_PUBLIC_REGISTRO_CERRADO_EN_INICIO=true` la franja deja de ofrecer «Crear mi grupo real».
 
 ## Base de datos local y usuarios de prueba
 

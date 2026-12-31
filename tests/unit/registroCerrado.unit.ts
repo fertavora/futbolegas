@@ -8,6 +8,7 @@ import {
   registroCerrado,
   registroCerradoPedido,
   registroCerradoVisible,
+  ocultarEntrarEnAccesoCerrado,
   rutaLoginConNext,
 } from '../../src/lib/registroCerrado.ts';
 
@@ -48,6 +49,23 @@ describe('registroCerrado', () => {
       assert.equal(registroCerradoVisible('1'), true);
       assert.equal(registroCerradoVisible(null), false);
       assert.equal(QUERY_REGISTRO_CERRADO, 'cerrado');
+    } finally {
+      if (previo === undefined) delete process.env.NEXT_PUBLIC_REGISTRO_CERRADO;
+      else process.env.NEXT_PUBLIC_REGISTRO_CERRADO = previo;
+    }
+  });
+
+  it('oculta Entrar solo en el acceso con el alta cerrada', () => {
+    const previo = process.env.NEXT_PUBLIC_REGISTRO_CERRADO;
+    try {
+      delete process.env.NEXT_PUBLIC_REGISTRO_CERRADO;
+      assert.equal(ocultarEntrarEnAccesoCerrado('/acceso-jugadores', '1'), true);
+      assert.equal(ocultarEntrarEnAccesoCerrado('/acceso-jugadores', null), false);
+      assert.equal(ocultarEntrarEnAccesoCerrado('/registro', '1'), false);
+
+      process.env.NEXT_PUBLIC_REGISTRO_CERRADO = 'true';
+      assert.equal(ocultarEntrarEnAccesoCerrado('/acceso-jugadores', null), true);
+      assert.equal(ocultarEntrarEnAccesoCerrado('/', null), false);
     } finally {
       if (previo === undefined) delete process.env.NEXT_PUBLIC_REGISTRO_CERRADO;
       else process.env.NEXT_PUBLIC_REGISTRO_CERRADO = previo;
