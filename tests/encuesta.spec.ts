@@ -501,10 +501,16 @@ async function mockTurnstilePendiente(page: EncuestaPage['page']) {
     } = { callback: null, expired: null, error: null };
     (window as unknown as { __turnstileMock: typeof estado }).__turnstileMock = estado;
     window.turnstile = {
-      render(_el, options) {
+      render(el, options) {
         estado.callback = options.callback;
         estado.expired = options['expired-callback'] ?? null;
         estado.error = options['error-callback'] ?? null;
+        el.replaceChildren();
+        const marca = document.createElement('div');
+        marca.textContent = 'captcha';
+        marca.style.minHeight = '65px';
+        marca.style.minWidth = '300px';
+        el.appendChild(marca);
         return 'widget-mock';
       },
       reset() {},
