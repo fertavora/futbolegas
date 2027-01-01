@@ -55,6 +55,8 @@ export default function PanelNotificaciones({
   const [enviandoPrueba, setEnviandoPrueba] = useState(false);
   const [notaPrueba, setNotaPrueba] = useState(false);
   const [errorPrueba, setErrorPrueba] = useState<string | null>(null);
+  const [avisoComentarios, setAvisoComentarios] = useState(true);
+  const [guardandoAviso, setGuardandoAviso] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -65,10 +67,15 @@ export default function PanelNotificaciones({
       try {
         const actual = leerEntornoPush();
         const yaSuscrito = await notificacionesActivasEnEsteNavegador();
+        const avisos = await fetch('/api/perfil/avisos', { cache: 'no-store' });
+        const avisosJson = avisos.ok
+          ? await avisos.json() as { data?: { aviso_comentarios?: boolean } }
+          : null;
         if (!activo) return;
         setEntorno(actual);
         setPermiso(actual.permiso);
         setSuscrito(yaSuscrito);
+        setAvisoComentarios(avisosJson?.data?.aviso_comentarios !== false);
       } catch {
         if (!activo) return;
         setEntorno({
@@ -231,6 +238,31 @@ export default function PanelNotificaciones({
             Activar
           </Button>
         ) : null}
+        <label className="mt-4 flex items-start gap-2 text-sm text-foreground">
+          <input
+            data-testid="avisoComentariosToggle"
+            type="checkbox"
+            className="mt-1"
+            checked={avisoComentarios}
+            disabled={guardandoAviso}
+            onChange={(evento) => {
+              const activo = evento.target.checked;
+              setAvisoComentarios(activo);
+              setGuardandoAviso(true);
+              void fetch('/api/perfil/avisos', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ aviso_comentarios: activo }),
+              }).then((response) => {
+                if (!response.ok) {
+                  setAvisoComentarios(!activo);
+                  toast.error('No se pudo guardar el aviso de comentarios');
+                }
+              }).finally(() => setGuardandoAviso(false));
+            }}
+          />
+          <span>Avisarme cuando haya comentarios nuevos en un partido</span>
+        </label>
         {caso === 'activado' ? (
           <div className="mt-4 flex flex-col gap-2">
             <Button

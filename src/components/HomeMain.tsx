@@ -24,6 +24,7 @@ import { useHrefGrupo } from "@/hooks/useHrefGrupo";
 import AvisoNotificaciones from "./AvisoNotificaciones";
 import AvisoSistemaPuntos from "./AvisoSistemaPuntos";
 import { PUNTOS_POR_DEFECTO, type SistemaPuntos } from "@/lib/sistemaPuntos";
+import { textoLineaInicio } from "@/lib/comentariosPartido";
 import PartidoCard from "./PartidoCard";
 import ProximoPartidoVacio from "./ProximoPartidoVacio";
 import SkeletonProximoPartido from "./SkeletonProximoPartido";
@@ -124,6 +125,7 @@ export default function HomeMain() {
   const [filasError, setFilasError] = useState(false);
   const [sistemaPuntos, setSistemaPuntos] = useState<SistemaPuntos | null>(null);
   const [temporadaActivaId, setTemporadaActivaId] = useState<number | null>(null);
+  const [lineaComentarios, setLineaComentarios] = useState<string | null>(null);
 
   const fetchData = async () => {
     try {
@@ -219,6 +221,34 @@ export default function HomeMain() {
 
   // "Último Partido" (most recent past match, regardless of temporada)
   const partidosPasados = apiUltimoPartido?.data ?? [];
+  const ultimoPartidoId = partidosPasados[0]?.id ?? null;
+  const ultimoJugado = partidosPasados[0]
+    ? tieneResultadoGuardado(partidosPasados[0].equipo1_goles, partidosPasados[0].equipo2_goles)
+    : false;
+
+  useEffect(() => {
+    if (ultimoPartidoId === null || !ultimoJugado) {
+      setLineaComentarios(null);
+      return;
+    }
+    let activo = true;
+    fetch(`/api/partidos/${ultimoPartidoId}/comentarios`, { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('comentarios');
+        const cuerpo = await response.json() as { data?: { totalComentarios?: number; totalReacciones?: number } };
+        if (!activo) return;
+        setLineaComentarios(textoLineaInicio(
+          Number(cuerpo.data?.totalComentarios ?? 0),
+          Number(cuerpo.data?.totalReacciones ?? 0),
+        ));
+      })
+      .catch(() => {
+        if (activo) setLineaComentarios(null);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [ultimoPartidoId, ultimoJugado]);
 
   const partidoProximo = partidosFuturos[0];
   const cuandoProximo = partidoProximo ? encabezadoInscripcion(partidoProximo.fecha)?.cuando : null;
@@ -306,7 +336,11 @@ export default function HomeMain() {
       { loading ? (
         <SkeletonUltimoPartido />
       ) : partidosPasados.length > 0 ? (
-            <Link data-testid="ultimoPartidoDiv" href={href(`/partidoDetalle/${partidosPasados[0].id}`)}>
+            <Link
+              data-testid="ultimoPartidoDiv"
+              data-partido-id={partidosPasados[0].id}
+              href={href(`/partidoDetalle/${partidosPasados[0].id}`)}
+            >
               <Card className="shadow-sm transition-shadow active:shadow-none">
                 <CardHeader className="pb-1">
                   <CardTitle className="text-center font-poppins text-base">Último Partido</CardTitle>
@@ -322,6 +356,11 @@ export default function HomeMain() {
                         : undefined
                     }
                   />
+                  {lineaComentarios ? (
+                    <p data-testid="ultimo-partido-comentarios" className="mt-2 text-center text-xs font-medium text-muted-foreground">
+                      {lineaComentarios}
+                    </p>
+                  ) : null}
                 </CardContent>
               </Card>
             </Link>
