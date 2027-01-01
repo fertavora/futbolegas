@@ -38,7 +38,31 @@ describe('creación de grupo', () => {
     if (ok.ok) {
       assert.equal(ok.value.slug, 'pena-los-amigos');
       assert.equal(ok.value.cupo_titulares, 16);
+      assert.equal(ok.value.puntos_victoria, 3);
+      assert.equal(ok.value.puntos_empate, 2);
+      assert.equal(ok.value.puntos_derrota, 1);
     }
+    const custom = parseAltaGrupo({
+      nombre: 'Peña Los Amigos',
+      cupo_titulares: 16,
+      camisetas: PARES_CAMISETAS[0].camisetas,
+      puntos_victoria: 4,
+      puntos_empate: 2,
+      puntos_derrota: 0,
+    });
+    assert.equal(custom.ok, true);
+    if (custom.ok) {
+      assert.equal(custom.value.puntos_victoria, 4);
+      assert.equal(custom.value.puntos_derrota, 0);
+    }
+    assert.equal(parseAltaGrupo({
+      nombre: 'Peña Los Amigos',
+      cupo_titulares: 16,
+      camisetas: PARES_CAMISETAS[0].camisetas,
+      puntos_victoria: 21,
+      puntos_empate: 2,
+      puntos_derrota: 1,
+    }).ok, false);
     assert.equal(parseAltaGrupo({ nombre: 'A', cupo_titulares: 16, camisetas: PARES_CAMISETAS[0].camisetas }).ok, false);
   });
 

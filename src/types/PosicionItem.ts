@@ -6,7 +6,6 @@ export type PosicionItem = {
   ganados: number;
   empatados: number;
   perdidos: number;
-  sancionados: number;
   /** Filename only: "{id}.png" or "futbolegas-logo.png". */
   avatar_image: string;
 }

@@ -13,7 +13,8 @@ import {
   type CamisetaGrupo,
 } from '@/lib/camisetasGrupo';
 import { DIAS_SEMANA, PRESETS_CUPO, parseCupoTitulares } from '@/lib/crearGrupo';
-import { ejemploSistemaPuntos, type SistemaPuntos } from '@/lib/sistemaPuntos';
+import { PUNTOS_POR_DEFECTO, parseSistemaPuntos, sistemaPuntosCambio, type SistemaPuntos } from '@/lib/sistemaPuntos';
+import SelectorSistemaPuntos from '@/components/SelectorSistemaPuntos';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -49,8 +50,10 @@ export default function ConfiguracionGrupo() {
   const [hora, setHora] = useState('');
   const [cupo, setCupo] = useState(16);
   const [cupoCustom, setCupoCustom] = useState('16');
-  const [puntos, setPuntos] = useState<SistemaPuntos>({ puntos_victoria: 3, puntos_empate: 1, puntos_derrota: 0 });
+  const [puntos, setPuntos] = useState<SistemaPuntos>(PUNTOS_POR_DEFECTO);
+  const [puntosGuardados, setPuntosGuardados] = useState<SistemaPuntos>(PUNTOS_POR_DEFECTO);
   const [confirmarPuntos, setConfirmarPuntos] = useState(false);
+  const [guardandoPuntos, setGuardandoPuntos] = useState(false);
   const [camisetas, setCamisetas] = useState<CamisetaGrupo[]>([]);
   const [miembros, setMiembros] = useState<Miembro[]>([]);
   const [confirmarArchivo, setConfirmarArchivo] = useState('');
@@ -82,11 +85,14 @@ export default function ConfiguracionGrupo() {
     const cupoGrupo = Number(g.cupo_titulares ?? 16);
     setCupo(cupoGrupo);
     setCupoCustom(String(cupoGrupo));
-    setPuntos({
-      puntos_victoria: Number(g.puntos_victoria ?? 3),
-      puntos_empate: Number(g.puntos_empate ?? 1),
-      puntos_derrota: Number(g.puntos_derrota ?? 0),
-    });
+    const puntosGrupo = {
+      puntos_victoria: Number(g.puntos_victoria ?? PUNTOS_POR_DEFECTO.puntos_victoria),
+      puntos_empate: Number(g.puntos_empate ?? PUNTOS_POR_DEFECTO.puntos_empate),
+      puntos_derrota: Number(g.puntos_derrota ?? PUNTOS_POR_DEFECTO.puntos_derrota),
+    };
+    setPuntos(puntosGrupo);
+    setPuntosGuardados(puntosGrupo);
+    setConfirmarPuntos(false);
     const camisetasCargadas = Array.isArray(payload.camisetas) ? payload.camisetas as CamisetaGrupo[] : [];
     setCamisetas(camisetasCargadas);
     setModoColores(esSinColores(camisetasCargadas) ? 'sin' : 'con');
@@ -136,23 +142,44 @@ export default function ConfiguracionGrupo() {
     await recargar();
   };
 
-  const guardarPuntos = async (confirmar: boolean) => {
+  const pedirGuardarPuntos = () => {
     setError(null);
-    const response = await fetch('/api/grupos/configuracion', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ seccion: 'puntos', ...puntos, confirmar }),
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (response.status === 409 && payload.codigo === 'confirmar_recalculo') {
-      setConfirmarPuntos(true);
+    const parsed = parseSistemaPuntos(puntos);
+    if (!parsed.ok) {
+      setError(parsed.error);
       return;
     }
-    if (!response.ok) {
-      setError(typeof payload.error === 'string' ? payload.error : 'No se pudo guardar');
+    if (!sistemaPuntosCambio(puntosGuardados, parsed.value)) return;
+    setConfirmarPuntos(true);
+  };
+
+  const guardarPuntos = async () => {
+    if (guardandoPuntos) return;
+    setError(null);
+    const parsed = parseSistemaPuntos(puntos);
+    if (!parsed.ok) {
+      setError(parsed.error);
       return;
     }
-    setConfirmarPuntos(false);
+    setGuardandoPuntos(true);
+    try {
+      const response = await fetch('/api/grupos/configuracion', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seccion: 'puntos', ...parsed.value, confirmar: true }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(typeof payload.error === 'string' ? payload.error : 'No se pudo guardar');
+        return;
+      }
+      setPuntosGuardados(parsed.value);
+      setConfirmarPuntos(false);
+    } catch {
+      setError('No se pudo guardar');
+    } finally {
+      setGuardandoPuntos(false);
+    }
   };
 
   const guardarCamiseta = async (camiseta: CamisetaGrupo) => {
@@ -199,8 +226,6 @@ export default function ConfiguracionGrupo() {
       }
     }
   };
-
-  const ejemplo = ejemploSistemaPuntos(puntos);
 
   if (!listo || cargando) {
     return (
@@ -436,32 +461,19 @@ export default function ConfiguracionGrupo() {
           <CardTitle data-testid="tituloConfigPuntos" className="text-base">Sistema de puntos</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div>
-            <Label htmlFor="puntosVictoria">Victoria</Label>
-            <Input id="puntosVictoria" data-testid="puntosVictoria" type="number" min={0} max={20} value={puntos.puntos_victoria} onChange={(e) => setPuntos({ ...puntos, puntos_victoria: Number(e.target.value) })} />
-          </div>
-          <div>
-            <Label htmlFor="puntosEmpate">Empate</Label>
-            <Input id="puntosEmpate" data-testid="puntosEmpate" type="number" min={0} max={20} value={puntos.puntos_empate} onChange={(e) => setPuntos({ ...puntos, puntos_empate: Number(e.target.value) })} />
-          </div>
-          <div>
-            <Label htmlFor="puntosDerrota">Derrota</Label>
-            <Input id="puntosDerrota" data-testid="puntosDerrota" type="number" min={0} max={20} value={puntos.puntos_derrota} onChange={(e) => setPuntos({ ...puntos, puntos_derrota: Number(e.target.value) })} />
-          </div>
-          <div data-testid="ejemploPuntos" className="rounded-lg bg-muted p-3 text-sm">
-            <p>{ejemplo.victoria}</p>
-            <p>{ejemplo.empate}</p>
-            <p>{ejemplo.derrota}</p>
-          </div>
+          <SelectorSistemaPuntos valor={puntos} onChange={(siguiente) => {
+            setPuntos(siguiente);
+            setConfirmarPuntos(false);
+          }} />
           {confirmarPuntos ? (
             <div data-testid="confirmarRecalculoPuntos" className="space-y-2 rounded-lg border border-border p-3">
               <p className="text-sm">Al guardar se recalculará la clasificación de la temporada activa de {grupo?.nombre ?? 'este grupo'}.</p>
-              <Button type="button" className="w-full" data-testid="botonConfirmarRecalculo" onClick={() => void guardarPuntos(true)}>
+              <Button type="button" className="w-full" data-testid="botonConfirmarRecalculo" disabled={guardandoPuntos} onClick={() => void guardarPuntos()}>
                 Confirmar y recalcular
               </Button>
             </div>
           ) : (
-            <Button type="button" className="w-full" data-testid="guardarPuntos" onClick={() => void guardarPuntos(false)}>
+            <Button type="button" className="w-full" data-testid="guardarPuntos" onClick={pedirGuardarPuntos}>
               Guardar puntos
             </Button>
           )}

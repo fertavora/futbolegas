@@ -11,6 +11,8 @@ export class ClasificacionPage {
   readonly pagina: Locator;
   readonly cabecera: Locator;
   readonly titulo: Locator;
+  readonly lineaPuntos: Locator;
+  readonly textoPuntos: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -21,6 +23,8 @@ export class ClasificacionPage {
     this.pagina = this.page.getByTestId('pagina-clasificacion');
     this.cabecera = this.page.getByTestId('cabecera-clasificacion');
     this.titulo = this.page.getByTestId('titleClasificacion');
+    this.lineaPuntos = this.page.getByTestId('lineaSistemaPuntos');
+    this.textoPuntos = this.page.getByTestId('textoSistemaPuntos');
   }
 
   async goto() {

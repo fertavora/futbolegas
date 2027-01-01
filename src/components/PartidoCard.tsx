@@ -4,8 +4,9 @@ import dayjs from '@/lib/dayjsConfig';
 import { Badge } from "@/components/ui/badge";
 import TeamBadge from "@/components/TeamBadge";
 import { cn } from "@/lib/utils";
+import { puntosDeResultado, textoPuntosGanados, type SistemaPuntos } from "@/lib/sistemaPuntos";
 
-export default function PartidoCard({ partido, showTemporada, invert, showPlayerDetails }: { partido: Partido, showTemporada: boolean, invert: boolean, showPlayerDetails?: {puntos: number, equipo: string } }) {
+export default function PartidoCard({ partido, showTemporada, invert, showPlayerDetails, sistemaPuntos }: { partido: Partido, showTemporada: boolean, invert: boolean, showPlayerDetails?: {puntos: number, equipo: string }, sistemaPuntos?: SistemaPuntos }) {
   const top = invert ? partido.equipo1 : partido.equipo2;
   const bottom = invert ? partido.equipo2 : partido.equipo1;
   const topGoles = invert ? partido.equipo1_goles : partido.equipo2_goles;
@@ -14,6 +15,11 @@ export default function PartidoCard({ partido, showTemporada, invert, showPlayer
   // A draw highlights both rows equally — only an outright loss is muted.
   const topWon = jugado && topGoles! >= bottomGoles!;
   const bottomWon = jugado && bottomGoles! >= topGoles!;
+  const puntos = jugado && sistemaPuntos
+    ? puntosDeResultado(partido.equipo1_goles, partido.equipo2_goles, sistemaPuntos)
+    : null;
+  const topPuntos = puntos ? (invert ? puntos.equipo1 : puntos.equipo2) : null;
+  const bottomPuntos = puntos ? (invert ? puntos.equipo2 : puntos.equipo1) : null;
 
   return (
     <>
@@ -31,8 +37,13 @@ export default function PartidoCard({ partido, showTemporada, invert, showPlayer
             <TeamBadge nombre={top.nombre} color={top.color} camiseta={top.camiseta} />
             <p className={cn('truncate text-sm', topWon ? 'font-bold text-foreground' : 'font-medium text-muted-foreground')}>{top.nombre}</p>
           </div>
-          <p className={cn('scoreboard-num shrink-0 text-base', topWon ? 'font-bold text-foreground' : 'font-semibold text-muted-foreground')}>
-            {topGoles ?? '-'}
+          <p className={cn('scoreboard-num flex shrink-0 items-baseline gap-1.5 text-base', topWon ? 'font-bold text-foreground' : 'font-semibold text-muted-foreground')}>
+            <span>{topGoles ?? '-'}</span>
+            {topPuntos != null ? (
+              <span data-testid="puntos-equipo" data-lado="arriba" className="text-xs font-medium text-muted-foreground">
+                {textoPuntosGanados(topPuntos)}
+              </span>
+            ) : null}
           </p>
         </div>
         <div className="flex items-center justify-between gap-3 py-2.5">
@@ -40,8 +51,13 @@ export default function PartidoCard({ partido, showTemporada, invert, showPlayer
             <TeamBadge nombre={bottom.nombre} color={bottom.color} camiseta={bottom.camiseta} />
             <p className={cn('truncate text-sm', bottomWon ? 'font-bold text-foreground' : 'font-medium text-muted-foreground')}>{bottom.nombre}</p>
           </div>
-          <p className={cn('scoreboard-num shrink-0 text-base', bottomWon ? 'font-bold text-foreground' : 'font-semibold text-muted-foreground')}>
-            {bottomGoles ?? '-'}
+          <p className={cn('scoreboard-num flex shrink-0 items-baseline gap-1.5 text-base', bottomWon ? 'font-bold text-foreground' : 'font-semibold text-muted-foreground')}>
+            <span>{bottomGoles ?? '-'}</span>
+            {bottomPuntos != null ? (
+              <span data-testid="puntos-equipo" data-lado="abajo" className="text-xs font-medium text-muted-foreground">
+                {textoPuntosGanados(bottomPuntos)}
+              </span>
+            ) : null}
           </p>
         </div>
       </div>

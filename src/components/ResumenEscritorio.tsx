@@ -31,6 +31,8 @@ import {
 import type { Partido } from '@/types/Partido';
 import type { PosicionItem } from '@/types/PosicionItem';
 import { useHrefGrupo } from '@/hooks/useHrefGrupo';
+import AvisoSistemaPuntos from '@/components/AvisoSistemaPuntos';
+import { PUNTOS_POR_DEFECTO, puntosDeResultado, textoPuntosGanados, type SistemaPuntos } from '@/lib/sistemaPuntos';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
@@ -94,6 +96,8 @@ function ResumenContenido() {
   const [datos, setDatos] = useState<DatosResumen | null>(null);
   const [partidoDialogo, setPartidoDialogo] = useState<PartidoFila | null>(null);
   const [carga, setCarga] = useState(0);
+  const [sistemaPuntos, setSistemaPuntos] = useState<SistemaPuntos | null>(null);
+  const [temporadaActivaId, setTemporadaActivaId] = useState<number | null>(null);
 
   useEffect(() => {
     const controlador = new AbortController();
@@ -114,6 +118,21 @@ function ResumenContenido() {
           pendiente: pendienteJson.data?.[0] ?? null,
           clasificacion: topClasificacion(clasificacionJson.data ?? []),
         });
+        try {
+          const puntosRes = await fetch('/api/grupos/sistema-puntos', { cache: 'no-store', signal: controlador.signal });
+          if (puntosRes.ok) {
+            const puntosJson = await puntosRes.json() as SistemaPuntos & { temporada_id?: number | null };
+            setSistemaPuntos({
+              puntos_victoria: Number(puntosJson.puntos_victoria ?? PUNTOS_POR_DEFECTO.puntos_victoria),
+              puntos_empate: Number(puntosJson.puntos_empate ?? PUNTOS_POR_DEFECTO.puntos_empate),
+              puntos_derrota: Number(puntosJson.puntos_derrota ?? PUNTOS_POR_DEFECTO.puntos_derrota),
+            });
+            setTemporadaActivaId(puntosJson.temporada_id ?? null);
+          }
+        } catch (puntosError) {
+          if (puntosError instanceof Error && puntosError.name === 'AbortError') return;
+          console.error(puntosError);
+        }
       })
       .catch((error: unknown) => {
         if (error instanceof Error && error.name === 'AbortError') return;
@@ -128,6 +147,7 @@ function ResumenContenido() {
 
   return (
     <main data-testid="resumen" aria-label="Resumen" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <AvisoSistemaPuntos />
       {pendiente ? (
         <div
           role="status"
@@ -245,6 +265,11 @@ function ResumenContenido() {
                                 >
                                   {partido.equipo1.nombre}
                                 </span>
+                                {sistemaPuntos && temporadaActivaId != null && partido.temporada_id === temporadaActivaId && partido.equipo1_goles != null && partido.equipo2_goles != null ? (
+                                  <span data-testid="puntos-equipo" data-lado="equipo1" className="shrink-0 text-xs text-muted-foreground">
+                                    {textoPuntosGanados(puntosDeResultado(partido.equipo1_goles, partido.equipo2_goles, sistemaPuntos).equipo1)}
+                                  </span>
+                                ) : null}
                               </span>
                               <MarcadorFila goles1={partido.equipo1_goles} goles2={partido.equipo2_goles} />
                               <span className="flex min-w-0 items-center gap-1.5">
@@ -256,6 +281,11 @@ function ResumenContenido() {
                                 >
                                   {partido.equipo2.nombre}
                                 </span>
+                                {sistemaPuntos && temporadaActivaId != null && partido.temporada_id === temporadaActivaId && partido.equipo1_goles != null && partido.equipo2_goles != null ? (
+                                  <span data-testid="puntos-equipo" data-lado="equipo2" className="shrink-0 text-xs text-muted-foreground">
+                                    {textoPuntosGanados(puntosDeResultado(partido.equipo1_goles, partido.equipo2_goles, sistemaPuntos).equipo2)}
+                                  </span>
+                                ) : null}
                                 <CamisetaEquipo
                                   nombre={partido.equipo2.nombre}
                                   color={partido.equipo2.color}

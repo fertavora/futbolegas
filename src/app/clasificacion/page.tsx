@@ -9,6 +9,9 @@ import { useTemporadas } from '@/hooks/useTemporadas';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useHrefGrupo } from '@/hooks/useHrefGrupo';
+import { useGrupoOpcional } from '@/components/GrupoContexto';
+import LineaSistemaPuntos from '@/components/LineaSistemaPuntos';
+import { PUNTOS_POR_DEFECTO, type SistemaPuntos } from '@/lib/sistemaPuntos';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
@@ -23,10 +26,13 @@ function CabeceraEstadistica({ corta, completa }: { corta: string; completa: str
 
 export default function Clasificacion() {
   const href = useHrefGrupo();
+  const grupoCtx = useGrupoOpcional();
   const [apiClasificacion, setApiClasificacion] = useState<PosicionItem[]>([]);
+  const [sistemaPuntos, setSistemaPuntos] = useState<SistemaPuntos | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const { temporadas, selectedTemporadaId, setSelectedTemporadaId, loadTemporadas } = useTemporadas();
+  const [temporadaActivaId, setTemporadaActivaId] = useState<number | null>(null);
 
   const fetchClasificacion = async (temporadaId: number) => {
     setLoading(true);
@@ -51,13 +57,27 @@ export default function Clasificacion() {
       try {
         // Fetch season list and clasificacion in parallel.
         // Both use getTemporadaActualId server-side, so they always agree on the active season.
-        const [, clasificacionRes] = await Promise.all([
+        const [activaId, clasificacionRes] = await Promise.all([
           loadTemporadas(),
           fetch('/api/clasificacion', { cache: 'no-store' }),
         ]);
         if (!clasificacionRes.ok) throw new Error("Network response was not ok");
         const json = await clasificacionRes.json();
         setApiClasificacion(json.data);
+        setTemporadaActivaId(activaId);
+        try {
+          const puntosRes = await fetch('/api/grupos/sistema-puntos', { cache: 'no-store' });
+          if (puntosRes.ok) {
+            const puntosJson = await puntosRes.json() as SistemaPuntos;
+            setSistemaPuntos({
+              puntos_victoria: Number(puntosJson.puntos_victoria ?? PUNTOS_POR_DEFECTO.puntos_victoria),
+              puntos_empate: Number(puntosJson.puntos_empate ?? PUNTOS_POR_DEFECTO.puntos_empate),
+              puntos_derrota: Number(puntosJson.puntos_derrota ?? PUNTOS_POR_DEFECTO.puntos_derrota),
+            });
+          }
+        } catch (puntosError) {
+          console.error(puntosError);
+        }
       } catch (err) {
         console.error(err);
         setError('Error al cargar los datos.');
@@ -96,6 +116,9 @@ export default function Clasificacion() {
               />
             )}
           </div>
+          {sistemaPuntos && temporadaActivaId != null && selectedTemporadaId === temporadaActivaId ? (
+            <LineaSistemaPuntos sistema={sistemaPuntos} slug={grupoCtx?.grupo?.slug} />
+          ) : null}
           <Card className="shadow-sm">
             <CardContent className="p-2 lg:p-4">
               <Table data-testid='clasificacionTable'>
@@ -111,7 +134,6 @@ export default function Clasificacion() {
                     <CabeceraEstadistica corta="G" completa="Ganados" />
                     <CabeceraEstadistica corta="E" completa="Empatados" />
                     <CabeceraEstadistica corta="P" completa="Perdidos" />
-                    <CabeceraEstadistica corta="S" completa="Sancionados" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -165,11 +187,6 @@ export default function Clasificacion() {
                       <TableCell className="p-1 lg:px-3 lg:py-2.5 text-center text-muted-foreground">
                         <Link href={href(`/jugadorDetalle/${jugador.id}`)} className="block">
                           {jugador.perdidos}
-                        </Link>
-                      </TableCell>
-                      <TableCell className="p-1 lg:px-3 lg:py-2.5 text-center text-muted-foreground">
-                        <Link href={href(`/jugadorDetalle/${jugador.id}`)} className="block">
-                          {jugador.sancionados}
                         </Link>
                       </TableCell>
                     </TableRow>

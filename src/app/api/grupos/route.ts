@@ -51,6 +51,9 @@ export async function POST(request: Request) {
     p_camiseta2_color: camiseta2.color,
     p_token_hash: tokenHash,
     p_token: token,
+    p_puntos_victoria: alta.puntos_victoria,
+    p_puntos_empate: alta.puntos_empate,
+    p_puntos_derrota: alta.puntos_derrota,
   });
 
   if (rpc.error) {
