@@ -37,6 +37,7 @@ test('el admin gestiona temporadas desde Administración', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await irA(page, `/g/${slug}/administracion`);
     await expect(page.getByTestId('enlaceAdminTemporadas'), 'Administración enlaza Temporadas').toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId('enlaceAdminConfiguracion'), 'Administración enlaza Configuración').toBeVisible();
     await expect(page.getByTestId('enlaceAdminInvitaciones'), 'Administración enlaza Invitaciones').toBeVisible();
     await expect(page.getByTestId('enlaceAdminObjeciones'), 'Administración enlaza Objeciones').toBeVisible();
     await expect(page.getByTestId('linkTemporadas'), 'El menú lateral tiene Temporadas').toBeVisible();

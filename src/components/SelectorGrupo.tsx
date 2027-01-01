@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Settings } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
-import { rutaSinGrupo } from '@/lib/grupo';
+import { hrefGrupo, rutaSinGrupo } from '@/lib/grupo';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 
@@ -59,6 +59,19 @@ export default function SelectorGrupo({ variante }: { variante: 'movil' | 'escri
           Mis grupos
         </Link>
       </li>
+      {ctx.adminGrupo && actual ? (
+        <li>
+          <Link
+            href={hrefGrupo(actual.slug, '/configuracion')}
+            data-testid="linkConfiguracionGrupo"
+            className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground hover:bg-accent/60"
+            onClick={() => setAbierto(false)}
+          >
+            <Settings className="size-4 shrink-0" aria-hidden="true" />
+            Configuración del grupo
+          </Link>
+        </li>
+      ) : null}
     </ul>
   );
 

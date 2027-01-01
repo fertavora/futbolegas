@@ -39,7 +39,7 @@ import { etiquetaNivel } from '@/lib/objecionesNivel';
 import SelectorCampoPartido from '@/components/SelectorCampoPartido';
 import FilaCampoPartido from '@/components/FilaCampoPartido';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
-import { hrefGrupo, puedeEditarGrupo } from '@/lib/grupo';
+import { puedeEditarGrupo } from '@/lib/grupo';
 import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 type FichaAdmin = {
@@ -150,10 +150,10 @@ export default function Administracion() {
   const grupoCtx = useGrupoOpcional();
   const grupoListo = Boolean(grupoCtx?.listo);
   const autorizado = puedeEditarGrupo(grupoCtx);
-  const slug = grupoCtx?.grupo?.slug ?? null;
-  const hrefInvitaciones = slug ? hrefGrupo(slug, '/administracion/invitaciones') : '/administracion/invitaciones';
-  const hrefObjeciones = slug ? hrefGrupo(slug, '/administracion/objeciones') : '/administracion/objeciones';
-  const hrefTemporadas = slug ? hrefGrupo(slug, '/administracion/temporadas') : '/administracion/temporadas';
+  const hrefConfiguracion = href('/configuracion');
+  const hrefInvitaciones = href('/administracion/invitaciones');
+  const hrefObjeciones = href('/administracion/objeciones');
+  const hrefTemporadas = href('/administracion/temporadas');
 
   const getNextGame = useCallback(async () => {
     try {
@@ -561,7 +561,14 @@ export default function Administracion() {
         <p data-testid="emailAdministracion" className="truncate text-xs text-muted-foreground">{session?.user.email}</p>
       </header>
 
-      <nav data-testid="enlacesAdministracion" aria-label="Secciones de administración" className="grid grid-cols-3 gap-2">
+      <nav data-testid="enlacesAdministracion" aria-label="Secciones de administración" className="grid grid-cols-2 gap-2">
+        <Link
+          href={hrefConfiguracion}
+          data-testid="enlaceAdminConfiguracion"
+          className="rounded-lg border border-border bg-card px-2 py-2 text-center text-xs font-medium text-foreground"
+        >
+          Configuración
+        </Link>
         <Link
           href={hrefInvitaciones}
           data-testid="enlaceAdminInvitaciones"

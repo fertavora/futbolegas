@@ -178,13 +178,11 @@ export default function MenuLateral() {
             Administración
           </h2>
           <EnlaceMenu
-            href={hrefObjeciones}
-            label="Objeciones"
-            icon={Scale}
-            testId="linkObjeciones"
-            activo={activoEn(pathname, hrefObjeciones)}
-            cantidad={pendientes?.objeciones ?? null}
-            contadorTestId="contadorObjeciones"
+            href={hrefConfiguracion}
+            label="Configuración"
+            icon={Settings}
+            testId="linkConfiguracion"
+            activo={activoEn(pathname, hrefConfiguracion)}
           />
           <EnlaceMenu
             href={hrefInvitaciones}
@@ -196,18 +194,20 @@ export default function MenuLateral() {
             contadorTestId="contadorInvitaciones"
           />
           <EnlaceMenu
+            href={hrefObjeciones}
+            label="Objeciones"
+            icon={Scale}
+            testId="linkObjeciones"
+            activo={activoEn(pathname, hrefObjeciones)}
+            cantidad={pendientes?.objeciones ?? null}
+            contadorTestId="contadorObjeciones"
+          />
+          <EnlaceMenu
             href={hrefTemporadas}
             label="Temporadas"
             icon={CalendarRange}
             testId="linkTemporadas"
             activo={activoEn(pathname, hrefTemporadas)}
-          />
-          <EnlaceMenu
-            href={hrefConfiguracion}
-            label="Configuración"
-            icon={Settings}
-            testId="linkConfiguracion"
-            activo={activoEn(pathname, hrefConfiguracion)}
           />
         </nav>
       ) : null}

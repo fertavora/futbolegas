@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Bell, BookOpen, LogOut, Shield, ShieldCheck, UserRound } from 'lucide-react';
+import { Bell, LogOut, Shield, ShieldCheck, UserRound } from 'lucide-react';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { buttonVariants } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -142,15 +142,6 @@ function MenuSinSesion({ presentacion, onNavigate }: { presentacion: Presentacio
           <BotonEntrarMenu presentacion={presentacion} onNavigate={onNavigate} />
         </Suspense>
       </div>
-      <FilaCuenta
-        presentacion={presentacion}
-        href="/reglas"
-        testId="menuReglas"
-        onSelect={onNavigate}
-      >
-        <BookOpen className="size-5 text-muted-foreground" />
-        Reglas
-      </FilaCuenta>
       <SelectorTema />
     </div>
   );
@@ -208,21 +199,12 @@ function MenuConSesion({ presentacion, onNavigate, onAbrirNotificaciones }: Menu
           ) : null}
         </div>
       </div>
-      <FilaCuenta
-        presentacion={presentacion}
-        href="/reglas"
-        testId="menuReglas"
-        autoFocusItem
-        onSelect={onNavigate}
-      >
-        <BookOpen className="size-5 text-muted-foreground" />
-        Reglas
-      </FilaCuenta>
       {isPlayer && (
         <FilaCuenta
           presentacion={presentacion}
           href={hrefPerfil}
           testId="menuMiPerfil"
+          autoFocusItem
           onSelect={onNavigate}
         >
           <UserRound className="size-5 text-muted-foreground" />
@@ -234,6 +216,7 @@ function MenuConSesion({ presentacion, onNavigate, onAbrirNotificaciones }: Menu
           presentacion={presentacion}
           href={hrefAdmin}
           testId="menuAdministracion"
+          autoFocusItem={!isPlayer}
           onSelect={onNavigate}
         >
           <ShieldCheck className="size-5 text-muted-foreground" />
@@ -243,6 +226,7 @@ function MenuConSesion({ presentacion, onNavigate, onAbrirNotificaciones }: Menu
       <FilaCuenta
         presentacion={presentacion}
         testId="menuNotificaciones"
+        autoFocusItem={!isPlayer && !adminGrupo}
         onSelect={onAbrirNotificaciones}
       >
         <Bell className="size-5 shrink-0 text-muted-foreground" />

@@ -136,8 +136,8 @@ test('sin sesión, Entrar abre el menú, el tema se conserva y no hay opciones d
       return posicion;
     };
     expect(indice('textoSinSesion'), 'El aviso queda antes de Entrar').toBeLessThan(indice('botonEntrarMenu'));
-    expect(indice('botonEntrarMenu'), 'Entrar queda antes de Reglas').toBeLessThan(indice('menuReglas'));
-    expect(indice('menuReglas'), 'Reglas queda antes del tema').toBeLessThan(indice('selectorTema'));
+    expect(indice('botonEntrarMenu'), 'Entrar queda antes del tema').toBeLessThan(indice('selectorTema'));
+    await expect(header.menuReglas, 'Reglas ya no está en el menú').toHaveCount(0);
     await expect(header.menuMiPerfil, 'Sin sesión no está Mi perfil').toHaveCount(0);
     await expect(header.menuAdministracion, 'Sin sesión no está Administración').toHaveCount(0);
     await expect(header.menuNotificaciones, 'Sin sesión no están las notificaciones').toHaveCount(0);
@@ -194,7 +194,7 @@ test.describe('escritorio sin sesión', () => {
       await expect(header.linkEntrar, 'Queda expandido').toHaveAttribute('aria-expanded', 'true');
       await expect(header.menuCuenta, 'En escritorio es un menú').toHaveAttribute('role', 'menu');
       await expect(header.textoSinSesion, 'La cabecera indica que no hay sesión').toBeVisible();
-      await expect(header.menuReglas, 'Reglas está en el menú').toBeVisible();
+      await expect(header.menuReglas, 'Reglas ya no está en el menú').toHaveCount(0);
       await expect(header.selectorTema, 'El tema está en el menú').toBeVisible();
       await expect(header.menuMiPerfil, 'Sin sesión no está Mi perfil').toHaveCount(0);
       await expect(header.menuAdministracion, 'Sin sesión no está Administración').toHaveCount(0);
@@ -231,7 +231,7 @@ test.describe.serial('cuenta con sesión de jugador', () => {
       }
     });
 
-    await test.step('abrirlo enfoca Reglas y Escape devuelve el foco', async () => {
+    await test.step('abrirlo enfoca Mi perfil y Escape devuelve el foco', async () => {
       // page.goto compite con el replace a /mi-perfil que deja el acceso.
       await irA(page, '/clasificacion');
       await clasificacion.isReady();
@@ -241,8 +241,9 @@ test.describe.serial('cuenta con sesión de jugador', () => {
       await expect(header.menuCuenta, 'En el móvil es una hoja').toHaveAttribute('role', 'dialog');
       await expect(page.getByTestId('cabeceraCuentaNombre'), 'La cabecera muestra el nombre').toHaveText(datos.nombre);
       await expect(page.getByTestId('cabeceraCuentaDetalle'), 'La cabecera muestra dorsal y posición').toHaveText(detalleEsperado(datos));
-      await expect(header.menuReglas, 'El foco inicial es Reglas').toBeFocused();
-      const fila = await header.menuReglas.boundingBox();
+      await expect(header.menuReglas, 'Reglas ya no está en el menú').toHaveCount(0);
+      await expect(header.menuMiPerfil, 'El foco inicial es Mi perfil').toBeFocused();
+      const fila = await header.menuMiPerfil.boundingBox();
       // A escala 3x el navegador devuelve alturas decimales (p. ej. 47.999969).
       // La fila mide 48 px; se admite hasta 0.5 px de redondeo.
       expect(fila!.height, 'La fila mide al menos 48 px').toBeGreaterThanOrEqual(47.5);
@@ -289,15 +290,6 @@ test.describe.serial('cuenta con sesión de jugador', () => {
       await expect(header.menuCuenta, 'Deslizar cierra la hoja').toHaveCount(0);
     });
 
-    await test.step('Reglas se abre desde el menú de la cuenta', async () => {
-      await irA(page, '/clasificacion');
-      await clasificacion.isReady();
-      await header.waitForCuenta();
-      await header.abrirMenu();
-      await header.menuReglas.click();
-      await expect(page, 'Reglas sigue en el menú del avatar').toHaveURL(/\/reglas$/);
-    });
-
     await test.step('Mi perfil abre la ficha del jugador', async () => {
       await header.abrirMenu();
       await header.menuMiPerfil.click();
@@ -337,7 +329,7 @@ test.describe.serial('cuenta con sesión de jugador', () => {
         await header.abrirMenu();
         await expect(header.menuCuenta, 'En escritorio es un menú').toHaveAttribute('role', 'menu');
         await expect(page.getByTestId('cabeceraCuentaNombre'), 'La cabecera muestra el nombre').toHaveText(datos.nombre);
-        await expect(header.menuReglas, 'Reglas está en el menú').toBeVisible();
+        await expect(header.menuReglas, 'Reglas ya no está en el menú').toHaveCount(0);
         await expect(header.menuMiPerfil, 'Mi perfil está en el menú').toBeVisible();
         await expect(header.menuAdministracion, 'Un jugador no ve Administración').toHaveCount(0);
         await page.keyboard.press('Escape');
@@ -359,7 +351,7 @@ test('Administración solo aparece para un admin', async ({ page }) => {
     await header.waitForCuenta();
     await expect(header.botonCuenta, 'El admin también tiene el botón de cuenta').toBeVisible();
     await header.abrirMenu();
-    await expect(header.menuReglas, 'Reglas está en el menú').toBeVisible();
+    await expect(header.menuReglas, 'Reglas ya no está en el menú').toHaveCount(0);
     await expect(header.menuAdministracion, 'El admin ve Administración').toBeVisible();
     await expect(header.menuMiPerfil, 'El admin no ve Mi perfil').toHaveCount(0);
     await expect(header.selectorTema, 'El tema está en el menú de la cuenta').toBeVisible();
