@@ -45,8 +45,8 @@ fi
 if grep -q 'upload-artifact' "$pr"; then
   fail "a Playwright workflow uploads an artifact"
 fi
-if ! grep -q 'name: supabase-backup' "$backup"; then
-  fail "supabase-backup artifact upload is missing"
+if grep -q 'upload-artifact' "$backup"; then
+  fail "supabase-backup workflow uploads an artifact"
 fi
 if grep -q '"supabase-backup":' "$py"; then
   fail "prune allowlist mentions supabase-backup"

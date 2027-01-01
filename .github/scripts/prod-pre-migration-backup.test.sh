@@ -229,8 +229,62 @@ if [ "$prepare_line" -ge "$commit_line" ] || [ "$commit_line" -ge "$ship_line" ]
   fail "backup is not verified on the VPS before migrations are applied"
 fi
 
-if ! grep -q 'name: supabase-backup' "$backup_workflow"; then
-  fail "scheduled supabase backup artifact was removed"
+if grep -q 'upload-artifact' "$backup_workflow"; then
+  fail "scheduled supabase backup still uploads an artifact"
+fi
+if grep -q 'actions: write' "$backup_workflow"; then
+  fail "scheduled supabase backup still requests actions: write"
+fi
+if grep -q 'retention-days:' "$backup_workflow"; then
+  fail "scheduled supabase backup still sets an artifact retention"
+fi
+if grep -q 'actions/cache' "$backup_workflow"; then
+  fail "scheduled supabase backup still uses the Actions cache"
+fi
+if grep -q 'set -x' "$backup_workflow"; then
+  fail "scheduled supabase backup enables xtrace"
+fi
+if grep -q 'self-hosted' "$backup_workflow"; then
+  fail "scheduled supabase backup must not use a self-hosted runner"
+fi
+if ! grep -q 'runs-on: ubuntu-latest' "$backup_workflow"; then
+  fail "scheduled supabase backup must run on GitHub-hosted ubuntu-latest"
+fi
+if ! grep -Eq '^[[:space:]]*environment: production$' "$backup_workflow"; then
+  fail "scheduled supabase backup must use the production GitHub environment"
+fi
+if ! grep -q 'prod-pre-migration-backup.sh' "$backup_workflow"; then
+  fail "scheduled supabase backup does not source the backup script"
+fi
+if ! grep -q 'prod_backup_prepare' "$backup_workflow" || ! grep -q 'prod_backup_commit' "$backup_workflow"; then
+  fail "scheduled supabase backup does not prepare and commit the backup"
+fi
+if ! grep -q 'prod_backup_ship_to_vps' "$backup_workflow"; then
+  fail "scheduled supabase backup does not copy the backup to the VPS"
+fi
+if ! grep -q 'HOBBY_SSH_HOST' "$backup_workflow" || ! grep -q 'HOBBY_SSH_KEY' "$backup_workflow"; then
+  fail "scheduled supabase backup does not use the VPS SSH secrets"
+fi
+if ! grep -q -- '--file=".prod-pre-migration-${GITHUB_RUN_ID}.partial"' "$backup_workflow"; then
+  fail "scheduled pg_dump does not write the partial backup outside the workspace name"
+fi
+if ! grep -q -- '-v "${backup_dir}:/backup"' "$backup_workflow"; then
+  fail "scheduled pg_dump does not mount the backup directory"
+fi
+if ! grep -q 'show_log "$dump_log" --hide-endpoint' "$backup_workflow"; then
+  fail "scheduled supabase backup does not hide the dump endpoint in logs"
+fi
+if grep -q 'cat prod-pre-migration' "$backup_workflow" || grep -q 'cat "$final"' "$backup_workflow"; then
+  fail "scheduled supabase backup prints a dump"
+fi
+backup_prepare_line="$(grep -n 'prod_backup_prepare' "$backup_workflow" | head -1 | cut -d: -f1)"
+backup_commit_line="$(grep -n 'prod_backup_commit' "$backup_workflow" | head -1 | cut -d: -f1)"
+backup_ship_line="$(grep -n 'prod_backup_ship_to_vps' "$backup_workflow" | head -1 | cut -d: -f1)"
+if [ -z "$backup_prepare_line" ] || [ -z "$backup_commit_line" ] || [ -z "$backup_ship_line" ]; then
+  fail "could not find prepare, commit, or ship in the scheduled backup workflow"
+fi
+if [ "$backup_prepare_line" -ge "$backup_commit_line" ] || [ "$backup_commit_line" -ge "$backup_ship_line" ]; then
+  fail "scheduled backup is not copied to the VPS after it is committed"
 fi
 if ! grep -q 'backups/futbolegas-prod' "$doc" || ! grep -q 'pg_restore' "$doc"; then
   fail "prod migration docs do not say where the backup is or how to restore it"
