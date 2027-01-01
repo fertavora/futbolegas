@@ -58,7 +58,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         user_id: partido.ctx.user.id,
         emoji,
       });
-    if (insertado.error) return errorEscrituraComentario(insertado.error);
+    if (insertado.error && insertado.error.code !== '23505') {
+      return errorEscrituraComentario(insertado.error);
+    }
   }
 
   const reacciones = await partido.ctx.supabase

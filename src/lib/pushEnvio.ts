@@ -269,15 +269,9 @@ export async function enviarPushComentariosPartido(
     const mensaje = mensajeAvisoComentarios(grupo.cantidad, grupo.fecha, partidoId);
     if (!mensaje || grupo.subs.length === 0) continue;
     const mensajeGrupo = slug ? { ...mensaje, url: urlAvisoGrupo(slug, mensaje.url) } : mensaje;
-    await entregar(grupo.subs, mensajeGrupo, async (endpoints) => {
-      const { error: borrado } = await client.rpc('borrar_push_endpoints_comentarios', {
-        p_partido_id: partidoId,
-        p_endpoints: endpoints,
-      });
-      if (borrado) {
-        pushError(`borrar caducadas de comentarios falló (${detalleSeguro(borrado)})`);
-        throw new Error('borrar');
-      }
+    await entregar(grupo.subs, mensajeGrupo, async () => {
+      // Un jugador no puede borrar suscripciones ajenas. Las caducadas
+      // las limpia el siguiente aviso de admin.
     });
   }
 }

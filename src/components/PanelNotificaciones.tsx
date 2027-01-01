@@ -67,15 +67,19 @@ export default function PanelNotificaciones({
       try {
         const actual = leerEntornoPush();
         const yaSuscrito = await notificacionesActivasEnEsteNavegador();
-        const avisos = await fetch('/api/perfil/avisos', { cache: 'no-store' });
-        const avisosJson = avisos.ok
-          ? await avisos.json() as { data?: { aviso_comentarios?: boolean } }
-          : null;
         if (!activo) return;
         setEntorno(actual);
         setPermiso(actual.permiso);
         setSuscrito(yaSuscrito);
-        setAvisoComentarios(avisosJson?.data?.aviso_comentarios !== false);
+        try {
+          const avisos = await fetch('/api/perfil/avisos', { cache: 'no-store' });
+          const avisosJson = avisos.ok
+            ? await avisos.json() as { data?: { aviso_comentarios?: boolean } }
+            : null;
+          if (activo) setAvisoComentarios(avisosJson?.data?.aviso_comentarios !== false);
+        } catch {
+          if (activo) setAvisoComentarios(true);
+        }
       } catch {
         if (!activo) return;
         setEntorno({
