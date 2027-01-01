@@ -1,6 +1,7 @@
 import { slugGrupoValido } from '@/lib/grupo';
 import { slugCandidatoDesdeNombre } from '@/lib/onboarding';
 import { esColorHex } from '@/lib/colorEquipo';
+import { PUNTOS_POR_DEFECTO, parseSistemaPuntos, type SistemaPuntos } from '@/lib/sistemaPuntos';
 
 export const PRESETS_CUPO = [
   { id: '5', etiqueta: 'Fútbol 5', cupo: 10 },
@@ -98,7 +99,7 @@ export type AltaGrupo = {
   hora_habitual: string | null;
   cupo_titulares: number;
   camisetas: CamisetaAlta[];
-};
+} & SistemaPuntos;
 
 export function parseAltaGrupo(body: unknown): { ok: true; value: AltaGrupo } | { ok: false; error: string } {
   if (!body || typeof body !== 'object') return { ok: false, error: 'Datos no válidos' };
@@ -133,6 +134,11 @@ export function parseAltaGrupo(body: unknown): { ok: true; value: AltaGrupo } | 
   if (escudo && escudo.length > 500) {
     return { ok: false, error: 'La URL del escudo es demasiado larga' };
   }
+  const puntosPedidos = fila.puntos_victoria != null || fila.puntos_empate != null || fila.puntos_derrota != null;
+  const puntos = puntosPedidos ? parseSistemaPuntos(fila) : { ok: true as const, value: PUNTOS_POR_DEFECTO };
+  if (!puntos.ok) {
+    return { ok: false, error: puntos.error };
+  }
   return {
     ok: true,
     value: {
@@ -143,6 +149,7 @@ export function parseAltaGrupo(body: unknown): { ok: true; value: AltaGrupo } | 
       hora_habitual: hora ? hora.slice(0, 5) : null,
       cupo_titulares: cupo,
       camisetas,
+      ...puntos.value,
     },
   };
 }

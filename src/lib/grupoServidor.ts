@@ -9,6 +9,7 @@ import {
   type GrupoResumen,
   type RolGrupo,
 } from '@/lib/grupo';
+import { PUNTOS_POR_DEFECTO } from '@/lib/sistemaPuntos';
 
 type Cliente = SessionOk['supabase'];
 
@@ -23,6 +24,7 @@ export type GrupoActivo = {
   puntos_victoria: number;
   puntos_empate: number;
   puntos_derrota: number;
+  puntos_aviso_at: string | null;
   archivado_at: string | null;
 };
 
@@ -123,7 +125,7 @@ async function slugPedido(request?: NextRequest | Request | null): Promise<strin
 export async function cargarGrupoPorSlug(supabase: Cliente, slug: string): Promise<GrupoActivo | null> {
   const { data, error } = await supabase
     .from('grupos')
-    .select('id, slug, nombre, escudo_url, cupo_titulares, dia_semana, hora_habitual, puntos_victoria, puntos_empate, puntos_derrota, archivado_at')
+    .select('id, slug, nombre, escudo_url, cupo_titulares, dia_semana, hora_habitual, puntos_victoria, puntos_empate, puntos_derrota, puntos_aviso_at, archivado_at')
     .eq('slug', slug)
     .maybeSingle();
   if (error || !data) return null;
@@ -135,9 +137,10 @@ export async function cargarGrupoPorSlug(supabase: Cliente, slug: string): Promi
     cupo_titulares: Number(data.cupo_titulares ?? 16),
     dia_semana: (data.dia_semana as string | null) ?? null,
     hora_habitual: data.hora_habitual ? String(data.hora_habitual).slice(0, 5) : null,
-    puntos_victoria: Number(data.puntos_victoria ?? 3),
-    puntos_empate: Number(data.puntos_empate ?? 1),
-    puntos_derrota: Number(data.puntos_derrota ?? 0),
+    puntos_victoria: Number(data.puntos_victoria ?? PUNTOS_POR_DEFECTO.puntos_victoria),
+    puntos_empate: Number(data.puntos_empate ?? PUNTOS_POR_DEFECTO.puntos_empate),
+    puntos_derrota: Number(data.puntos_derrota ?? PUNTOS_POR_DEFECTO.puntos_derrota),
+    puntos_aviso_at: (data.puntos_aviso_at as string | null) ?? null,
     archivado_at: (data.archivado_at as string | null) ?? null,
   };
 }

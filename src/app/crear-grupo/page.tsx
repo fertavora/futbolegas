@@ -21,6 +21,8 @@ import {
 import { slugCandidatoDesdeNombre } from '@/lib/onboarding';
 import { textoCompartirGrupo } from '@/lib/enlaceGrupo';
 import { copiarEnlace } from '@/lib/copiarEnlace';
+import { PUNTOS_POR_DEFECTO, parseSistemaPuntos, type SistemaPuntos } from '@/lib/sistemaPuntos';
+import SelectorSistemaPuntos from '@/components/SelectorSistemaPuntos';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -40,6 +42,10 @@ const PASOS = {
     leyenda: 'El día, la hora y el cupo de titulares se usarán al crear cada partido. Podrás cambiarlos después en la configuración del grupo.',
   },
   3: {
+    subtitulo: '¿Cómo puntuáis?',
+    leyenda: 'Así se suma la clasificación. Elige un sistema o pon el vuestro. Podrás cambiarlo después en la configuración del grupo.',
+  },
+  4: {
     subtitulo: 'Camisetas del grupo.',
     leyenda: 'Son las camisetas con las que se distinguen los dos equipos en cada partido. Elige unos colores o sigue sin colores. Podrás cambiarlas cuando quieras.',
   },
@@ -64,6 +70,7 @@ export default function CrearGrupo() {
   const [preset, setPreset] = useState<(typeof PRESETS_CUPO)[number]['id'] | 'custom'>('8');
   const [cupoCustom, setCupoCustom] = useState('16');
   const [modoColores, setModoColores] = useState<'con' | 'sin'>('con');
+  const [puntos, setPuntos] = useState<SistemaPuntos>(PUNTOS_POR_DEFECTO);
   const [camisetas, setCamisetas] = useState<CamisetaDraft[]>(() => desdePar(PARES_CAMISETAS[0]));
   const [camisetasPrevias, setCamisetasPrevias] = useState<CamisetaDraft[] | null>(null);
   const [editando, setEditando] = useState<0 | 1>(0);
@@ -75,7 +82,7 @@ export default function CrearGrupo() {
   const cupo = preset === 'custom'
     ? parseCupoTitulares(Number(cupoCustom))
     : PRESETS_CUPO.find((item) => item.id === preset)?.cupo ?? 16;
-  const textos = PASOS[paso as 1 | 2 | 3];
+  const textos = PASOS[paso as 1 | 2 | 3 | 4];
   const parMarcado = PARES_CAMISETAS.find((item) => mismosColoresCamiseta(camisetas, item.camisetas));
   const camisetasAlta = (modoColores === 'sin' ? CAMISETAS_SIN_COLORES : camisetas).map((item) => ({
     nombre: item.nombre,
@@ -124,6 +131,11 @@ export default function CrearGrupo() {
       setError('Cada camiseta necesita un nombre');
       return;
     }
+    const puntosAlta = parseSistemaPuntos(puntos);
+    if (!puntosAlta.ok) {
+      setError(puntosAlta.error);
+      return;
+    }
     setEnviando(true);
     try {
       const response = await fetch('/api/grupos', {
@@ -137,6 +149,9 @@ export default function CrearGrupo() {
           hora_habitual: hora,
           cupo_titulares: cupo,
           camisetas: camisetasAlta,
+          puntos_victoria: puntosAlta.value.puntos_victoria,
+          puntos_empate: puntosAlta.value.puntos_empate,
+          puntos_derrota: puntosAlta.value.puntos_derrota,
         }),
       });
       const payload = await response.json().catch(() => ({}));
@@ -221,7 +236,7 @@ export default function CrearGrupo() {
       <Card>
         <CardHeader>
           <CardTitle data-testid="tituloCrearGrupo" className="font-poppins text-lg">Crear un grupo</CardTitle>
-          <p data-testid="pasoCrearGrupo" className="text-sm text-muted-foreground">Paso {paso} de 3</p>
+          <p data-testid="pasoCrearGrupo" className="text-sm text-muted-foreground">Paso {paso} de 4</p>
           <p data-testid="subtituloPasoCrearGrupo" className="text-sm font-medium">{textos.subtitulo}</p>
           <p data-testid="leyendaPasoCrearGrupo" className="text-sm text-muted-foreground">{textos.leyenda}</p>
         </CardHeader>
@@ -279,6 +294,14 @@ export default function CrearGrupo() {
             </>
           ) : null}
           {paso === 3 ? (
+            <div className="space-y-3" data-testid="pasoPuntosCrearGrupo">
+              <SelectorSistemaPuntos valor={puntos} onChange={setPuntos} />
+              <p data-testid="notaPuntosCrearGrupo" className="text-sm text-muted-foreground">
+                Podrás cambiarlo luego en la configuración del grupo.
+              </p>
+            </div>
+          ) : null}
+          {paso === 4 ? (
             <div className="space-y-3">
               <ControlModoCamisetas modo={modoColores} onChange={cambiarModo} />
               {modoColores === 'sin' ? (
@@ -373,12 +396,15 @@ export default function CrearGrupo() {
                 Atrás
               </Button>
             ) : null}
-            {paso < 3 ? (
+            {paso < 4 ? (
               <Button
                 type="button"
                 className="flex-1"
                 data-testid="botonPasoSiguiente"
-                disabled={paso === 1 && nombre.trim().length < 2}
+                disabled={
+                  (paso === 1 && nombre.trim().length < 2)
+                  || (paso === 3 && !parseSistemaPuntos(puntos).ok)
+                }
                 onClick={() => setPaso(paso + 1)}
               >
                 Siguiente

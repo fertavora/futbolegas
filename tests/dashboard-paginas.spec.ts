@@ -313,15 +313,18 @@ test('en escritorio los partidos van en rejilla y la clasificación ensancha las
 
     await test.step('en escritorio las cabeceras están completas y en móvil vuelven las siglas', async () => {
       const cabecera = page.getByTestId('headerTableClasificacion');
-      for (const nombre of ['Jugador', 'Pts', 'Jugados', 'Ganados', 'Empatados', 'Perdidos', 'Sancionados']) {
+      for (const nombre of ['Jugador', 'Pts', 'Jugados', 'Ganados', 'Empatados', 'Perdidos']) {
         await expect(cabecera.getByText(nombre, { exact: true }), `Se ve la cabecera ${nombre}`).toBeVisible();
       }
+      await expect(cabecera.getByText('Sancionados', { exact: true }), 'La columna Sancionados ya no está').toHaveCount(0);
+      await expect(cabecera.getByText('S', { exact: true }), 'La sigla S ya no está').toHaveCount(0);
       const ancho = await clasificacion.pagina.boundingBox();
       expect(ancho?.width, 'La clasificación usa el ancho de escritorio').toBeGreaterThan(700);
 
       await page.setViewportSize({ width: 1023, height: 800 });
       await expect(cabecera.getByText('Jugados', { exact: true }), 'En móvil no se ve Jugados').toBeHidden();
       await expect(cabecera.getByText('J', { exact: true }), 'En móvil se ve la sigla J').toBeVisible();
+      await expect(cabecera.getByText('S', { exact: true }), 'En móvil tampoco aparece la sigla S').toHaveCount(0);
       await expect(cabecera.getByText('Pts', { exact: true }), 'Pts se mantiene').toBeVisible();
       await expect(cabecera.getByText('Jugador', { exact: true }), 'En móvil el nombre de jugador no ocupa la cabecera').toBeHidden();
     });

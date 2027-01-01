@@ -20,7 +20,6 @@ export default function SkeletonClasificacionCompleta() {
               <Skeleton className="h-4 w-4" />
               <Skeleton className="h-4 w-4" />
               <Skeleton className="h-4 w-4" />
-              <Skeleton className="h-4 w-4" />
             </div>
           ))}
         </CardContent>

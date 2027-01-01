@@ -133,6 +133,9 @@ test('una cuenta de prueba sin ficha completa el perfil, crea un grupo y obtiene
     await onboarding.pasoSiguiente.click();
     await expect(page.getByTestId('diaGrupo'), 'Pide el día habitual').toBeVisible();
     await onboarding.pasoSiguiente.click();
+    await expect(page.getByTestId('pasoPuntosCrearGrupo'), 'Pide cómo se puntúa').toBeVisible();
+    await expect(page.getByTestId('presetPuntos-futbolegas'), 'El preset Futbolegas viene marcado').toHaveAttribute('aria-pressed', 'true');
+    await onboarding.pasoSiguiente.click();
     await expect(page.getByTestId('controlModoCamisetas'), 'Ofrece con o sin colores').toBeVisible();
     await expect(page.getByTestId('modoCamisetasConColores'), 'Con colores viene marcado').toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('parCamisetas-negro-blanco'), 'El par inicial es negro y blanco').toBeVisible();
@@ -235,7 +238,9 @@ test('el admin abre configuración y el sistema de puntos pide confirmación', a
   });
 
   await test.step('cambiar puntos pide confirmación inline antes de recalcular', async () => {
+    await page.getByTestId('presetPuntos-personalizado').click();
     const victoria = page.getByTestId('puntosVictoria');
+    await expect(victoria, 'Personalizado enseña los tres valores').toBeVisible();
     const actual = Number(await victoria.inputValue());
     const siguiente = actual === 3 ? 4 : 3;
     await victoria.fill(String(siguiente));
@@ -321,7 +326,9 @@ test('sin colores deja las camisetas en negro y blanco', async ({ page }) => {
     await onboarding.nombreGrupo.fill(nombreGrupo);
     await onboarding.pasoSiguiente.click();
     await onboarding.pasoSiguiente.click();
-    await expect(page.getByTestId('controlModoCamisetas'), 'El paso 3 ofrece el modo de colores').toBeVisible();
+    await expect(page.getByTestId('pasoPuntosCrearGrupo'), 'El paso 3 pide cómo se puntúa').toBeVisible();
+    await onboarding.pasoSiguiente.click();
+    await expect(page.getByTestId('controlModoCamisetas'), 'El paso 4 ofrece el modo de colores').toBeVisible();
   });
 
   await test.step('sin colores oculta pares y paleta y deja negro y blanco', async () => {
