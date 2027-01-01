@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { adminRest } from './helpers/adminRest';
-import { cuentaJugadorPrincipal, cuentaJugadorSecundario } from './helpers/cuentasJugador';
+import { cuentaJugadorSecundario, cuentaJugadorSinAdmin } from './helpers/cuentasJugador';
 import { borrarFila } from './helpers/partidoDePrueba';
 import { aplicarSesion } from './helpers/sesionNavegador';
 import { peticionApp } from './helpers/peticionApp';
 import { peticionUnaVez } from './helpers/peticionUnaVez';
 import { AdministracionPage, JugadorDetallePage } from './pageobjects';
 
-const jugador = cuentaJugadorPrincipal();
+const jugador = cuentaJugadorSinAdmin();
 const jugador2 = cuentaJugadorSecundario();
 
 function dorsalDePrueba() {
@@ -39,6 +39,20 @@ async function crearJugador(nombre: string, nivel: string | null) {
     });
     if (!limpio.ok) throw new Error(`No se pudo dejar el nivel vacío (${limpio.status})`);
   }
+  const gruposRes = await adminRest('/rest/v1/grupos?select=id&slug=eq.ex-compis-uni');
+  const grupos = await gruposRes.json() as { id: number }[];
+  const miembro = await adminRest('/rest/v1/grupo_miembros', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      grupo_id: grupos[0].id,
+      jugador_id: id,
+      rol: 'jugador',
+      activo: true,
+      nivel: nivel ?? null,
+    }),
+  });
+  if (!miembro.ok) throw new Error(`No se pudo meter la ficha en el grupo (${miembro.status})`);
   return id;
 }
 
@@ -282,9 +296,9 @@ test.describe('Objeciones de nivel', () => {
         const banner = page.getByTestId('banner-objeciones');
         await expect(banner, 'Hay banner de pendientes').toBeVisible();
         await expect(page.getByTestId('banner-objeciones-texto'), 'El texto cuenta las pendientes').toHaveText(/^Tienes \d+ objeci[oó]n(es)? de nivel pendiente(s)?$/);
-        const cuenta = Number(await admin.tabPlantilla.getAttribute('data-count'));
-        expect(cuenta, 'El tab expone el número de pendientes').toBeGreaterThan(0);
-        await expect(admin.tabPlantilla, 'El tab muestra ese número').toContainText(`(${cuenta})`);
+        const cuenta = Number(await page.getByTestId('contadorFilaObjeciones').getAttribute('data-count'));
+        expect(cuenta, 'La fila de Objeciones expone el número de pendientes').toBeGreaterThan(0);
+        await expect(page.getByTestId('filaAdminObjeciones-resumen'), 'La fila muestra las pendientes').toContainText(cuenta === 1 ? '1 pendiente' : `${cuenta} pendientes`);
         await page.getByTestId('banner-objeciones-revisar').click();
         await expect(page.getByTestId('seccion-objeciones'), 'Revisar abre la sección').toBeVisible();
 
@@ -326,7 +340,7 @@ test.describe('Objeciones de nivel', () => {
 
       await test.step('el admin rechaza esa tarjeta', async () => {
         const admin = await entrarAdmin(page);
-        await admin.tabPlantilla.click();
+        await admin.abrirPlantilla();
         const tarjeta = tarjetaDe(page, nombre);
         await expect(tarjeta, 'La tarjeta del jugador creado está').toBeVisible();
         await expect(tarjeta.getByTestId('objecion-motivo-admin'), 'Muestra el motivo creado').toHaveText('No cuadra');
@@ -373,7 +387,7 @@ test.describe('Objeciones de nivel', () => {
 
       await test.step('la edición del admin cierra la tarjeta', async () => {
         const admin = await entrarAdmin(page);
-        await admin.tabPlantilla.click();
+        await admin.abrirPlantilla();
         await admin.inputBuscarJugador.fill(nombre);
         const fila = page.getByTestId('filaJugadorAdmin').filter({ hasText: nombre });
         await fila.getByTestId('editarJugador').click();
@@ -433,7 +447,7 @@ test.describe('Objeciones de nivel', () => {
 
       await test.step('muestra el aviso y solo el botón que cambia algo', async () => {
         const admin = await entrarAdmin(page);
-        await admin.tabPlantilla.click();
+        await admin.abrirPlantilla();
         const conBoton = tarjetaDe(page, nombre).filter({ hasText: 'Cambiar a Federado' });
         await expect(conBoton.getByTestId('objecion-aviso-nivel'), 'Avisa del nivel vivo').toHaveText('El nivel ya cambió a Paquete');
         await expect(conBoton.getByTestId('objecion-aceptar'), 'El sugerido sigue siendo distinto').toBeVisible();

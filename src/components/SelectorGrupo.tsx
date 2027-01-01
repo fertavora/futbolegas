@@ -62,13 +62,13 @@ export default function SelectorGrupo({ variante }: { variante: 'movil' | 'escri
       {ctx.adminGrupo && actual ? (
         <li>
           <Link
-            href={hrefGrupo(actual.slug, '/configuracion')}
+            href={hrefGrupo(actual.slug, '/administracion')}
             data-testid="linkConfiguracionGrupo"
             className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground hover:bg-accent/60"
             onClick={() => setAbierto(false)}
           >
             <Settings className="size-4 shrink-0" aria-hidden="true" />
-            Configuración del grupo
+            Administrar grupo
           </Link>
         </li>
       ) : null}

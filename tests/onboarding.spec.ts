@@ -214,7 +214,7 @@ test('configuración del grupo es de admin y un jugador recibe 403', async ({ pa
     const api = await page.request.get('/api/grupos/configuracion');
     expect(api.status(), 'Un jugador no lee la configuración').toBe(403);
     await page.goto('/g/ex-compis-uni/configuracion');
-    await expect(page.getByTestId('paginaConfiguracion'), 'La pantalla de admin no se muestra').toHaveCount(0);
+    await expect(page.getByTestId('paginaAdministracion'), 'La pantalla de admin no se muestra').toHaveCount(0);
     await expect(page, 'El jugador vuelve a su perfil').toHaveURL(/\/mi-perfil/);
   });
 });
@@ -224,17 +224,15 @@ test('el admin abre configuración y el sistema de puntos pide confirmación', a
   const onboarding = new OnboardingPage(page);
   await aplicarSesion(page, admin.email, admin.password);
 
-  await test.step('el menú de administración enseña Configuración', async () => {
+  await test.step('el menú de administración enseña Administración', async () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/g/ex-compis-uni');
     await expect(onboarding.linkConfiguracion, 'El admin ve el enlace').toBeVisible({ timeout: 20000 });
     await onboarding.linkConfiguracion.click();
-    await expect(onboarding.tituloConfig, 'Abre la configuración del grupo').toBeVisible({ timeout: 20000 });
-    await expect(page.getByTestId('tituloConfigGeneral'), 'Hay sección general').toBeVisible();
-    await expect(page.getByTestId('tituloConfigCamisetas'), 'Hay sección de camisetas').toBeVisible();
-    await expect(page.getByTestId('tituloConfigPuntos'), 'Hay sección de puntos').toBeVisible();
+    await expect(page.getByTestId('tituloAdministracion'), 'Abre Administración').toBeVisible({ timeout: 20000 });
+    await page.getByTestId('filaAdminPuntos').click();
+    await expect(page.getByTestId('tituloConfigPuntos'), 'Hay subpágina de puntos').toBeVisible();
     await expect(page.getByTestId('ejemploPuntos'), 'El ejemplo de puntos está visible').toBeVisible();
-    await expect(page.getByTestId('tituloConfigTemporadas'), 'Hay sección de temporadas').toBeVisible();
   });
 
   await test.step('cambiar puntos pide confirmación inline antes de recalcular', async () => {

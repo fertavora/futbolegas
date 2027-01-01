@@ -46,8 +46,10 @@ describe('rutas con grupo', () => {
     assert.equal(esRutaLegadoGrupo('/clasificacion'), true);
     assert.equal(esRutaLegadoGrupo('/reglas'), true);
     assert.equal(esRutaLegadoGrupo('/administracion/invitaciones'), true);
+    assert.equal(esRutaLegadoGrupo('/configuracion'), true);
     assert.equal(esRutaLegadoGrupo('/g/ex-compis-uni/clasificacion'), false);
     assert.equal(destinoLegado('/partidos', 'temporadaId=2', 'ex-compis-uni'), '/g/ex-compis-uni/partidos?temporadaId=2');
+    assert.equal(destinoLegado('/configuracion', '', 'ex-compis-uni'), '/g/ex-compis-uni/administracion');
     assert.equal(destinoLegado('/reglas', '', 'ex-compis-uni'), '/g/ex-compis-uni/reglas');
     assert.equal(destinoLegado('/resumen', '', 'ex-compis-uni'), '/g/ex-compis-uni');
   });

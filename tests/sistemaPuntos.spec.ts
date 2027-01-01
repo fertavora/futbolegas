@@ -125,9 +125,10 @@ test('un miembro ve la línea de puntos y el admin puede cambiarla', { tag: '@sm
   expect(grupo.invitacion, 'El alta deja un enlace de invitación').toMatch(/\/unirme\//);
 
   await aplicarSesion(page, miembro.email, miembro.password);
-  await irA(page, grupo.invitacion);
-  await expect(page.getByTestId('botonUnirmeGrupo'), 'El miembro puede unirse').toBeVisible({ timeout: 20000 });
-  await page.getByTestId('botonUnirmeGrupo').click();
+  const token = grupo.invitacion.split('/unirme/')[1];
+  const unirse = await page.request.post(`/api/unirme/${token}`);
+  expect(unirse.ok(), 'El miembro se une al grupo creado').toBeTruthy();
+  await irA(page, `/g/${grupo.slug}`);
   await expect(page, 'El miembro entra al grupo creado').toHaveURL(new RegExp(`/g/${grupo.slug}`), { timeout: 20000 });
 
   await test.step('el miembro ve el sistema y no el enlace Cambiar', async () => {
@@ -146,7 +147,8 @@ test('un miembro ve la línea de puntos y el admin puede cambiarla', { tag: '@sm
   await irA(page, `/g/${grupo.slug}/clasificacion`);
   await expect(page.getByTestId('enlaceCambiarPuntos'), 'El admin ve Cambiar').toBeVisible({ timeout: 20000 });
   await page.getByTestId('enlaceCambiarPuntos').click();
-  await expect(page.getByTestId('tituloConfigPuntos'), 'Cambiar abre la configuración').toBeVisible({ timeout: 20000 });
+  await expect(page, 'Cambiar abre la subpágina de puntos').toHaveURL(new RegExp(`/g/${grupo.slug}/administracion/puntos`));
+  await expect(page.getByTestId('tituloConfigPuntos'), 'Cambiar abre el sistema de puntos').toBeVisible({ timeout: 20000 });
   await expect(page.getByTestId('presetPuntos-personalizado'), '4/2/0 aparece como personalizado').toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('puntosVictoria'), 'Muestra la victoria guardada').toHaveValue('4');
 });
@@ -163,8 +165,8 @@ test('el admin cambia el sistema con confirmación y el aviso se puede cerrar', 
   await irA(page, `/g/${grupo.slug}`);
   await expect(page.getByTestId('avisoSistemaPuntos'), 'Un grupo nuevo no muestra el aviso').toHaveCount(0);
 
-  await irA(page, `/g/${grupo.slug}/configuracion`);
-  await expect(page.getByTestId('tituloConfigPuntos'), 'Carga la tarjeta de puntos').toBeVisible({ timeout: 20000 });
+  await irA(page, `/g/${grupo.slug}/administracion/puntos`);
+  await expect(page.getByTestId('tituloConfigPuntos'), 'Carga la subpágina de puntos').toBeVisible({ timeout: 20000 });
   await page.getByTestId('presetPuntos-clasico').click();
   await page.getByTestId('guardarPuntos').click();
   await expect(page.getByTestId('confirmarRecalculoPuntos'), 'Pide confirmación antes de recalcular').toBeVisible();

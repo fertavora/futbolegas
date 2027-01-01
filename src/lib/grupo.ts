@@ -8,6 +8,7 @@ export const RUTAS_LEGADO_GRUPO = [
   '/reglas',
   '/jugadores',
   '/administracion',
+  '/configuracion',
   '/mi-perfil',
   '/armarEquipos',
   '/partidoDetalle',
@@ -89,7 +90,8 @@ export function destinoInicio(opciones: {
 }
 
 export function destinoLegado(pathname: string, search: string, slug: string): string {
-  const destino = hrefGrupo(slug, pathname === '/' || pathname === '/resumen' ? '/' : pathname);
+  const ruta = pathname === '/configuracion' ? '/administracion' : pathname;
+  const destino = hrefGrupo(slug, ruta === '/' || ruta === '/resumen' ? '/' : ruta);
   return search ? `${destino}?${search}` : destino;
 }
 

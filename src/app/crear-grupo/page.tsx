@@ -39,11 +39,11 @@ const PASOS = {
   },
   2: {
     subtitulo: 'Cuándo jugáis.',
-    leyenda: 'El día, la hora y el cupo de titulares se usarán al crear cada partido. Podrás cambiarlos después en la configuración del grupo.',
+    leyenda: 'El día, la hora y el cupo de titulares se usarán al crear cada partido. Podrás cambiarlos después en Administración.',
   },
   3: {
     subtitulo: '¿Cómo puntuáis?',
-    leyenda: 'Así se suma la clasificación. Elige un sistema o pon el vuestro. Podrás cambiarlo después en la configuración del grupo.',
+    leyenda: 'Así se suma la clasificación. Elige un sistema o pon el vuestro. Podrás cambiarlo después en Administración.',
   },
   4: {
     subtitulo: 'Camisetas del grupo.',
@@ -297,7 +297,7 @@ export default function CrearGrupo() {
             <div className="space-y-3" data-testid="pasoPuntosCrearGrupo">
               <SelectorSistemaPuntos valor={puntos} onChange={setPuntos} />
               <p data-testid="notaPuntosCrearGrupo" className="text-sm text-muted-foreground">
-                Podrás cambiarlo luego en la configuración del grupo.
+                Podrás cambiarlo luego en Administración.
               </p>
             </div>
           ) : null}

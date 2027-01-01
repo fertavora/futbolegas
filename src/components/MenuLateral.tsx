@@ -146,7 +146,7 @@ export default function MenuLateral() {
   const hrefObjeciones = slug ? hrefGrupo(slug, '/administracion/objeciones') : '/administracion/objeciones';
   const hrefInvitaciones = slug ? hrefGrupo(slug, '/administracion/invitaciones') : '/administracion/invitaciones';
   const hrefTemporadas = slug ? hrefGrupo(slug, '/administracion/temporadas') : '/administracion/temporadas';
-  const hrefConfiguracion = slug ? hrefGrupo(slug, '/configuracion') : '/configuracion';
+  const hrefAdministracion = slug ? hrefGrupo(slug, '/administracion') : '/administracion';
 
   return (
     <aside
@@ -178,11 +178,11 @@ export default function MenuLateral() {
             Administración
           </h2>
           <EnlaceMenu
-            href={hrefConfiguracion}
-            label="Configuración"
+            href={hrefAdministracion}
+            label="Administración"
             icon={Settings}
-            testId="linkConfiguracion"
-            activo={activoEn(pathname, hrefConfiguracion)}
+            testId="linkAdministracion"
+            activo={rutaSinGrupo(pathname) === '/administracion'}
           />
           <EnlaceMenu
             href={hrefInvitaciones}

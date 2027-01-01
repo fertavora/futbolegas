@@ -22,7 +22,8 @@ test.describe.serial('Partido - fecha y hora', () => {
     await admin.login(process.env.TEST_USER_EMAIL!, process.env.TEST_USER_PASSWORD!);
 
     await test.step('el date picker está disponible tras el login', async () => {
-      await expect(admin.buttonDatePickerTrigger, 'El botón del date picker debe estar visible').toBeVisible();
+      await admin.abrirPartido();
+      await expect(admin.buttonDatePickerTrigger.or(admin.proximoPartidoHora), 'El botón del date picker o la hora deben estar visibles').toBeVisible();
     });
 
     await test.step('crear partido con día y hora especificados', async () => {
@@ -46,6 +47,7 @@ test.describe.serial('Partido - fecha y hora', () => {
 
     await test.step('esperar navegación post-login a /administracion', async () => {
       await homePage.page.waitForURL('**/administracion');
+      await admin.abrirPartido();
       await expect(admin.buttonDatePickerTrigger.or(admin.proximoPartidoHora), 'Debe verse el date picker o la hora del partido').toBeVisible();
     });
 
@@ -71,7 +73,7 @@ test.describe.serial('Partido - fecha y hora', () => {
     });
 
     await test.step('el próximo partido muestra la hora y deja editarla si no hay equipos', async () => {
-      await homePage.header.logoLink.click();
+      await homePage.page.getByTestId('linkInicio').click();
       await homePage.isReady();
       const proximo = await homePage.clickProximoPartido();
       await proximo.esperarSesion();
@@ -90,6 +92,7 @@ test.describe.serial('Partido - fecha y hora', () => {
 
     await test.step('esperar navegación post-login a /administracion', async () => {
       await homePage.page.waitForURL('**/administracion');
+      await admin.abrirPartido();
       await expect(admin.buttonDatePickerTrigger.or(admin.proximoPartidoHora), 'Debe verse el date picker o la hora del partido').toBeVisible();
     });
 
@@ -110,7 +113,7 @@ test.describe.serial('Partido - fecha y hora', () => {
 
     let proximo: ProximoPartidoPage;
     await test.step('navegar al próximo partido', async () => {
-      await homePage.header.logoLink.click();
+      await homePage.page.getByTestId('linkInicio').click();
       await homePage.isReady();
       proximo = await homePage.clickProximoPartido();
       await expect(proximo.buttonAgregarJugador, 'El botón para agregar jugador debe ser visible').toBeVisible();

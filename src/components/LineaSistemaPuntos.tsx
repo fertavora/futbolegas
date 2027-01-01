@@ -51,7 +51,7 @@ export default function LineaSistemaPuntos({
   const ejemplo = sistema ? ejemploSistemaPuntos(sistema) : null;
   const admin = Boolean(grupoCtx?.adminGrupo);
   const destino = slug ?? grupoCtx?.grupo?.slug;
-  const hrefConfig = destino ? hrefGrupo(destino, '/configuracion') : '/configuracion';
+  const hrefConfig = destino ? hrefGrupo(destino, '/administracion/puntos') : '/administracion/puntos';
 
   return (
     <div

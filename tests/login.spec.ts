@@ -54,7 +54,7 @@ test.describe('smoke de administración', () => {
     });
 
     await test.step('la pestaña Plantilla muestra el alta y al menos un jugador', async () => {
-      await administracion.tabPlantilla.click();
+      await administracion.abrirPlantilla();
       await expect(administracion.inputNuevoJugadorNombre, 'El alta de la plantilla está visible').toBeVisible();
       await expect(administracion.inputBuscarJugador, 'La búsqueda de la plantilla está visible').toBeVisible();
       await expect(administracion.nombresJugador.first(), 'Hay al menos un jugador en la plantilla').toBeVisible();
@@ -76,7 +76,7 @@ test('Login válido', async ({ homePage }) => {
   await administracion.login(process.env.TEST_USER_EMAIL!, process.env.TEST_USER_PASSWORD!);
 
   await test.step('el formulario de alta está en la pestaña Plantilla', async () => {
-    await administracion.tabPlantilla.click();
+    await administracion.abrirPlantilla();
     await expect(administracion.inputNuevoJugadorNombre, 'El campo nombre de jugador debe ser visible').toBeVisible();
     await expect(administracion.inputNuevoJugadorDorsal, 'El campo dorsal de jugador debe ser visible').toBeVisible();
     await expect(homePage.page.getByTestId('nuevoJugadorTelefono'), 'El alta no pide teléfono').toHaveCount(0);

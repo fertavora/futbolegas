@@ -140,6 +140,13 @@ export async function updateSession(request: NextRequest) {
     supabaseResponse.cookies.set(COOKIE_GRUPO_ACTIVO, slugRuta, { path: '/', sameSite: 'lax' })
   }
 
+  if (slugRuta && restoDeGrupo(pathname) === '/configuracion') {
+    const url = request.nextUrl.clone()
+    url.pathname = `/g/${slugRuta}/administracion`
+    url.search = ''
+    return NextResponse.redirect(url)
+  }
+
   if (user && esRutaLegadoGrupo(pathname) && pathname !== '/') {
     const grupos = await supabase.from('grupos').select('slug, archivado_at').is('archivado_at', null).order('nombre')
     const cookieSlug = request.cookies.get(COOKIE_GRUPO_ACTIVO)?.value ?? null

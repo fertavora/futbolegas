@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import TemporadasAdmin from '@/components/TemporadasAdmin';
+import VolverAdministracion from '@/components/VolverAdministracion';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSesionCuenta } from '@/components/SesionCuenta';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
@@ -28,6 +29,7 @@ export default function Temporadas() {
       aria-label="Temporadas"
       className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 overflow-y-auto p-4 lg:p-6"
     >
+      {puedeEditar ? <VolverAdministracion /> : null}
       {listoParaVer ? <TemporadasAdmin puedeEditar={puedeEditar} /> : <Skeleton className="h-40 w-full" />}
     </main>
   );
