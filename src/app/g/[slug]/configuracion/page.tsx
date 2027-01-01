@@ -162,20 +162,24 @@ export default function ConfiguracionGrupo() {
       return;
     }
     setGuardandoPuntos(true);
-    const response = await fetch('/api/grupos/configuracion', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ seccion: 'puntos', ...parsed.value, confirmar: true }),
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      setError(typeof payload.error === 'string' ? payload.error : 'No se pudo guardar');
+    try {
+      const response = await fetch('/api/grupos/configuracion', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seccion: 'puntos', ...parsed.value, confirmar: true }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(typeof payload.error === 'string' ? payload.error : 'No se pudo guardar');
+        return;
+      }
+      setPuntosGuardados(parsed.value);
+      setConfirmarPuntos(false);
+    } catch {
+      setError('No se pudo guardar');
+    } finally {
       setGuardandoPuntos(false);
-      return;
     }
-    setPuntosGuardados(parsed.value);
-    setConfirmarPuntos(false);
-    setGuardandoPuntos(false);
   };
 
   const guardarCamiseta = async (camiseta: CamisetaGrupo) => {
