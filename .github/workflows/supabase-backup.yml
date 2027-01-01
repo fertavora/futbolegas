@@ -1,3 +1,8 @@
+# Scheduled or manual dump of the production database.
+# The dump is copied to the VPS with the same helpers as release.yml.
+# It is never uploaded to GitHub artifacts, cache, releases, or git.
+# The repo is public: this job stays on ubuntu-latest.
+# Secrets come from the production environment.
 name: Supabase Backup
 
 on:
@@ -7,7 +12,6 @@ on:
 
 permissions:
   contents: read
-  actions: write
 
 # No cancela un backup a medias. Grupo aparte para no echar de la cola
 # un deploy de QA que esté esperando.
@@ -15,45 +19,71 @@ concurrency:
   group: futbolegas-vps-backup
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   backup:
-    # Schedule or a manual run from main/develop. Never a pull_request:
-    # that event would hand production database secrets to PR code.
+    # Schedule runs on the default branch (main). A manual run is main only.
+    # Never a pull_request, and never develop: this job receives the
+    # production environment secrets.
     if: >-
       github.event_name != 'pull_request' &&
-      (github.event_name == 'schedule' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+      (github.event_name == 'schedule' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: production
+    env:
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_DB_HOST: ${{ secrets.SUPABASE_DB_HOST }}
+      SUPABASE_DB_USER: ${{ secrets.SUPABASE_DB_USER }}
+      SUPABASE_DB_PORT: ${{ secrets.SUPABASE_DB_PORT }}
+      SUPABASE_DB_NAME: ${{ secrets.SUPABASE_DB_NAME }}
+      HOBBY_SSH_HOST: ${{ secrets.HOBBY_SSH_HOST }}
+      HOBBY_SSH_USER: ${{ secrets.HOBBY_SSH_USER }}
+      HOBBY_SSH_KEY: ${{ secrets.HOBBY_SSH_KEY }}
+      HOBBY_SSH_KNOWN_HOSTS: ${{ secrets.HOBBY_SSH_KNOWN_HOSTS }}
     steps:
-      - name: Dump Supabase database
-        env:
-          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-          SUPABASE_DB_HOST: ${{ secrets.SUPABASE_DB_HOST }}
-          SUPABASE_DB_USER: ${{ secrets.SUPABASE_DB_USER }}
-          SUPABASE_DB_PORT: ${{ secrets.SUPABASE_DB_PORT }}
-          SUPABASE_DB_NAME: ${{ secrets.SUPABASE_DB_NAME }}
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Back up production database
         run: |
           set -euo pipefail
-          missing=0
-          for name in SUPABASE_DB_HOST SUPABASE_DB_USER SUPABASE_DB_PORT SUPABASE_DB_NAME PGPASSWORD; do
-            if [ -z "${!name}" ]; then
-              echo "Missing secret: ${name}"
-              missing=1
-            fi
-          done
-          if [ "$missing" -ne 0 ]; then
+          # shellcheck source=.github/scripts/prod-migration-lib.sh
+          source .github/scripts/prod-migration-lib.sh
+          # shellcheck source=.github/scripts/prod-pre-migration-backup.sh
+          source .github/scripts/prod-pre-migration-backup.sh
+          require_main
+          require_pg_dump_target
+          umask 077
+          if ! [[ "${GITHUB_RUN_ID}" =~ ^[0-9]+$ ]]; then
+            echo "GITHUB_RUN_ID is not numeric. The production backup was not stored." >&2
             exit 1
           fi
+          backup_dir="$(prod_backup_prepare)"
+          partial="${backup_dir}/.prod-pre-migration-${GITHUB_RUN_ID}.partial"
+          rm -f -- "$partial"
+          dump_log="$(mktemp)"
           docker pull postgres:17
+          pg_dump_bin=/usr/lib/postgresql/17/bin/pg_dump
+          echo "pg_dump via the session pooler, postgres:17 image, format=custom."
+          echo "Host, user, and the dump file are not printed."
+          export PGPASSWORD="$SUPABASE_DB_PASSWORD"
+          set +e
           docker run --rm --network host \
-            --entrypoint /usr/lib/postgresql/17/bin/pg_dump \
+            --entrypoint "$pg_dump_bin" \
             --user "$(id -u):$(id -g)" \
             -e PGPASSWORD \
             -e PGSSLMODE=require \
             -e PGCONNECT_TIMEOUT=30 \
             -e PGAPPNAME=futbolegas-supabase-backup \
             -e HOME=/tmp \
-            -v "$PWD:/backup" \
+            -v "${backup_dir}:/backup" \
             -w /backup \
             postgres:17 \
               --host="$SUPABASE_DB_HOST" \
@@ -62,16 +92,23 @@ jobs:
               --dbname="$SUPABASE_DB_NAME" \
               --format=custom \
               --no-password \
-              --file=supabase-backup.dump
-          if [ ! -s supabase-backup.dump ]; then
-            echo "pg_dump wrote an empty file." >&2
+              --file=".prod-pre-migration-${GITHUB_RUN_ID}.partial" \
+              2>"$dump_log"
+          status=$?
+          set -e
+          show_log "$dump_log" --hide-endpoint
+          if [ "$status" -ne 0 ]; then
+            rm -f -- "$partial"
+            echo "pg_dump failed (exit ${status}). The production backup was not stored." >&2
+            exit "$status"
+          fi
+          if ! prod_backup_commit "$partial"; then
+            rm -f -- "$partial"
             exit 1
           fi
-          echo "Backup size: $(wc -c < supabase-backup.dump | tr -d ' ') bytes. Contents were not logged."
-
-      - name: Upload backup as artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: supabase-backup
-          path: supabase-backup.dump
-          retention-days: 30
+          final_dump="$(find "$backup_dir" -maxdepth 1 -type f -name "prod-pre-migration-*-${GITHUB_RUN_ID}.dump" | head -n 1)"
+          if ! prod_backup_ship_to_vps "$final_dump"; then
+            echo "The production backup was not stored on the VPS." >&2
+            exit 1
+          fi
+          rm -f -- "$final_dump"
