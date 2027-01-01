@@ -105,7 +105,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   await programarPush(partido.ctx.supabase, (cliente) =>
-    enviarPushComentariosPartido(cliente, partido.partidoId, partido.ctx.grupo.slug),
+    enviarPushComentariosPartido(cliente, partido.partidoId, partido.ctx.user.id, partido.ctx.grupo.slug),
   );
 
   return NextResponse.json({ data: insertado.data }, { status: 201 });

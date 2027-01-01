@@ -9,7 +9,7 @@ function credencialesAnon() {
 
 const funcionesRevocadas: { nombre: string; cuerpo: Record<string, unknown> }[] = [
   { nombre: 'listar_push_suscripciones', cuerpo: {} },
-  { nombre: 'listar_push_suscripciones_baja', cuerpo: { p_partido_id: 1 } },
+  { nombre: 'listar_push_suscripciones_baja', cuerpo: { p_partido_id: 1, p_user_id: '00000000-0000-0000-0000-000000000001' } },
   { nombre: 'borrar_push_endpoints', cuerpo: { p_endpoints: [] } },
   { nombre: 'superadmin_listar_grupos', cuerpo: {} },
   { nombre: 'superadmin_listar_usuarios', cuerpo: {} },
@@ -31,7 +31,7 @@ const funcionesRevocadas: { nombre: string; cuerpo: Record<string, unknown> }[] 
   { nombre: 'es_admin_grupo', cuerpo: { p_grupo_id: 1 } },
   { nombre: 'es_miembro_grupo', cuerpo: { p_grupo_id: 1 } },
   { nombre: 'partido_esta_jugado', cuerpo: { p_partido_id: 1 } },
-  { nombre: 'tomar_avisos_comentarios_partido', cuerpo: { p_partido_id: 1 } },
+  { nombre: 'tomar_avisos_comentarios_partido', cuerpo: { p_partido_id: 1, p_autor_id: '00000000-0000-0000-0000-000000000001' } },
   { nombre: 'borrar_push_endpoints_comentarios', cuerpo: { p_partido_id: 1, p_endpoints: [] } },
   {
     nombre: 'crear_grupo_completo',
@@ -103,6 +103,68 @@ test('anon sigue pudiendo leer la vista de unirse y el límite de la encuesta', 
     expect(respuesta.ok(), 'La encuesta anónima sigue consultando el límite').toBeTruthy();
     expect(cuerpo, 'Una IP nueva no está bloqueada').toBe(false);
   });
+});
+
+test('un JWT authenticated no ejecuta las RPC de push ni lee suscripciones ajenas', async ({ request }) => {
+  const { url, key } = credencialesAnon();
+  test.skip(!url || !key, 'Faltan NEXT_PUBLIC_SUPABASE_URL o NEXT_PUBLIC_SUPABASE_ANON_KEY');
+  const email = process.env.TEST_PLAYER_EMAIL || 'jugador1@futbolegas.com';
+  const password = process.env.TEST_PLAYER_PASSWORD || 'password123';
+  const adminEmail = process.env.TEST_USER_EMAIL || 'admin@futbolegas.com';
+  const adminPassword = process.env.TEST_USER_PASSWORD || 'password123';
+
+  async function tokenDe(correo: string, clave: string) {
+    const sesion = await request.post(`${url}/auth/v1/token?grant_type=password`, {
+      headers: { apikey: key, 'Content-Type': 'application/json' },
+      data: { email: correo, password: clave },
+    });
+    expect(sesion.ok(), `La cuenta ${correo} inicia sesión`).toBeTruthy();
+    const cuerpo = await sesion.json() as { access_token?: string };
+    expect(cuerpo.access_token, 'La sesión trae access_token').toBeTruthy();
+    return cuerpo.access_token!;
+  }
+
+  const jugador = await tokenDe(email, password);
+  const admin = await tokenDe(adminEmail, adminPassword);
+  const rpcs: { nombre: string; cuerpo: Record<string, unknown> }[] = [
+    { nombre: 'listar_push_suscripciones', cuerpo: {} },
+    { nombre: 'listar_push_suscripciones_baja', cuerpo: { p_partido_id: 1, p_user_id: '00000000-0000-0000-0000-000000000001' } },
+    { nombre: 'borrar_push_endpoints', cuerpo: { p_endpoints: [] } },
+    { nombre: 'tomar_avisos_comentarios_partido', cuerpo: { p_partido_id: 1, p_autor_id: '00000000-0000-0000-0000-000000000001' } },
+  ];
+
+  for (const [quien, token] of [['jugador', jugador], ['admin', admin]] as const) {
+    const cabeceras = {
+      apikey: key,
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    };
+    for (const rpc of rpcs) {
+      await test.step(`${quien} no ejecuta ${rpc.nombre}`, async () => {
+        const respuesta = await request.post(`${url}/rest/v1/rpc/${rpc.nombre}`, {
+          headers: cabeceras,
+          data: rpc.cuerpo,
+        });
+        const cuerpo = await respuesta.json() as { code?: string };
+        expect(respuesta.status(), `${rpc.nombre} rechaza al JWT ${quien}`).toBeGreaterThanOrEqual(400);
+        expect(cuerpo.code, `${rpc.nombre} responde permiso denegado`).toBe('42501');
+      });
+    }
+
+    await test.step(`${quien} no lee suscripciones de otra cuenta`, async () => {
+      const lectura = await request.get(`${url}/rest/v1/push_subscriptions?select=endpoint,p256dh,auth,user_id`, {
+        headers: cabeceras,
+      });
+      expect(lectura.ok(), 'La lectura de suscripciones propias responde').toBeTruthy();
+      const filas = await lectura.json() as { user_id?: string }[];
+      const sesion = await request.get(`${url}/auth/v1/user`, { headers: cabeceras });
+      const usuario = await sesion.json() as { id?: string };
+      expect(
+        filas.every((fila) => fila.user_id === usuario.id),
+        'Solo salen las suscripciones de la propia cuenta',
+      ).toBeTruthy();
+    });
+  }
 });
 
 test('una cuenta sin ficha no lee el nivel de otra ficha', async ({ request }) => {

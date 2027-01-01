@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/authSession';
 import { parseEstadoInscripcion, type EstadoInscripcion } from '@/lib/inscripcionPartido';
 import { enviarPushDeEvento, programarPush } from '@/lib/pushEnvio';
+import { clienteServiceRole } from '@/lib/supabaseServiceRole';
 import { fechaTexto, filasPush, mensajeBaja, suscripcionesDestino } from '@/lib/pushMensajes';
 import { respuestaErrorSupabase } from '@/lib/supabaseApiError';
 
@@ -76,10 +77,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
   let destinatarios = 0;
   if (notificar && jugadorId !== null) {
+    const servicio = clienteServiceRole();
     const [jugador, partido, subs] = await Promise.all([
       session.supabase.from('jugadores').select('nombre').eq('id', jugadorId).maybeSingle(),
       session.supabase.from('partidos').select('fecha').eq('id', partidoNumero).maybeSingle(),
-      session.supabase.rpc('listar_push_suscripciones_baja', { p_partido_id: partidoNumero }),
+      servicio
+        ? servicio.rpc('listar_push_suscripciones_baja', {
+          p_partido_id: partidoNumero,
+          p_user_id: session.user.id,
+        })
+        : Promise.resolve({ data: [], error: null }),
     ]);
     const nombre = typeof jugador.data?.nombre === 'string' ? jugador.data.nombre : '';
     const fecha = fechaTexto(partido.data?.fecha);
@@ -94,6 +101,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         { tipo: 'baja', apuntados: [], jugadorBajaId: jugadorId, userIdBaja: session.user.id },
         partidoNumero,
         'baja',
+        null,
+        session.user.id,
       ));
     }
   }

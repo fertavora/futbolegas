@@ -242,7 +242,8 @@ supabase migration repair --status applied --yes --remote="$SUPABASE_PROJECT_REF
   20270101170000 \
   20270101180000 \
   20270101225000 \
-  20270101233000
+  20270101233000 \
+  20270101234500
 ```
 
 <!-- /repair-set:all -->
@@ -302,7 +303,8 @@ supabase migration repair --status applied --yes --remote="$SUPABASE_PROJECT_REF
   20270101170000 \
   20270101180000 \
   20270101225000 \
-  20270101233000
+  20270101233000 \
+  20270101234500
 ```
 
 <!-- /repair-set:without-objeciones -->
