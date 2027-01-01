@@ -25,11 +25,12 @@ defaults:
 
 jobs:
   backup:
-    # Schedule or a manual run from main/develop. Never a pull_request:
-    # that event would hand production database secrets to PR code.
+    # Schedule runs on the default branch (main). A manual run is main only.
+    # Never a pull_request, and never develop: this job receives the
+    # production environment secrets.
     if: >-
       github.event_name != 'pull_request' &&
-      (github.event_name == 'schedule' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+      (github.event_name == 'schedule' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
@@ -57,6 +58,7 @@ jobs:
           source .github/scripts/prod-migration-lib.sh
           # shellcheck source=.github/scripts/prod-pre-migration-backup.sh
           source .github/scripts/prod-pre-migration-backup.sh
+          require_main
           require_pg_dump_target
           umask 077
           if ! [[ "${GITHUB_RUN_ID}" =~ ^[0-9]+$ ]]; then

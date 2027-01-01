@@ -253,6 +253,15 @@ fi
 if ! grep -Eq '^[[:space:]]*environment: production$' "$backup_workflow"; then
   fail "scheduled supabase backup must use the production GitHub environment"
 fi
+if grep -q 'refs/heads/develop' "$backup_workflow"; then
+  fail "scheduled supabase backup still allows develop"
+fi
+if ! grep -q 'require_main' "$backup_workflow"; then
+  fail "scheduled supabase backup does not require main"
+fi
+if ! grep -q "github.ref == 'refs/heads/main'" "$backup_workflow"; then
+  fail "scheduled supabase backup is not limited to main"
+fi
 if ! grep -q 'prod-pre-migration-backup.sh' "$backup_workflow"; then
   fail "scheduled supabase backup does not source the backup script"
 fi

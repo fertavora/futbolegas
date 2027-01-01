@@ -26,7 +26,7 @@ El relanzamiento manual recorre los mismos pasos. Si no hay migraciones pendient
 
 Los jobs de release usan el environment de GitHub `production`. QA usa `qa`.
 
-El backup de `supabase-backup.yml` (cron el día 1 y el 15, o `workflow_dispatch`) usa el mismo `pg_dump`, el mismo directorio `~/backups/futbolegas-prod/` y la misma retención de 10 ficheros. Tampoco se sube a GitHub. El dump de esta sección es el previo a un `db push` de producción. Los dos viven solo en el disco del VPS.
+El backup de `supabase-backup.yml` (cron el día 1 y el 15, o `workflow_dispatch` sobre `main`) usa el mismo `pg_dump`, el mismo directorio `~/backups/futbolegas-prod/` y la misma retención de 10 ficheros. Tampoco se sube a GitHub. Si la rama elegida no es `main`, el job no corre. El dump de esta sección es el previo a un `db push` de producción. Los dos viven solo en el disco del VPS.
 
 ## Qué no hace
 
@@ -76,7 +76,7 @@ QA y demo no exponen Postgres a internet. El job abre `ssh -L` hacia `127.0.0.1:
 
 ## Backup en el disco del VPS
 
-El `pg_dump` de antes de migrar y el de `supabase-backup.yml` no se suben a Actions. Cada job corre en un runner de GitHub (`runs-on: ubuntu-latest`), escribe el custom dump en el runner y lo copia por SCP al VPS. El paso comprueba el fichero local y la copia remota. En el release, si falta un secret SSH, falla la copia o el tamaño remoto no coincide, el job falla y no migra. El backup programado usa el environment `production`, igual que el release.
+El `pg_dump` de antes de migrar y el de `supabase-backup.yml` no se suben a Actions. Cada job corre en un runner de GitHub (`runs-on: ubuntu-latest`), escribe el custom dump en el runner y lo copia por SCP al VPS. El paso comprueba el fichero local y la copia remota. En el release, si falta un secret SSH, falla la copia o el tamaño remoto no coincide, el job falla y no migra. El backup programado usa el environment `production`, igual que el release, y solo corre desde `main`.
 
 - Directorio durable: `~/backups/futbolegas-prod/` del usuario SSH del VPS (`HOBBY_SSH_USER`).
 - Nombre: `prod-pre-migration-<YYYYMMDD>T<HHMMSS>Z-<run_id>.dump`. La fecha es UTC. `<run_id>` es el id de la corrida de Actions.
