@@ -141,7 +141,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (user && esRutaLegadoGrupo(pathname) && pathname !== '/') {
-    const grupos = await supabase.from('grupos').select('slug').order('nombre')
+    const grupos = await supabase.from('grupos').select('slug, archivado_at').is('archivado_at', null).order('nombre')
     const cookieSlug = request.cookies.get(COOKIE_GRUPO_ACTIVO)?.value ?? null
     const slugs = (grupos.data ?? []).map((fila) => String(fila.slug)).filter(slugGrupoValido)
     const destino = destinoInicio({

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Info } from 'lucide-react';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
 import { Button } from '@/components/ui/button';
@@ -24,17 +24,30 @@ import {
 export default function LineaSistemaPuntos({
   sistema,
   slug,
+  mostrarLinea = true,
 }: {
   sistema: SistemaPuntos;
   slug?: string | null;
+  mostrarLinea?: boolean;
 }) {
   const grupoCtx = useGrupoOpcional();
   const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
   const [abierto, setAbierto] = useState(false);
 
   useEffect(() => {
     if (searchParams.get('como-se-puntua') === '1') setAbierto(true);
   }, [searchParams]);
+
+  const cambiarAbierto = (siguiente: boolean) => {
+    setAbierto(siguiente);
+    if (siguiente || searchParams.get('como-se-puntua') !== '1') return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('como-se-puntua');
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
   const ejemplo = ejemploSistemaPuntos(sistema);
   const admin = Boolean(grupoCtx?.adminGrupo);
   const destino = slug ?? grupoCtx?.grupo?.slug;
@@ -45,26 +58,30 @@ export default function LineaSistemaPuntos({
       data-testid="lineaSistemaPuntos"
       className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-muted-foreground lg:justify-start"
     >
-      <p data-testid="textoSistemaPuntos">{textoSistemaPuntos(sistema)}</p>
-      <button
-        type="button"
-        data-testid="botonComoSePuntua"
-        aria-label="¿Cómo se puntúa?"
-        className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-        onClick={() => setAbierto(true)}
-      >
-        <Info className="size-3.5" aria-hidden="true" />
-      </button>
-      {admin ? (
-        <Link
-          href={hrefConfig}
-          data-testid="enlaceCambiarPuntos"
-          className="font-medium text-primary underline-offset-2 hover:underline"
-        >
-          Cambiar
-        </Link>
+      {mostrarLinea ? (
+        <>
+          <p data-testid="textoSistemaPuntos">{textoSistemaPuntos(sistema)}</p>
+          <button
+            type="button"
+            data-testid="botonComoSePuntua"
+            aria-label="¿Cómo se puntúa?"
+            className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            onClick={() => setAbierto(true)}
+          >
+            <Info className="size-3.5" aria-hidden="true" />
+          </button>
+          {admin ? (
+            <Link
+              href={hrefConfig}
+              data-testid="enlaceCambiarPuntos"
+              className="font-medium text-primary underline-offset-2 hover:underline"
+            >
+              Cambiar
+            </Link>
+          ) : null}
+        </>
       ) : null}
-      <Sheet open={abierto} onOpenChange={setAbierto}>
+      <Sheet open={abierto} onOpenChange={cambiarAbierto}>
         <SheetContent side="bottom" data-testid="hojaComoSePuntua" className="max-h-[85vh] overflow-y-auto">
           <SheetHeader>
             <SheetTitle data-testid="tituloComoSePuntua">¿Cómo se puntúa?</SheetTitle>

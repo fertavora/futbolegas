@@ -118,6 +118,8 @@ test('un jugador ve el dashboard sin el bloque de Administración', { tag: '@smo
     await expect(dashboard.linkObjeciones, 'No hay enlace a Objeciones').toHaveCount(0);
     await expect(dashboard.linkInvitaciones, 'No hay enlace a Invitaciones').toHaveCount(0);
     await expect(dashboard.linkTemporadas, 'No hay enlace a Temporadas').toHaveCount(0);
+    await expect(page.getByTestId('linkConfiguracion'), 'No hay enlace a Configuración').toHaveCount(0);
+    await expect(page.getByTestId('linkConfiguracionGrupo'), 'No hay Configuración del grupo en el selector').toHaveCount(0);
   });
 
   await test.step('el contador de pendientes no responde al jugador', async () => {

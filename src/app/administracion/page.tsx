@@ -151,6 +151,7 @@ export default function Administracion() {
   const grupoListo = Boolean(grupoCtx?.listo);
   const autorizado = puedeEditarGrupo(grupoCtx);
   const slug = grupoCtx?.grupo?.slug ?? null;
+  const hrefConfiguracion = slug ? hrefGrupo(slug, '/configuracion') : '/configuracion';
   const hrefInvitaciones = slug ? hrefGrupo(slug, '/administracion/invitaciones') : '/administracion/invitaciones';
   const hrefObjeciones = slug ? hrefGrupo(slug, '/administracion/objeciones') : '/administracion/objeciones';
   const hrefTemporadas = slug ? hrefGrupo(slug, '/administracion/temporadas') : '/administracion/temporadas';
@@ -561,7 +562,14 @@ export default function Administracion() {
         <p data-testid="emailAdministracion" className="truncate text-xs text-muted-foreground">{session?.user.email}</p>
       </header>
 
-      <nav data-testid="enlacesAdministracion" aria-label="Secciones de administración" className="grid grid-cols-3 gap-2">
+      <nav data-testid="enlacesAdministracion" aria-label="Secciones de administración" className="grid grid-cols-2 gap-2">
+        <Link
+          href={hrefConfiguracion}
+          data-testid="enlaceAdminConfiguracion"
+          className="rounded-lg border border-border bg-card px-2 py-2 text-center text-xs font-medium text-foreground"
+        >
+          Configuración
+        </Link>
         <Link
           href={hrefInvitaciones}
           data-testid="enlaceAdminInvitaciones"

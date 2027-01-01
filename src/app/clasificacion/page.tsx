@@ -92,14 +92,15 @@ export default function Clasificacion() {
   return (
     <main data-testid="pagina-clasificacion" className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 overflow-y-auto p-4 lg:max-w-4xl lg:p-6">
       { loading ? ( <SkeletonClasificacionCompleta/>)
-      : error ? (
-        <Card className="border-destructive/30">
-          <CardContent className="p-6">
-            <p className="text-center text-sm text-destructive">{error}</p>
-          </CardContent>
-        </Card>
-      ) : (
+      : (
         <>
+          {error ? (
+            <Card className="border-destructive/30">
+              <CardContent className="p-6">
+                <p className="text-center text-sm text-destructive">{error}</p>
+              </CardContent>
+            </Card>
+          ) : (
           <div data-testid="cabecera-clasificacion" className="text-center lg:flex lg:items-center lg:justify-between lg:gap-4 lg:text-left">
             <h1 data-testid="titleClasificacion" className="font-poppins text-xl font-bold text-foreground lg:text-2xl">
               <span aria-hidden>🏆</span> Clasificación
@@ -116,9 +117,13 @@ export default function Clasificacion() {
               />
             )}
           </div>
-          {sistemaPuntos && temporadaActivaId != null && selectedTemporadaId === temporadaActivaId ? (
-            <LineaSistemaPuntos sistema={sistemaPuntos} slug={grupoCtx?.grupo?.slug} />
-          ) : null}
+          )}
+          <LineaSistemaPuntos
+            sistema={sistemaPuntos ?? PUNTOS_POR_DEFECTO}
+            slug={grupoCtx?.grupo?.slug}
+            mostrarLinea={!error && Boolean(sistemaPuntos) && temporadaActivaId != null && selectedTemporadaId === temporadaActivaId}
+          />
+          {error ? null : (
           <Card className="shadow-sm">
             <CardContent className="p-2 lg:p-4">
               <Table data-testid='clasificacionTable'>
@@ -195,6 +200,7 @@ export default function Clasificacion() {
               </Table>
             </CardContent>
           </Card>
+          )}
         </>
       )}
     </main>
