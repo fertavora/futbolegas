@@ -30,6 +30,9 @@ const funcionesRevocadas: { nombre: string; cuerpo: Record<string, unknown> }[] 
   { nombre: 'comparte_grupo_con', cuerpo: { p_jugador_id: 1 } },
   { nombre: 'es_admin_grupo', cuerpo: { p_grupo_id: 1 } },
   { nombre: 'es_miembro_grupo', cuerpo: { p_grupo_id: 1 } },
+  { nombre: 'partido_esta_jugado', cuerpo: { p_partido_id: 1 } },
+  { nombre: 'tomar_avisos_comentarios_partido', cuerpo: { p_partido_id: 1 } },
+  { nombre: 'borrar_push_endpoints_comentarios', cuerpo: { p_partido_id: 1, p_endpoints: [] } },
   {
     nombre: 'crear_grupo_completo',
     cuerpo: {

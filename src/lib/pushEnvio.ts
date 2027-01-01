@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseServerUrl } from '@/lib/supabaseServerUrl';
 import { detalleSeguro, pushError, pushInfo } from '@/lib/pushLog';
 import { entregarNotificaciones, type ApiWebPush } from '@/lib/entregaPush';
+import { mensajeAvisoComentarios } from '@/lib/avisoComentarios';
 import {
   filasPush,
   mensajeNotificacionPrueba,
@@ -215,6 +216,64 @@ export async function enviarPushDeEvento(
       throw new Error('borrar');
     }
   });
+}
+
+type FilaAvisoComentario = {
+  endpoint?: unknown;
+  p256dh?: unknown;
+  auth?: unknown;
+  jugador_id?: unknown;
+  user_id?: unknown;
+  es_admin?: unknown;
+  cantidad?: unknown;
+  fecha?: unknown;
+};
+
+export async function enviarPushComentariosPartido(
+  client: ClientePush,
+  partidoId: number,
+  slugGrupo?: string | null,
+): Promise<void> {
+  const etiqueta = `evento=comentarios partido=${partidoId}`;
+  if (!Number.isInteger(partidoId)) return;
+  if (!vapidCompleta()) {
+    pushInfo(`${etiqueta} omitido: falta VAPID (${estadoVapid()})`);
+    return;
+  }
+
+  const lectura = await client.rpc('tomar_avisos_comentarios_partido', { p_partido_id: partidoId });
+  if (lectura.error) {
+    pushError(`${etiqueta} no se pudieron reclamar avisos (${detalleSeguro(lectura.error)})`);
+    return;
+  }
+
+  const filas = Array.isArray(lectura.data) ? lectura.data as FilaAvisoComentario[] : [];
+  if (filas.length === 0) {
+    pushInfo(`${etiqueta} sin destinatarios`);
+    return;
+  }
+
+  const porUsuario = new Map<string, { cantidad: number; fecha: string; subs: ReturnType<typeof filasPush> }>();
+  for (const fila of filas) {
+    const userId = typeof fila.user_id === 'string' ? fila.user_id : '';
+    const cantidad = typeof fila.cantidad === 'number' ? fila.cantidad : Number(fila.cantidad);
+    const fecha = typeof fila.fecha === 'string' ? fila.fecha : '';
+    if (!userId || !Number.isInteger(cantidad) || cantidad < 1 || !fecha) continue;
+    const actuales = porUsuario.get(userId) ?? { cantidad, fecha, subs: [] };
+    actuales.subs.push(...filasPush([fila]));
+    porUsuario.set(userId, actuales);
+  }
+
+  const slug = await slugDelAviso(client, partidoId, slugGrupo);
+  for (const grupo of porUsuario.values()) {
+    const mensaje = mensajeAvisoComentarios(grupo.cantidad, grupo.fecha, partidoId);
+    if (!mensaje || grupo.subs.length === 0) continue;
+    const mensajeGrupo = slug ? { ...mensaje, url: urlAvisoGrupo(slug, mensaje.url) } : mensaje;
+    await entregar(grupo.subs, mensajeGrupo, async () => {
+      // Un jugador no puede borrar suscripciones ajenas. Las caducadas
+      // las limpia el siguiente aviso de admin.
+    });
+  }
 }
 
 export async function enviarNotificacionDePrueba(client: SupabaseClient, userId: string): Promise<

@@ -12,6 +12,7 @@ export { AccesoJugadoresPage } from './AccesoJugadoresPage';
 export { PerfilPage } from './PerfilPage';
 export { JugadorDetallePage } from './JugadorDetallePage';
 export { PartidoDetallePage } from './PartidoDetallePage';
+export { ComentariosPartidoPage } from './ComentariosPartidoPage';
 export { InscripcionPartidoPage } from './InscripcionPartidoPage';
 export { ObjecionesPage } from './ObjecionesPage';
 export { InvitacionesPage } from './InvitacionesPage';

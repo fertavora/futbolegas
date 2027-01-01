@@ -14,6 +14,7 @@ import { tieneResultadoGuardado } from "@/lib/marcadorPartido";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import DialogGuardarResultado from "@/components/DialogGuardarResultado";
+import ComentariosPartido from "@/components/ComentariosPartido";
 import InscripcionPartido from "@/components/InscripcionPartido";
 import { useRouter } from 'next/navigation';
 import { useSesionCuenta } from '@/components/SesionCuenta';
@@ -169,6 +170,9 @@ export default function PartidoDetalle({ params }: {params: Promise<{ id: string
         </Card>
         )
         }
+      { !loading && apiResponse && jugado ? (
+        <ComentariosPartido partidoId={apiResponse.data.partido.id} />
+      ) : null}
       { isDialogGuardarResultadoOpen && (<DialogGuardarResultado partido={apiResponse!.data.partido} onClose={handleCloseDialogGuardarResultado}/>)}
     </main>
   );

@@ -46,4 +46,8 @@ export class PartidoDetallePage {
   async isReady() {
     await this.campo.waitFor();
   }
+
+  async esperarDetalle() {
+    await this.page.getByTestId('partido-detalle').waitFor();
+  }
 }
