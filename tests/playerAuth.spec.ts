@@ -164,7 +164,7 @@ test.describe.serial('Acceso jugadores', () => {
       await expect(page.getByTestId('cuentaHeader'), 'La cuenta del header está hidratada').toHaveAttribute('data-hydrated', 'true');
       await expect(page.getByTestId('menuButton'), 'No hay pestaña Más').toHaveCount(0);
       await new HeaderPage(page).abrirMenu();
-      await expect(page.getByTestId('menuReglas'), 'Reglas está en el menú').toBeVisible();
+      await expect(page.getByTestId('menuReglas'), 'Reglas ya no está en el menú').toHaveCount(0);
       await expect(page.getByTestId('menuMiPerfil'), 'El jugador ve Mi perfil').toBeVisible();
       await expect(page.getByTestId('menuCerrarSesion'), 'El cierre de sesión está en el menú del avatar').toBeVisible();
       await expect(page.getByTestId('menuAdministracion'), 'El jugador no ve Administración').toHaveCount(0);

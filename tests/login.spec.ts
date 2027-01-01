@@ -88,7 +88,7 @@ test('Login válido', async ({ homePage }) => {
   await test.step('el menú del avatar muestra Administración solo tras entrar como admin', async () => {
     await homePage.header.waitForCuenta();
     await homePage.header.abrirMenu();
-    await expect(homePage.header.menuReglas, 'Reglas está en el menú').toBeVisible();
+    await expect(homePage.header.menuReglas, 'Reglas ya no está en el menú').toHaveCount(0);
     await expect(homePage.header.menuAdministracion, 'Un admin ve Administración').toBeVisible();
     await expect(homePage.header.menuMiPerfil, 'Un admin no ve Mi perfil').toHaveCount(0);
     await expect(homePage.header.selectorTema, 'El tema está en el menú de la cuenta').toBeVisible();

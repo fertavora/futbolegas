@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Info } from 'lucide-react';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
 import { Button } from '@/components/ui/button';
@@ -28,7 +29,12 @@ export default function LineaSistemaPuntos({
   slug?: string | null;
 }) {
   const grupoCtx = useGrupoOpcional();
+  const searchParams = useSearchParams();
   const [abierto, setAbierto] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get('como-se-puntua') === '1') setAbierto(true);
+  }, [searchParams]);
   const ejemplo = ejemploSistemaPuntos(sistema);
   const admin = Boolean(grupoCtx?.adminGrupo);
   const destino = slug ?? grupoCtx?.grupo?.slug;

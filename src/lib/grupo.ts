@@ -5,6 +5,7 @@ export const RUTAS_LEGADO_GRUPO = [
   '/proximoPartido',
   '/partidos',
   '/clasificacion',
+  '/reglas',
   '/jugadores',
   '/administracion',
   '/mi-perfil',
