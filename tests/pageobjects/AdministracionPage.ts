@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { fillControlado } from "../helpers/fillControlado";
+import { SLUG_GRUPO_PRUEBA } from "../helpers/grupoPrueba";
 
 export class AdministracionPage {
   readonly page: Page;
@@ -38,8 +39,8 @@ export class AdministracionPage {
     this.buttonLogin = this.page.getByTestId('buttonLogIn');
     this.buttonTogglePassword = this.page.getByTestId('togglePasswordVisibility');
 
-    this.tabPartido = this.page.getByTestId('tabPartido');
-    this.tabPlantilla = this.page.getByTestId('tabPlantilla');
+    this.tabPartido = this.page.getByTestId('filaAdminPartido');
+    this.tabPlantilla = this.page.getByTestId('filaAdminJugadores');
     this.inputNuevoJugadorNombre = this.page.getByTestId('nuevoJugadorNombre');
     this.inputNuevoJugadorDorsal = this.page.getByTestId('nuevoJugadorDorsal');
     this.buttonGuardarNuevoJugador = this.page.getByTestId('anadirJugador');
@@ -61,6 +62,15 @@ export class AdministracionPage {
   }
 
   async goto() {
+    const base = process.env.BASE_URL || 'http://localhost:6300';
+    await this.page.context().addCookies([{
+      name: 'futbolegas_grupo',
+      value: SLUG_GRUPO_PRUEBA,
+      url: base,
+      httpOnly: false,
+      secure: base.startsWith('https://'),
+      sameSite: 'Lax',
+    }]);
     await this.page.goto('/login');
     await this.waitForInteractive();
   }
@@ -87,7 +97,34 @@ export class AdministracionPage {
     await this.buttonGuardarNuevoJugador.click();
   }
 
+  async abrirPlantilla() {
+    await this.page.waitForURL(/\/administracion/, { timeout: 30000 });
+    if (await this.inputNuevoJugadorNombre.isVisible().catch(() => false)) return;
+    if (await this.tabPlantilla.isVisible().catch(() => false)) {
+      await this.tabPlantilla.click();
+    } else {
+      const url = new URL(this.page.url());
+      const destino = url.pathname.replace(/\/administracion(?:\/.*)?$/, '/administracion/jugadores');
+      await this.page.goto(destino, { waitUntil: 'domcontentloaded' });
+    }
+    await expect(this.inputNuevoJugadorNombre, 'La subpágina de jugadores termina de cargar').toBeVisible({ timeout: 30000 });
+  }
+
+  async abrirPartido() {
+    await this.page.waitForURL(/\/administracion/, { timeout: 30000 });
+    if (await this.page.getByTestId('titleProximoPartido').isVisible().catch(() => false)) return;
+    if (await this.tabPartido.isVisible().catch(() => false)) {
+      await this.tabPartido.click();
+    } else {
+      const url = new URL(this.page.url());
+      const destino = url.pathname.replace(/\/administracion(?:\/.*)?$/, '/administracion/partido');
+      await this.page.goto(destino, { waitUntil: 'domcontentloaded' });
+    }
+    await expect(this.page.getByTestId('titleProximoPartido'), 'La subpágina de partido termina de cargar').toBeVisible({ timeout: 30000 });
+  }
+
   async crearPartido(dia: number, hora: string) {
+    await this.abrirPartido();
     await this.buttonDatePickerTrigger.click();
     // Navigate to next month if the target day has already passed this month.
     if (new Date().getDate() >= dia) {
@@ -102,6 +139,7 @@ export class AdministracionPage {
   }
 
   async cambiarHora(dia: number, hora: string) {
+    await this.abrirPartido();
     await this.buttonCambiarFecha.click();
     await this.buttonDatePickerTrigger.click();
     if (new Date().getDate() >= dia) {

@@ -10,7 +10,7 @@ test('Administración: el dorsal 0 se guarda en el alta y al editar posición o 
   await homePage.page.waitForURL('**/administracion');
 
   await test.step('el alta acepta el dorsal 0 y lo muestra en la ficha creada', async () => {
-    await admin.tabPlantilla.click();
+    await admin.abrirPlantilla();
     await admin.inputNuevoJugadorNombre.fill(nombre);
     await admin.inputNuevoJugadorDorsal.fill('0');
     await homePage.page.getByTestId('posicionPrincipalAlta-defensa').click();

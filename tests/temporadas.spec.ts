@@ -33,21 +33,21 @@ test('el admin gestiona temporadas desde Administración', async ({ page }) => {
   const temporadas = new TemporadasPage(page);
   const nombreRenombrado = `Copa ${Date.now().toString(36)}`;
 
-  await test.step('Administración y Configuración enlazan a Temporadas', async () => {
+  await test.step('Administración enlaza a Temporadas y Configuración redirige', async () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await irA(page, `/g/${slug}/administracion`);
-    await expect(page.getByTestId('enlaceAdminTemporadas'), 'Administración enlaza Temporadas').toBeVisible({ timeout: 20000 });
-    await expect(page.getByTestId('enlaceAdminConfiguracion'), 'Administración enlaza Configuración').toBeVisible();
-    await expect(page.getByTestId('enlaceAdminInvitaciones'), 'Administración enlaza Invitaciones').toBeVisible();
-    await expect(page.getByTestId('enlaceAdminObjeciones'), 'Administración enlaza Objeciones').toBeVisible();
+    await expect(page.getByTestId('filaAdminTemporadas'), 'Administración enlaza Temporadas').toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId('filaAdminInvitaciones'), 'Administración enlaza Invitaciones').toBeVisible();
+    await expect(page.getByTestId('filaAdminObjeciones'), 'Administración enlaza Objeciones').toBeVisible();
     await expect(page.getByTestId('linkTemporadas'), 'El menú lateral tiene Temporadas').toBeVisible();
+    await expect(page.getByTestId('linkAdministracion'), 'El menú lateral tiene Administración').toBeVisible();
 
     await irA(page, `/g/${slug}/configuracion`);
-    await expect(page.getByTestId('enlaceConfigTemporadas'), 'Configuración enlaza a Temporadas').toBeVisible({ timeout: 20000 });
-    await expect(page.getByTestId('abrirTemporada'), 'Configuración ya no abre temporadas').toHaveCount(0);
-    await expect(page.getByTestId('tituloConfigGestion'), 'Administradores quedan en otra tarjeta').toBeVisible();
-    await page.getByTestId('enlaceConfigTemporadas').click();
+    await expect(page, 'La ruta antigua de configuración redirige a Administración').toHaveURL(new RegExp(`/g/${slug}/administracion$`));
+    await expect(page.getByTestId('filaAdminAdmins'), 'Administradores quedan en su fila').toBeVisible({ timeout: 20000 });
+    await page.getByTestId('filaAdminTemporadas').click();
     await temporadas.isReady();
+    await expect(page.getByTestId('volverAdministracion'), 'Temporadas vuelve a Administración').toBeVisible();
   });
 
   await test.step('la temporada inicial está activa y el alta sugiere el nombre por defecto', async () => {
@@ -182,12 +182,12 @@ test('un jugador consulta Temporadas en solo lectura', async ({ page }) => {
     await page.getByTestId('botonCuenta').click();
     await expect(page.getByTestId('menuAdministracion'), 'Un no admin no ve Administración').toHaveCount(0);
     await expect(page.getByTestId('linkTemporadas'), 'Un no admin no ve Temporadas en el menú').toHaveCount(0);
-    await expect(page.getByTestId('linkConfiguracion'), 'Un no admin no ve Configuración en el menú').toHaveCount(0);
+    await expect(page.getByTestId('linkAdministracion'), 'Un no admin no ve Administración en el menú').toHaveCount(0);
   });
 
   await test.step('configuración e invitaciones siguen cerradas', async () => {
     await irA(page, `/g/${slug}/configuracion`);
-    await expect(page.getByTestId('paginaConfiguracion'), 'Configuración no se muestra').toHaveCount(0);
+    await expect(page.getByTestId('paginaAdministracion'), 'Administración no se muestra').toHaveCount(0);
     await expect(page, 'El no admin vuelve a su perfil').toHaveURL(/\/mi-perfil/);
     await irA(page, `/g/${slug}/administracion/invitaciones`);
     await expect(page.getByTestId('paginaInvitaciones'), 'Invitaciones no se muestra').toHaveCount(0);

@@ -4,7 +4,7 @@ import { borrarFila, crearPartidoDePrueba } from './helpers/partidoDePrueba';
 import { adminHeaders, adminRest } from './helpers/adminRest';
 import { aplicarSesion } from './helpers/sesionNavegador';
 import { irA } from './helpers/irA';
-import { cuentaJugadorPrincipal } from './helpers/cuentasJugador';
+import { cuentaJugadorPrincipal, cuentaJugadorSinAdmin } from './helpers/cuentasJugador';
 import { AdministracionPage, HeaderPage, PerfilPage } from './pageobjects';
 
 const cuentaJugador = cuentaJugadorPrincipal();
@@ -65,6 +65,14 @@ async function altaFicha(nombre: string): Promise<number> {
   }
   const rows = await response.json() as { id: number }[];
   if (!rows[0]) throw new Error('La ficha no devolvió id');
+  const gruposRes = await adminRest('/rest/v1/grupos?select=id&slug=eq.ex-compis-uni');
+  const grupos = await gruposRes.json() as { id: number }[];
+  const miembro = await adminRest('/rest/v1/grupo_miembros', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ grupo_id: grupos[0].id, jugador_id: rows[0].id, rol: 'jugador', activo: true }),
+  });
+  if (!miembro.ok) throw new Error(`No se pudo meter la ficha en el grupo (${miembro.status})`);
   return rows[0].id;
 }
 
@@ -113,7 +121,7 @@ async function entrarAdmin(page: Page) {
 
 async function abrirEdicion(page: Page, nombre: string) {
   const admin = new AdministracionPage(page);
-  await admin.tabPlantilla.click();
+  await admin.abrirPlantilla();
   await admin.inputBuscarJugador.fill(nombre);
   const fila = page.getByTestId('filaJugadorAdmin').filter({ hasText: nombre });
   await expect(fila, 'La búsqueda deja la ficha creada en el listado').toHaveCount(1);
@@ -202,12 +210,12 @@ test.describe.serial('jugador administrador', () => {
         body: JSON.stringify({ es_admin: true }),
       });
       expect(directo.ok, 'Un UPDATE directo de es_admin no está permitido').toBeFalsy();
-      await admin.tabPartido.click();
+      await admin.abrirPartido();
     });
   });
 
   test('un jugador normal recibe 403 al cambiar permisos', async ({ page }) => {
-    await aplicarSesion(page, cuentaJugador.email, cuentaJugador.password);
+    await aplicarSesion(page, cuentaJugadorSinAdmin().email, cuentaJugadorSinAdmin().password);
     const respuesta = await page.request.patch(`/api/admin/jugadores/${fichas.otroId}/admin`, {
       data: { es_admin: true },
     });

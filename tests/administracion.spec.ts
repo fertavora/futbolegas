@@ -39,8 +39,9 @@ test('Administración: pestañas, alta y edición de jugador', async ({ homePage
 
   await test.step('la pestaña Partido muestra el estado vacío o el partido ya programado', async () => {
     await expect(homePage.page.getByTestId('emailAdministracion'), 'El email del admin está en una línea secundaria').toBeVisible();
+    await admin.abrirPartido();
     const sinPartido = homePage.page.getByTestId('estadoSinPartido');
-    await expect(homePage.page.getByTestId('titleProximoPartido'), 'La pestaña Partido termina de cargar').toBeVisible({ timeout: 30000 });
+    await expect(homePage.page.getByTestId('titleProximoPartido'), 'La subpágina Partido termina de cargar').toBeVisible({ timeout: 30000 });
     await expect(sinPartido.or(admin.proximoPartidoFecha), 'El estado del próximo partido termina de cargar').toBeVisible({ timeout: 30000 });
     if (await sinPartido.isVisible()) {
       await expect(homePage.page.getByTestId('hintFechaPartido'), 'Hay una pista para elegir fecha').toBeVisible();
@@ -53,7 +54,7 @@ test('Administración: pestañas, alta y edición de jugador', async ({ homePage
   });
 
   await test.step('el alta no pide teléfono y crea la ficha', async () => {
-    await admin.tabPlantilla.click();
+    await admin.abrirPlantilla();
     await expect(homePage.page.getByTestId('nuevoJugadorTelefono'), 'No hay campo de teléfono').toHaveCount(0);
     await admin.inputNuevoJugadorNombre.fill(nombreAlta);
     await admin.inputNuevoJugadorDorsal.fill('1');
@@ -142,7 +143,7 @@ test('Administración: la plantilla se ordena alfabéticamente por nombre', asyn
     await homePage.gotoAdministracion();
     await admin.login(process.env.TEST_USER_EMAIL!, process.env.TEST_USER_PASSWORD!);
     await homePage.page.waitForURL('**/administracion');
-    await admin.tabPlantilla.click();
+    await admin.abrirPlantilla();
 
     await test.step('al abrir Plantilla los jugadores van de la A a la Z, no por dorsal', async () => {
       await expect(admin.nombresJugador.first(), 'La plantilla termina de cargar').toBeVisible({ timeout: 30000 });

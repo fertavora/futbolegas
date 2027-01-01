@@ -53,7 +53,7 @@ test.describe('Armar Equipos', () => {
     // Espera a que /administracion termine de asentarse: si se navega inmediatamente
     // después de waitForURL, la transición client-side aún en curso puede cancelar
     // la siguiente navegación (page.goto a /armarEquipos).
-    await expect(admin.buttonDatePickerTrigger.or(admin.proximoPartidoHora), 'El panel de administración debe terminar de cargar').toBeVisible();
+    await expect(homePage.page.getByTestId('tituloAdministracion'), 'El panel de administración debe terminar de cargar').toBeVisible();
 
     // 9 convocados: alcanza para llenar un equipo (8) y dejar 1 sin asignar.
     const { partidoId, jugadores } = await crearPartidoConConvocados(homePage.page, 9);
@@ -148,7 +148,7 @@ test.describe('Armar Equipos', () => {
     // Espera a que /administracion termine de asentarse: si se navega inmediatamente
     // después de waitForURL, la transición client-side aún en curso puede cancelar
     // la siguiente navegación (page.goto a /armarEquipos).
-    await expect(admin.buttonDatePickerTrigger.or(admin.proximoPartidoHora), 'El panel de administración debe terminar de cargar').toBeVisible();
+    await expect(homePage.page.getByTestId('tituloAdministracion'), 'El panel de administración debe terminar de cargar').toBeVisible();
 
     const { partidoId, jugadores } = await crearPartidoConConvocados(homePage.page, 2);
     const [primero, segundo] = await ladosDelPartido(homePage.page, partidoId);
@@ -233,7 +233,7 @@ test.describe('Armar equipos automáticamente', () => {
     const admin: AdministracionPage = await homePage.gotoAdministracion();
     await admin.login(process.env.TEST_USER_EMAIL!, process.env.TEST_USER_PASSWORD!);
     await homePage.page.waitForURL('**/administracion');
-    await expect(admin.buttonDatePickerTrigger.or(admin.proximoPartidoHora), 'El panel de administración debe terminar de cargar').toBeVisible();
+    await expect(homePage.page.getByTestId('tituloAdministracion'), 'El panel de administración debe terminar de cargar').toBeVisible();
 
     const { partidoId } = await crearPartidoConConvocados(homePage.page, 14);
     const lados = await ladosDelPartido(homePage.page, partidoId);

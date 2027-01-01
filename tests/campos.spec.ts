@@ -115,8 +115,8 @@ test('el admin crea un campo, lo asigna a un partido y abre el mapa', { tag: '@s
 
   try {
     await test.step('configuración crea el campo y lo deja como habitual', async () => {
-      await irA(page, `/g/${SLUG}/configuracion`);
-      await expect(page.getByTestId('paginaConfiguracion'), 'La configuración carga').toBeVisible();
+      await irA(page, `/g/${SLUG}/administracion/campo`);
+      await expect(page.getByTestId('paginaAdminCampo'), 'La subpágina de campo carga').toBeVisible();
       await expect(page.getByTestId('configNuevoCampo-direccion'), 'El formulario ya no pide dirección').toHaveCount(0);
       await expect(page.getByTestId('configNuevoCampo-maps-ayuda'), 'La ayuda del enlace está visible').toHaveText('Pega el enlace de Google Maps (botón Compartir)');
       await page.getByTestId('configNuevoCampo-maps-como').click();
@@ -223,8 +223,8 @@ test('un enlace de Maps sin ubicación no se guarda y la ficha pide añadirla', 
 
   try {
     await test.step('el formulario avisa si el enlace no es de Maps', async () => {
-      await irA(page, `/g/${SLUG}/configuracion`);
-      await expect(page.getByTestId('paginaConfiguracion'), 'La configuración carga').toBeVisible();
+      await irA(page, `/g/${SLUG}/administracion/campo`);
+      await expect(page.getByTestId('paginaAdminCampo'), 'La subpágina de campo carga').toBeVisible();
       await page.getByTestId('configNuevoCampo-nombre').fill(nombreCampo);
       await page.getByTestId('configNuevoCampo-maps').fill('https://example.com/no-es-maps');
       await expect(page.getByTestId('configNuevoCampo-ubicacion-error'), 'Un host ajeno muestra el aviso de ubicación').toBeVisible();

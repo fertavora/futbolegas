@@ -352,7 +352,7 @@ test('el admin genera un enlace genérico y otro de una ficha sin cuenta', async
     await admin.goto();
     await admin.login(process.env.TEST_USER_EMAIL!, process.env.TEST_USER_PASSWORD!);
     await page.waitForURL('**/administracion', { waitUntil: 'domcontentloaded' });
-    await admin.tabPlantilla.click();
+    await admin.abrirPlantilla();
   });
 
   await test.step('plantilla muestra el enlace del grupo y no el genérico antiguo', async () => {
@@ -372,7 +372,7 @@ test('el admin genera un enlace genérico y otro de una ficha sin cuenta', async
       });
     }
     await page.reload();
-    await admin.tabPlantilla.click();
+    await admin.abrirPlantilla();
     const fila = page.getByTestId('filaJugadorAdmin').filter({ hasText: fichaSinCuenta.nombre }).first();
     await fila.getByTestId('generarInvitacionJugador').click();
     await expect(page.getByTestId('enlaceInvitacionPersonal'), 'El enlace personal usa /unirme').toHaveValue(/\/unirme\/.+/);

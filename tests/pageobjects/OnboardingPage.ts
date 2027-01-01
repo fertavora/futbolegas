@@ -50,11 +50,11 @@ export class OnboardingPage {
     this.crearGrupo = page.getByTestId('botonCrearGrupo');
     this.enlaceInvitacion = page.getByTestId('enlaceInvitacionGrupo');
     this.irAlGrupo = page.getByTestId('botonIrAlGrupo');
-    this.tituloConfig = page.getByTestId('tituloConfiguracion');
-    this.paginaConfig = page.getByTestId('paginaConfiguracion');
+    this.tituloConfig = page.getByTestId('tituloAdministracion');
+    this.paginaConfig = page.getByTestId('paginaAdministracion');
     this.inputCodigo = page.getByTestId('inputCodigoGrupo');
     this.botonUnirmeCodigo = page.getByTestId('botonUnirmeCodigo');
-    this.linkConfiguracion = page.getByTestId('linkConfiguracion');
+    this.linkConfiguracion = page.getByTestId('linkAdministracion');
   }
 
   async gotoRegistro() {
