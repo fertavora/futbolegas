@@ -32,6 +32,7 @@ export default function Clasificacion() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const { temporadas, selectedTemporadaId, setSelectedTemporadaId, loadTemporadas } = useTemporadas();
+  const [temporadaActivaId, setTemporadaActivaId] = useState<number | null>(null);
 
   const fetchClasificacion = async (temporadaId: number) => {
     setLoading(true);
@@ -56,21 +57,26 @@ export default function Clasificacion() {
       try {
         // Fetch season list and clasificacion in parallel.
         // Both use getTemporadaActualId server-side, so they always agree on the active season.
-        const [, clasificacionRes, puntosRes] = await Promise.all([
+        const [activaId, clasificacionRes] = await Promise.all([
           loadTemporadas(),
           fetch('/api/clasificacion', { cache: 'no-store' }),
-          fetch('/api/grupos/sistema-puntos', { cache: 'no-store' }),
         ]);
         if (!clasificacionRes.ok) throw new Error("Network response was not ok");
         const json = await clasificacionRes.json();
         setApiClasificacion(json.data);
-        if (puntosRes.ok) {
-          const puntosJson = await puntosRes.json() as SistemaPuntos;
-          setSistemaPuntos({
-            puntos_victoria: Number(puntosJson.puntos_victoria ?? PUNTOS_POR_DEFECTO.puntos_victoria),
-            puntos_empate: Number(puntosJson.puntos_empate ?? PUNTOS_POR_DEFECTO.puntos_empate),
-            puntos_derrota: Number(puntosJson.puntos_derrota ?? PUNTOS_POR_DEFECTO.puntos_derrota),
-          });
+        setTemporadaActivaId(activaId);
+        try {
+          const puntosRes = await fetch('/api/grupos/sistema-puntos', { cache: 'no-store' });
+          if (puntosRes.ok) {
+            const puntosJson = await puntosRes.json() as SistemaPuntos;
+            setSistemaPuntos({
+              puntos_victoria: Number(puntosJson.puntos_victoria ?? PUNTOS_POR_DEFECTO.puntos_victoria),
+              puntos_empate: Number(puntosJson.puntos_empate ?? PUNTOS_POR_DEFECTO.puntos_empate),
+              puntos_derrota: Number(puntosJson.puntos_derrota ?? PUNTOS_POR_DEFECTO.puntos_derrota),
+            });
+          }
+        } catch (puntosError) {
+          console.error(puntosError);
         }
       } catch (err) {
         console.error(err);
@@ -110,7 +116,7 @@ export default function Clasificacion() {
               />
             )}
           </div>
-          {sistemaPuntos ? (
+          {sistemaPuntos && temporadaActivaId != null && selectedTemporadaId === temporadaActivaId ? (
             <LineaSistemaPuntos sistema={sistemaPuntos} slug={grupoCtx?.grupo?.slug} />
           ) : null}
           <Card className="shadow-sm">

@@ -53,6 +53,7 @@ export default function ConfiguracionGrupo() {
   const [puntos, setPuntos] = useState<SistemaPuntos>(PUNTOS_POR_DEFECTO);
   const [puntosGuardados, setPuntosGuardados] = useState<SistemaPuntos>(PUNTOS_POR_DEFECTO);
   const [confirmarPuntos, setConfirmarPuntos] = useState(false);
+  const [guardandoPuntos, setGuardandoPuntos] = useState(false);
   const [camisetas, setCamisetas] = useState<CamisetaGrupo[]>([]);
   const [miembros, setMiembros] = useState<Miembro[]>([]);
   const [confirmarArchivo, setConfirmarArchivo] = useState('');
@@ -153,12 +154,14 @@ export default function ConfiguracionGrupo() {
   };
 
   const guardarPuntos = async () => {
+    if (guardandoPuntos) return;
     setError(null);
     const parsed = parseSistemaPuntos(puntos);
     if (!parsed.ok) {
       setError(parsed.error);
       return;
     }
+    setGuardandoPuntos(true);
     const response = await fetch('/api/grupos/configuracion', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -167,10 +170,12 @@ export default function ConfiguracionGrupo() {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
       setError(typeof payload.error === 'string' ? payload.error : 'No se pudo guardar');
+      setGuardandoPuntos(false);
       return;
     }
     setPuntosGuardados(parsed.value);
     setConfirmarPuntos(false);
+    setGuardandoPuntos(false);
   };
 
   const guardarCamiseta = async (camiseta: CamisetaGrupo) => {
@@ -459,7 +464,7 @@ export default function ConfiguracionGrupo() {
           {confirmarPuntos ? (
             <div data-testid="confirmarRecalculoPuntos" className="space-y-2 rounded-lg border border-border p-3">
               <p className="text-sm">Al guardar se recalculará la clasificación de la temporada activa de {grupo?.nombre ?? 'este grupo'}.</p>
-              <Button type="button" className="w-full" data-testid="botonConfirmarRecalculo" onClick={() => void guardarPuntos()}>
+              <Button type="button" className="w-full" data-testid="botonConfirmarRecalculo" disabled={guardandoPuntos} onClick={() => void guardarPuntos()}>
                 Confirmar y recalcular
               </Button>
             </div>

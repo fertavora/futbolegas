@@ -66,6 +66,7 @@ async function leerPartidos(request: NextRequest) {
     ${SELECT_CAMPO_PARTIDO},
     equipo1:equipos!partidos_equipo1_id_fkey(id, nombre, color, camiseta),
     equipo2:equipos!partidos_equipo2_id_fkey(id, nombre, color, camiseta),
+    temporada_id,
     temporada:temporadas!partidos_temporada_id_fkey (nombre)
   `
 

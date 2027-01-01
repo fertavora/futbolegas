@@ -14,6 +14,7 @@ type AvisoPuntos = SistemaPuntos & {
   grupo_id: number;
   puntos_aviso_at: string | null;
   temporada_nombre: string | null;
+  miembro_desde: string | null;
 };
 
 export default function AvisoSistemaPuntos() {
@@ -37,6 +38,10 @@ export default function AvisoSistemaPuntos() {
       .then((payload) => {
         if (!activo) return;
         if (!payload.puntos_aviso_at || !payload.temporada_nombre) {
+          setAviso(null);
+          return;
+        }
+        if (payload.miembro_desde && payload.miembro_desde > payload.puntos_aviso_at) {
           setAviso(null);
           return;
         }

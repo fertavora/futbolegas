@@ -97,6 +97,7 @@ function ResumenContenido() {
   const [partidoDialogo, setPartidoDialogo] = useState<PartidoFila | null>(null);
   const [carga, setCarga] = useState(0);
   const [sistemaPuntos, setSistemaPuntos] = useState<SistemaPuntos | null>(null);
+  const [temporadaActivaId, setTemporadaActivaId] = useState<number | null>(null);
 
   useEffect(() => {
     const controlador = new AbortController();
@@ -104,9 +105,8 @@ function ResumenContenido() {
       fetch('/api/partidos?filter=ultimos', { cache: 'no-store', signal: controlador.signal }),
       fetch('/api/partidos?filter=pendiente', { cache: 'no-store', signal: controlador.signal }),
       fetch('/api/clasificacion', { cache: 'no-store', signal: controlador.signal }),
-      fetch('/api/grupos/sistema-puntos', { cache: 'no-store', signal: controlador.signal }),
     ])
-      .then(async ([ultimosRes, pendienteRes, clasificacionRes, puntosRes]) => {
+      .then(async ([ultimosRes, pendienteRes, clasificacionRes]) => {
         if (!ultimosRes.ok || !pendienteRes.ok || !clasificacionRes.ok) {
           throw new Error('resumen');
         }
@@ -118,13 +118,20 @@ function ResumenContenido() {
           pendiente: pendienteJson.data?.[0] ?? null,
           clasificacion: topClasificacion(clasificacionJson.data ?? []),
         });
-        if (puntosRes.ok) {
-          const puntosJson = await puntosRes.json() as SistemaPuntos;
-          setSistemaPuntos({
-            puntos_victoria: Number(puntosJson.puntos_victoria ?? PUNTOS_POR_DEFECTO.puntos_victoria),
-            puntos_empate: Number(puntosJson.puntos_empate ?? PUNTOS_POR_DEFECTO.puntos_empate),
-            puntos_derrota: Number(puntosJson.puntos_derrota ?? PUNTOS_POR_DEFECTO.puntos_derrota),
-          });
+        try {
+          const puntosRes = await fetch('/api/grupos/sistema-puntos', { cache: 'no-store', signal: controlador.signal });
+          if (puntosRes.ok) {
+            const puntosJson = await puntosRes.json() as SistemaPuntos & { temporada_id?: number | null };
+            setSistemaPuntos({
+              puntos_victoria: Number(puntosJson.puntos_victoria ?? PUNTOS_POR_DEFECTO.puntos_victoria),
+              puntos_empate: Number(puntosJson.puntos_empate ?? PUNTOS_POR_DEFECTO.puntos_empate),
+              puntos_derrota: Number(puntosJson.puntos_derrota ?? PUNTOS_POR_DEFECTO.puntos_derrota),
+            });
+            setTemporadaActivaId(puntosJson.temporada_id ?? null);
+          }
+        } catch (puntosError) {
+          if (puntosError instanceof Error && puntosError.name === 'AbortError') return;
+          console.error(puntosError);
         }
       })
       .catch((error: unknown) => {
@@ -258,7 +265,7 @@ function ResumenContenido() {
                                 >
                                   {partido.equipo1.nombre}
                                 </span>
-                                {sistemaPuntos && partido.equipo1_goles != null && partido.equipo2_goles != null ? (
+                                {sistemaPuntos && temporadaActivaId != null && partido.temporada_id === temporadaActivaId && partido.equipo1_goles != null && partido.equipo2_goles != null ? (
                                   <span data-testid="puntos-equipo" data-lado="equipo1" className="shrink-0 text-xs text-muted-foreground">
                                     {textoPuntosGanados(puntosDeResultado(partido.equipo1_goles, partido.equipo2_goles, sistemaPuntos).equipo1)}
                                   </span>
@@ -274,7 +281,7 @@ function ResumenContenido() {
                                 >
                                   {partido.equipo2.nombre}
                                 </span>
-                                {sistemaPuntos && partido.equipo1_goles != null && partido.equipo2_goles != null ? (
+                                {sistemaPuntos && temporadaActivaId != null && partido.temporada_id === temporadaActivaId && partido.equipo1_goles != null && partido.equipo2_goles != null ? (
                                   <span data-testid="puntos-equipo" data-lado="equipo2" className="shrink-0 text-xs text-muted-foreground">
                                     {textoPuntosGanados(puntosDeResultado(partido.equipo1_goles, partido.equipo2_goles, sistemaPuntos).equipo2)}
                                   </span>

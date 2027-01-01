@@ -18,6 +18,15 @@ export async function GET(request: NextRequest) {
   }
 
   const temporada = await temporadaActivaGrupo(ctx.supabase, ctx.grupo.id);
+  const ficha = await ctx.supabase.from('jugadores').select('id').eq('user_id', ctx.user.id).maybeSingle();
+  const miembro = ficha.data
+    ? await ctx.supabase
+      .from('grupo_miembros')
+      .select('created_at')
+      .eq('grupo_id', ctx.grupo.id)
+      .eq('jugador_id', ficha.data.id)
+      .maybeSingle()
+    : { data: null };
 
   return NextResponse.json({
     grupo_id: ctx.grupo.id,
@@ -25,7 +34,9 @@ export async function GET(request: NextRequest) {
     puntos_empate: Number(grupo.data.puntos_empate),
     puntos_derrota: Number(grupo.data.puntos_derrota),
     puntos_aviso_at: (grupo.data.puntos_aviso_at as string | null) ?? null,
+    temporada_id: temporada?.id ?? null,
     temporada_nombre: temporada?.nombre ?? null,
+    miembro_desde: (miembro.data?.created_at as string | null) ?? null,
     adminGrupo: ctx.adminGrupo,
   });
 }

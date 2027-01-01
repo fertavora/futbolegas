@@ -123,14 +123,13 @@ export default function HomeMain() {
   const [filasLista, setFilasLista] = useState(false);
   const [filasError, setFilasError] = useState(false);
   const [sistemaPuntos, setSistemaPuntos] = useState<SistemaPuntos | null>(null);
+  const [temporadaActivaId, setTemporadaActivaId] = useState<number | null>(null);
 
   const fetchData = async () => {
     try {
       const response = await fetch('/api/partidos', { cache: 'no-store'});
       const responseUltimoPartido = await fetch('/api/partidos?filter=last', { cache: 'no-store'});
       const responseClasificacion = await fetch('/api/clasificacion', { cache: 'no-store'});
-      const responsePuntos = await fetch('/api/grupos/sistema-puntos', { cache: 'no-store'});
-
       if (!response.ok || !responseUltimoPartido.ok || !responseClasificacion.ok) {
         throw new Error("Network response was not ok");
       }
@@ -140,13 +139,19 @@ export default function HomeMain() {
       setApiClasificacion(clasificacion.data.slice(0, 3));
       setApiPartidos(await response.json());
       setApiUltimoPartido(await responseUltimoPartido.json());
-      if (responsePuntos.ok) {
-        const puntosJson = await responsePuntos.json() as SistemaPuntos;
-        setSistemaPuntos({
-          puntos_victoria: Number(puntosJson.puntos_victoria ?? PUNTOS_POR_DEFECTO.puntos_victoria),
-          puntos_empate: Number(puntosJson.puntos_empate ?? PUNTOS_POR_DEFECTO.puntos_empate),
-          puntos_derrota: Number(puntosJson.puntos_derrota ?? PUNTOS_POR_DEFECTO.puntos_derrota),
-        });
+      try {
+        const responsePuntos = await fetch('/api/grupos/sistema-puntos', { cache: 'no-store' });
+        if (responsePuntos.ok) {
+          const puntosJson = await responsePuntos.json() as SistemaPuntos & { temporada_id?: number | null };
+          setSistemaPuntos({
+            puntos_victoria: Number(puntosJson.puntos_victoria ?? PUNTOS_POR_DEFECTO.puntos_victoria),
+            puntos_empate: Number(puntosJson.puntos_empate ?? PUNTOS_POR_DEFECTO.puntos_empate),
+            puntos_derrota: Number(puntosJson.puntos_derrota ?? PUNTOS_POR_DEFECTO.puntos_derrota),
+          });
+          setTemporadaActivaId(puntosJson.temporada_id ?? null);
+        }
+      } catch (puntosError) {
+        console.error(puntosError);
       }
     } catch (error) {
       console.log(error);
@@ -311,7 +316,11 @@ export default function HomeMain() {
                     partido={partidosPasados[0]}
                     showTemporada={true}
                     invert={true}
-                    sistemaPuntos={sistemaPuntos ?? undefined}
+                    sistemaPuntos={
+                      sistemaPuntos && temporadaActivaId != null && partidosPasados[0].temporada_id === temporadaActivaId
+                        ? sistemaPuntos
+                        : undefined
+                    }
                   />
                 </CardContent>
               </Card>
