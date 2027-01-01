@@ -40,6 +40,7 @@ async function crearPartido(page: Page, fecha: string): Promise<PartidoCreado> {
       body: JSON.stringify({
         fecha: candidata,
         temporada_id: temporada.id,
+        grupo_id: temporada.grupo_id,
         equipo1_id: equipo1Id,
         equipo2_id: equipo2Id,
       }),
@@ -176,10 +177,12 @@ function sujeto(token: string): { sub: string; admin: boolean } {
 async function suscribir(cuenta: CuentaPrueba, endpoint: string): Promise<string> {
   const token = await tokenDeCuenta(cuenta);
   const { sub, admin } = sujeto(token);
-  const ficha = await adminRest(`/rest/v1/jugadores?select=id&user_id=eq.${sub}`);
+  const ficha = await adminRest(`/rest/v1/jugadores?select=id,es_admin&user_id=eq.${sub}`);
   expect(ficha.ok, 'Se puede leer la ficha de la cuenta').toBeTruthy();
-  const filas = await ficha.json() as { id: number }[];
+  const filas = await ficha.json() as { id: number; es_admin?: boolean }[];
   const jugadorId = filas[0]?.id ?? null;
+  // is_admin() mira el grupo, no solo el claim del JWT. La política exige que coincidan.
+  const esAdmin = admin || filas[0]?.es_admin === true;
   const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/push_subscriptions`, {
     method: 'POST',
     headers: {
@@ -190,11 +193,11 @@ async function suscribir(cuenta: CuentaPrueba, endpoint: string): Promise<string
     },
     body: JSON.stringify({
       user_id: sub,
-      jugador_id: admin ? null : jugadorId,
+      jugador_id: esAdmin && jugadorId === null ? null : jugadorId,
       endpoint,
       p256dh: 'clavep256depurueba',
       auth: 'claveauthdeprueba',
-      es_admin: admin,
+      es_admin: esAdmin,
     }),
   });
   expect(response.ok, `La suscripción de prueba se guarda (${response.status})`).toBeTruthy();
@@ -216,18 +219,31 @@ async function borrarSuscripcion(token: string, endpoint: string) {
 }
 
 async function suscripcionesBaja(page: Page, partidoId: number): Promise<{ endpoint: string; user_id: string }[]> {
-  const token = tokenDePagina(await page.context().cookies());
-  expect(token, 'La página tiene la sesión del jugador').toBeTruthy();
-  const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/listar_push_suscripciones_baja`, {
+  const tokenJugador = tokenDePagina(await page.context().cookies());
+  expect(tokenJugador, 'La página tiene la sesión del jugador').toBeTruthy();
+  const rechazo = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/listar_push_suscripciones_baja`, {
     method: 'POST',
     headers: {
       apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${tokenJugador}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ p_partido_id: partidoId }),
+    body: JSON.stringify({ p_partido_id: partidoId, p_user_id: sujeto(tokenJugador!).sub }),
   });
-  expect(response.ok, `La RPC de baja responde (${response.status})`).toBeTruthy();
+  expect(rechazo.status, 'El JWT del jugador no ejecuta la RPC de baja').toBeGreaterThanOrEqual(400);
+
+  const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  expect(service, 'El test local tiene la service role para leer destinatarios').toBeTruthy();
+  const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/listar_push_suscripciones_baja`, {
+    method: 'POST',
+    headers: {
+      apikey: service!,
+      Authorization: `Bearer ${service}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ p_partido_id: partidoId, p_user_id: sujeto(tokenJugador!).sub }),
+  });
+  expect(response.ok, `La RPC de baja responde al servidor (${response.status})`).toBeTruthy();
   const filas = await response.json() as { endpoint?: string; user_id?: string }[];
   return filas.map((fila) => ({ endpoint: fila.endpoint ?? '', user_id: fila.user_id ?? '' }));
 }
@@ -298,6 +314,7 @@ test('la inscripción se cierra el día del partido en Europe/Madrid', () => {
 
 test('el jugador se apunta, confirma la baja de titular y el push no incluye al emisor', async ({ page }) => {
   const inscripcion = new InscripcionPartidoPage(page);
+  await entrarJugador(page, principal);
   const partido = await crearPartido(page, await fechaAbierta(page));
   const sufijo = `${partido.id}-${Date.now()}`;
   const endpointEmisor = `https://fcm.googleapis.com/fcm/send/emisor-${sufijo}`;
@@ -331,7 +348,6 @@ test('el jugador se apunta, confirma la baja de titular y el push no incluye al 
     const cuerpoCompanero = await altaCompanero.json() as { ok?: boolean };
     expect(altaCompanero.ok && cuerpoCompanero.ok, 'El compañero se apunta antes, como suplente').toBeTruthy();
 
-    await entrarJugador(page, principal);
     const yo = await perfilDe(page);
     await inscripcion.gotoDetalle(partido.id);
 

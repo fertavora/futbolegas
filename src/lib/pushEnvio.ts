@@ -1,7 +1,7 @@
 import 'server-only';
 import { after } from 'next/server';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { getSupabaseServerUrl } from '@/lib/supabaseServerUrl';
+import { type SupabaseClient } from '@supabase/supabase-js';
+import { clienteServiceRole } from '@/lib/supabaseServiceRole';
 import { detalleSeguro, pushError, pushInfo } from '@/lib/pushLog';
 import { entregarNotificaciones, type ApiWebPush } from '@/lib/entregaPush';
 import { mensajeAvisoComentarios } from '@/lib/avisoComentarios';
@@ -36,11 +36,8 @@ function vapidCompleta(): { publicKey: string; privateKey: string; subject: stri
   return { publicKey, privateKey, subject };
 }
 
-function clienteConToken(accessToken: string): ClientePush {
-  return createClient(getSupabaseServerUrl(), process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    accessToken: async () => accessToken,
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
+function clientePushServidor(): ClientePush | null {
+  return clienteServiceRole();
 }
 
 function etiquetaEvento(evento: EventoPush, partidoId?: number): string {
@@ -96,9 +93,8 @@ async function entregar(
   }
 }
 
-// La sesión se lee antes de after(): dentro del callback Next no garantiza
-// cookies(), y un refresh del token no puede escribirlas. Sin el JWT de admin
-// la RPC no ve suscripciones y el envío queda en cero destinatarios.
+// La sesión se comprueba antes de after(): el JWT valida al usuario.
+// Las RPC de suscripciones solo las ejecuta service_role, nunca ese JWT.
 export async function programarPush(
   session: SupabaseClient,
   trabajo: (cliente: ClientePush) => Promise<void>,
@@ -106,14 +102,15 @@ export async function programarPush(
   try {
     const { data, error } = await session.auth.getSession();
     if (error || !data.session?.access_token) {
-      pushError(`no se encola el envío: sesión de admin ausente (${error ? detalleSeguro(error) : 'sin access token'})`);
+      pushError(`no se encola el envío: sesión ausente (${error ? detalleSeguro(error) : 'sin access token'})`);
       return;
     }
-    const accessToken = data.session.access_token;
+    if (!clientePushServidor()) return;
     pushInfo('envío encolado en after()');
     after(() => {
       pushInfo('after() empieza el envío');
-      const cliente = clienteConToken(accessToken);
+      const cliente = clientePushServidor();
+      if (!cliente) return;
       return trabajo(cliente).catch((error) => {
         pushError(`after() falló (${detalleSeguro(error)})`);
       });
@@ -155,6 +152,7 @@ export async function enviarPushDeEvento(
   partidoId?: number,
   fuente: FuentePush = 'general',
   slugGrupo?: string | null,
+  userIdBaja?: string | null,
 ): Promise<void> {
   const etiqueta = etiquetaEvento(evento, partidoId);
   if (evento.tipo === 'alta') {
@@ -171,7 +169,10 @@ export async function enviarPushDeEvento(
   }
 
   const lectura = fuente === 'baja'
-    ? await client.rpc('listar_push_suscripciones_baja', { p_partido_id: partidoId })
+    ? await client.rpc('listar_push_suscripciones_baja', {
+      p_partido_id: partidoId,
+      p_user_id: userIdBaja ?? (evento.tipo === 'baja' ? evento.userIdBaja : null),
+    })
     : await client.rpc('listar_push_suscripciones');
   const { data, error } = lectura;
   if (error) {
@@ -232,6 +233,7 @@ type FilaAvisoComentario = {
 export async function enviarPushComentariosPartido(
   client: ClientePush,
   partidoId: number,
+  autorId: string,
   slugGrupo?: string | null,
 ): Promise<void> {
   const etiqueta = `evento=comentarios partido=${partidoId}`;
@@ -241,7 +243,10 @@ export async function enviarPushComentariosPartido(
     return;
   }
 
-  const lectura = await client.rpc('tomar_avisos_comentarios_partido', { p_partido_id: partidoId });
+  const lectura = await client.rpc('tomar_avisos_comentarios_partido', {
+    p_partido_id: partidoId,
+    p_autor_id: autorId,
+  });
   if (lectura.error) {
     pushError(`${etiqueta} no se pudieron reclamar avisos (${detalleSeguro(lectura.error)})`);
     return;

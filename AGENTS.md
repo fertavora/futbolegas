@@ -103,7 +103,7 @@ Solo nombres. Los valores no van en git. Plantillas: `.env.example`, `.env.test.
 - `NEXT_PUBLIC_SUPABASE_URL` — URL de la API de Supabase (en local, Kong en el 55421).
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — clave anónima; el cliente y el servidor la usan con la sesión y RLS.
 - `SUPABASE_INTERNAL_URL` — URL interna para llamadas de servidor (QA). Si falta, el servidor usa la URL pública.
-- `SUPABASE_SERVICE_ROLE_KEY` — la escribe `yarn setup:test` en `.env.local`; algunos tests la leen. La app no la usa en `src/`.
+- `SUPABASE_SERVICE_ROLE_KEY` — solo servidor, para las RPC de push (`listar_push_suscripciones`, `listar_push_suscripciones_baja`, `borrar_push_endpoints`, `tomar_avisos_comentarios_partido`). Nunca `NEXT_PUBLIC_`. Si falta, el push no se envía y la acción del usuario sigue. La escribe `yarn setup:test` en `.env.local`; algunos tests también la leen.
 
 **Público y demo**
 
