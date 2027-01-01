@@ -67,7 +67,8 @@ if [ ! -f "\$token_path" ]; then
   exit 1
 fi
 
-# Runtime env: public QA URLs, player test login, plus optional keys already on the VPS.
+# Runtime env: public QA URLs, player test login, plus optional keys already on the VPS
+# (VAPID, SUPABASE_INTERNAL_URL and the server-only SUPABASE_SERVICE_ROLE_KEY).
 # PLAYER_TEST_AUTH is QA-only. Production and demo never get this file.
 # Values are not printed.
 runtime="\$app/.runtime.env"
@@ -89,6 +90,8 @@ wanted = (
     "VAPID_PRIVATE_KEY",
     "VAPID_SUBJECT",
     "SUPABASE_INTERNAL_URL",
+    # Server-only: push sending reads subscriptions with the service role.
+    "SUPABASE_SERVICE_ROLE_KEY",
 )
 vals = {}
 for raw in src.read_text(encoding="utf-8").splitlines():
