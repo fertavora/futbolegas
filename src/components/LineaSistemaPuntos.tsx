@@ -26,7 +26,7 @@ export default function LineaSistemaPuntos({
   slug,
   mostrarLinea = true,
 }: {
-  sistema: SistemaPuntos;
+  sistema: SistemaPuntos | null;
   slug?: string | null;
   mostrarLinea?: boolean;
 }) {
@@ -48,7 +48,7 @@ export default function LineaSistemaPuntos({
     const query = params.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
-  const ejemplo = ejemploSistemaPuntos(sistema);
+  const ejemplo = sistema ? ejemploSistemaPuntos(sistema) : null;
   const admin = Boolean(grupoCtx?.adminGrupo);
   const destino = slug ?? grupoCtx?.grupo?.slug;
   const hrefConfig = destino ? hrefGrupo(destino, '/configuracion') : '/configuracion';
@@ -58,7 +58,7 @@ export default function LineaSistemaPuntos({
       data-testid="lineaSistemaPuntos"
       className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-muted-foreground lg:justify-start"
     >
-      {mostrarLinea ? (
+      {mostrarLinea && sistema ? (
         <>
           <p data-testid="textoSistemaPuntos">{textoSistemaPuntos(sistema)}</p>
           <button
@@ -90,14 +90,22 @@ export default function LineaSistemaPuntos({
             </SheetDescription>
           </SheetHeader>
           <div className="mt-4 space-y-3 text-sm">
-            <p data-testid="hojaTextoSistemaPuntos" className="font-medium text-foreground">
-              {textoSistemaPuntos(sistema)}
-            </p>
-            <div data-testid="hojaEjemploPuntos" className="space-y-1 text-muted-foreground">
-              <p>{ejemplo.victoria}</p>
-              <p>{ejemplo.empate}</p>
-              <p>{ejemplo.derrota}</p>
-            </div>
+            {sistema && ejemplo ? (
+              <>
+                <p data-testid="hojaTextoSistemaPuntos" className="font-medium text-foreground">
+                  {textoSistemaPuntos(sistema)}
+                </p>
+                <div data-testid="hojaEjemploPuntos" className="space-y-1 text-muted-foreground">
+                  <p>{ejemplo.victoria}</p>
+                  <p>{ejemplo.empate}</p>
+                  <p>{ejemplo.derrota}</p>
+                </div>
+              </>
+            ) : (
+              <p data-testid="hojaPuntosDesconocidos" className="text-muted-foreground">
+                No se pudieron cargar los puntos de este grupo.
+              </p>
+            )}
             <div>
               <p className="font-medium text-foreground">Desempate</p>
               <ol data-testid="criteriosDesempate" className="mt-1 list-decimal space-y-1 pl-5 text-muted-foreground">

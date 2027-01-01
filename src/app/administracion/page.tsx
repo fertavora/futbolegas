@@ -39,7 +39,7 @@ import { etiquetaNivel } from '@/lib/objecionesNivel';
 import SelectorCampoPartido from '@/components/SelectorCampoPartido';
 import FilaCampoPartido from '@/components/FilaCampoPartido';
 import { useGrupoOpcional } from '@/components/GrupoContexto';
-import { hrefGrupo, puedeEditarGrupo } from '@/lib/grupo';
+import { puedeEditarGrupo } from '@/lib/grupo';
 import { useHrefGrupo } from '@/hooks/useHrefGrupo';
 
 type FichaAdmin = {
@@ -150,11 +150,10 @@ export default function Administracion() {
   const grupoCtx = useGrupoOpcional();
   const grupoListo = Boolean(grupoCtx?.listo);
   const autorizado = puedeEditarGrupo(grupoCtx);
-  const slug = grupoCtx?.grupo?.slug ?? null;
-  const hrefConfiguracion = slug ? hrefGrupo(slug, '/configuracion') : '/configuracion';
-  const hrefInvitaciones = slug ? hrefGrupo(slug, '/administracion/invitaciones') : '/administracion/invitaciones';
-  const hrefObjeciones = slug ? hrefGrupo(slug, '/administracion/objeciones') : '/administracion/objeciones';
-  const hrefTemporadas = slug ? hrefGrupo(slug, '/administracion/temporadas') : '/administracion/temporadas';
+  const hrefConfiguracion = href('/configuracion');
+  const hrefInvitaciones = href('/administracion/invitaciones');
+  const hrefObjeciones = href('/administracion/objeciones');
+  const hrefTemporadas = href('/administracion/temporadas');
 
   const getNextGame = useCallback(async () => {
     try {

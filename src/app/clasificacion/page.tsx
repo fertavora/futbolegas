@@ -119,7 +119,7 @@ export default function Clasificacion() {
           </div>
           )}
           <LineaSistemaPuntos
-            sistema={sistemaPuntos ?? PUNTOS_POR_DEFECTO}
+            sistema={sistemaPuntos}
             slug={grupoCtx?.grupo?.slug}
             mostrarLinea={!error && Boolean(sistemaPuntos) && temporadaActivaId != null && selectedTemporadaId === temporadaActivaId}
           />
