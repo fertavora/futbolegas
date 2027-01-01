@@ -55,55 +55,60 @@ export default function Administracion() {
   const [archivando, setArchivando] = useState(false);
 
   const cargar = useCallback(async () => {
-    const [config, pendientes, fichas, partido] = await Promise.all([
-      fetch('/api/grupos/configuracion', { cache: 'no-store' }),
-      fetch('/api/admin/pendientes', { cache: 'no-store' }),
-      fetch('/api/admin/jugadores', { cache: 'no-store' }),
-      fetch('/api/partidos?filter=next', { cache: 'no-store' }),
-    ]);
-    if (config.status === 403) {
-      router.replace(href('/mi-perfil'));
-      return;
-    }
-    if (!config.ok) {
+    try {
+      const [config, pendientes, fichas, partido] = await Promise.all([
+        fetch('/api/grupos/configuracion', { cache: 'no-store' }),
+        fetch('/api/admin/pendientes', { cache: 'no-store' }),
+        fetch('/api/admin/jugadores', { cache: 'no-store' }),
+        fetch('/api/partidos?filter=next', { cache: 'no-store' }),
+      ]);
+      if (config.status === 403) {
+        router.replace(href('/mi-perfil'));
+        return;
+      }
+      if (!config.ok) {
+        setError('No se pudo cargar la administración');
+        setCargando(false);
+        return;
+      }
+      const payload = await config.json();
+      const g = payload.grupo;
+      setNombreGrupo(g.nombre ?? '');
+      setDia(g.dia_semana ?? null);
+      setHora(g.hora_habitual ? String(g.hora_habitual).slice(0, 5) : null);
+      const campos = Array.isArray(payload.campos) ? payload.campos as CampoGrupo[] : [];
+      const campoId = g.campo_defecto_id != null ? Number(g.campo_defecto_id) : null;
+      setCampoNombre(campos.find((campo) => campo.id === campoId)?.nombre ?? null);
+      setCamisetas(Array.isArray(payload.camisetas) ? payload.camisetas as CamisetaGrupo[] : []);
+      setPuntos({
+        victoria: Number(g.puntos_victoria ?? 3),
+        empate: Number(g.puntos_empate ?? 2),
+        derrota: Number(g.puntos_derrota ?? 1),
+      });
+      const miembros = Array.isArray(payload.miembros) ? payload.miembros as Miembro[] : [];
+      setAdmins(miembros.filter((fila) => fila.rol === 'admin').length);
+      const temporadas = Array.isArray(payload.temporadas) ? payload.temporadas as { nombre: string; fecha_fin: string | null }[] : [];
+      setTemporada(temporadas.find((fila) => temporadaEstaActiva(fila))?.nombre ?? null);
+
+      if (pendientes.ok) {
+        const cuerpo = await pendientes.json() as { objeciones?: number; invitaciones?: number };
+        setObjeciones(Number(cuerpo.objeciones ?? 0));
+        setInvitaciones(Number(cuerpo.invitaciones ?? 0));
+      }
+      if (fichas.ok) {
+        const cuerpo = await fichas.json() as { data?: unknown[] };
+        setJugadores(Array.isArray(cuerpo.data) ? cuerpo.data.length : 0);
+      }
+      if (partido.ok) {
+        const cuerpo = await partido.json() as { data?: { fecha?: string }[] };
+        const fecha = cuerpo.data?.[0]?.fecha;
+        setPartidoResumen(fecha ? dayjs.utc(fecha).format('D MMM YYYY · H:mm') : null);
+      }
+      setCargando(false);
+    } catch {
       setError('No se pudo cargar la administración');
       setCargando(false);
-      return;
     }
-    const payload = await config.json();
-    const g = payload.grupo;
-    setNombreGrupo(g.nombre ?? '');
-    setDia(g.dia_semana ?? null);
-    setHora(g.hora_habitual ? String(g.hora_habitual).slice(0, 5) : null);
-    const campos = Array.isArray(payload.campos) ? payload.campos as CampoGrupo[] : [];
-    const campoId = g.campo_defecto_id != null ? Number(g.campo_defecto_id) : null;
-    setCampoNombre(campos.find((campo) => campo.id === campoId)?.nombre ?? null);
-    setCamisetas(Array.isArray(payload.camisetas) ? payload.camisetas as CamisetaGrupo[] : []);
-    setPuntos({
-      victoria: Number(g.puntos_victoria ?? 3),
-      empate: Number(g.puntos_empate ?? 2),
-      derrota: Number(g.puntos_derrota ?? 1),
-    });
-    const miembros = Array.isArray(payload.miembros) ? payload.miembros as Miembro[] : [];
-    setAdmins(miembros.filter((fila) => fila.rol === 'admin').length);
-    const temporadas = Array.isArray(payload.temporadas) ? payload.temporadas as { nombre: string; fecha_fin: string | null }[] : [];
-    setTemporada(temporadas.find((fila) => temporadaEstaActiva(fila))?.nombre ?? null);
-
-    if (pendientes.ok) {
-      const cuerpo = await pendientes.json() as { objeciones?: number; invitaciones?: number };
-      setObjeciones(Number(cuerpo.objeciones ?? 0));
-      setInvitaciones(Number(cuerpo.invitaciones ?? 0));
-    }
-    if (fichas.ok) {
-      const cuerpo = await fichas.json() as { data?: unknown[] };
-      setJugadores(Array.isArray(cuerpo.data) ? cuerpo.data.length : 0);
-    }
-    if (partido.ok) {
-      const cuerpo = await partido.json() as { data?: { fecha?: string }[] };
-      const fecha = cuerpo.data?.[0]?.fecha;
-      setPartidoResumen(fecha ? dayjs.utc(fecha).format('D MMM YYYY · H:mm') : null);
-    }
-    setCargando(false);
   }, [router, href]);
 
   useEffect(() => {

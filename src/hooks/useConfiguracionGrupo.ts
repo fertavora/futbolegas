@@ -55,26 +55,31 @@ export function useConfiguracionGrupo() {
   const [datos, setDatos] = useState<ConfiguracionGrupoDatos | null>(null);
 
   const cargar = useCallback(async () => {
-    const response = await fetch('/api/grupos/configuracion', { cache: 'no-store' });
-    if (response.status === 403) {
-      router.replace(href('/mi-perfil'));
-      return;
-    }
-    if (!response.ok) {
+    try {
+      const response = await fetch('/api/grupos/configuracion', { cache: 'no-store' });
+      if (response.status === 403) {
+        router.replace(href('/mi-perfil'));
+        return;
+      }
+      if (!response.ok) {
+        setError('No se pudo cargar la configuración');
+        setCargando(false);
+        return;
+      }
+      const payload = await response.json() as ConfiguracionGrupoDatos;
+      setDatos({
+        grupo: payload.grupo,
+        camisetas: Array.isArray(payload.camisetas) ? payload.camisetas : [],
+        miembros: Array.isArray(payload.miembros) ? payload.miembros : [],
+        temporadas: Array.isArray(payload.temporadas) ? payload.temporadas : [],
+        campos: Array.isArray(payload.campos) ? payload.campos : [],
+      });
+      setError(null);
+      setCargando(false);
+    } catch {
       setError('No se pudo cargar la configuración');
       setCargando(false);
-      return;
     }
-    const payload = await response.json() as ConfiguracionGrupoDatos;
-    setDatos({
-      grupo: payload.grupo,
-      camisetas: Array.isArray(payload.camisetas) ? payload.camisetas : [],
-      miembros: Array.isArray(payload.miembros) ? payload.miembros : [],
-      temporadas: Array.isArray(payload.temporadas) ? payload.temporadas : [],
-      campos: Array.isArray(payload.campos) ? payload.campos : [],
-    });
-    setError(null);
-    setCargando(false);
   }, [router, href]);
 
   useEffect(() => {

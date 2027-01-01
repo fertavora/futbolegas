@@ -1,6 +1,7 @@
 'use client';
 
 import MarcoSubpaginaAdmin from '@/components/MarcoSubpaginaAdmin';
+import VolverAdministracion from '@/components/VolverAdministracion';
 import { nombreMiembroConfig, useConfiguracionGrupo } from '@/hooks/useConfiguracionGrupo';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -8,10 +9,19 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function AdminAdmins() {
   const { listo, cargando, error, setError, datos, cargar } = useConfiguracionGrupo();
 
-  if (!listo || cargando || !datos) {
+  if (!listo || cargando) {
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-4" data-testid="paginaAdminAdmins">
         <Skeleton className="h-40 w-full" />
+      </main>
+    );
+  }
+
+  if (!datos) {
+    return (
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-4" data-testid="paginaAdminAdmins">
+        <VolverAdministracion />
+        <p data-testid="configuracionError" className="text-sm text-destructive">{error ?? 'No se pudo cargar la configuración'}</p>
       </main>
     );
   }

@@ -140,14 +140,11 @@ export async function updateSession(request: NextRequest) {
     supabaseResponse.cookies.set(COOKIE_GRUPO_ACTIVO, slugRuta, { path: '/', sameSite: 'lax' })
   }
 
-  if (restoDeGrupo(pathname) === '/configuracion') {
-    const slug = slugRuta ?? request.cookies.get(COOKIE_GRUPO_ACTIVO)?.value ?? null
-    if (slugGrupoValido(slug)) {
-      const url = request.nextUrl.clone()
-      url.pathname = `/g/${slug}/administracion`
-      url.search = ''
-      return NextResponse.redirect(url)
-    }
+  if (slugRuta && restoDeGrupo(pathname) === '/configuracion') {
+    const url = request.nextUrl.clone()
+    url.pathname = `/g/${slugRuta}/administracion`
+    url.search = ''
+    return NextResponse.redirect(url)
   }
 
   if (user && esRutaLegadoGrupo(pathname) && pathname !== '/') {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import MarcoSubpaginaAdmin from '@/components/MarcoSubpaginaAdmin';
+import VolverAdministracion from '@/components/VolverAdministracion';
 import { useConfiguracionGrupo } from '@/hooks/useConfiguracionGrupo';
 import FormularioCampo, { valoresCampoVacios, type FormularioCampoValores } from '@/components/FormularioCampo';
 import { Label } from '@/components/ui/label';
@@ -44,10 +45,19 @@ export default function AdminCampo() {
     }
   };
 
-  if (!listo || cargando || !datos) {
+  if (!listo || cargando) {
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-4" data-testid="paginaAdminCampo">
         <Skeleton className="h-40 w-full" />
+      </main>
+    );
+  }
+
+  if (!datos) {
+    return (
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-4" data-testid="paginaAdminCampo">
+        <VolverAdministracion />
+        <p data-testid="configuracionError" className="text-sm text-destructive">{error ?? 'No se pudo cargar la configuración'}</p>
       </main>
     );
   }

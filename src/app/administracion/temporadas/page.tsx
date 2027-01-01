@@ -29,7 +29,7 @@ export default function Temporadas() {
       aria-label="Temporadas"
       className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 overflow-y-auto p-4 lg:p-6"
     >
-      <VolverAdministracion />
+      {puedeEditar ? <VolverAdministracion /> : null}
       {listoParaVer ? <TemporadasAdmin puedeEditar={puedeEditar} /> : <Skeleton className="h-40 w-full" />}
     </main>
   );

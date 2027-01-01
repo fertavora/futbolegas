@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import MarcoSubpaginaAdmin from '@/components/MarcoSubpaginaAdmin';
+import VolverAdministracion from '@/components/VolverAdministracion';
 import { useConfiguracionGrupo } from '@/hooks/useConfiguracionGrupo';
 import CamisetaEquipo from '@/components/CamisetaEquipo';
 import { ControlModoCamisetas } from '@/components/ControlModoCamisetas';
@@ -90,10 +91,19 @@ export default function AdminCamisetas() {
     }
   };
 
-  if (!listo || cargando || !datos) {
+  if (!listo || cargando) {
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-4" data-testid="paginaAdminCamisetas">
         <Skeleton className="h-40 w-full" />
+      </main>
+    );
+  }
+
+  if (!datos) {
+    return (
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-4" data-testid="paginaAdminCamisetas">
+        <VolverAdministracion />
+        <p data-testid="configuracionError" className="text-sm text-destructive">{error ?? 'No se pudo cargar la configuración'}</p>
       </main>
     );
   }
